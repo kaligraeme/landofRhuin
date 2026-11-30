@@ -312,7 +312,8 @@ const glintAt =
  * Diving, the point leading: riding the lance down at his right side, both hands low on it by his
  * hip and out from his body, the point in under him and the butt tipped out away from his head, so
  * the shaft runs up beside his head rather than across his face in every view; his knees tucked,
- * the cape and ponytail streaming up behind him.
+ * the cape streaming up behind him, and side on the ponytail too (face on and from behind it
+ * flicks out beside his head instead).
  */
 const dive = (y: number, over: Partial<ChibiPose>): ChibiPose =>
   pose(S, { x: 6, y, lean: 4, twist: 4, head: headUp(4, 4), look: -4, footF: [-6, y - 13, 5], footB: [-12, y - 8, 5], handF: [6, 14, 17], wind: 0.45, lift: 0.5, face: 'shout', ...over });

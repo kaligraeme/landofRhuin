@@ -109,9 +109,10 @@ const BUILD: Build = {
 // past the inner corner of his left eye and a shorter one at his left temple, so the eye shows
 // between them (side on, the near eye stays clear), and a loose strand escapes at each temple over
 // the shaved sides. The tail kicks back and out to his right, so side on it arcs clear
-// of his head and face on it flicks out past its side; it falls in three jagged locks that fray
-// apart toward their ends (`fray`), and one more lock from beside the tie falls with them, shorter,
-// its end flipping out.
+// of his head and face on it flicks out past its side (but where a breeze toward his left blows
+// against the kick, as when he casts and at the end of his victory, or he bows his head to kneel,
+// face on his head hides it); it falls in three jagged locks that fray apart toward their ends
+// (`fray`), and one more lock from beside the tie falls with them, shorter, its end flipping out.
 
 /** The hair's shell: the long top only, a cap on the skull, so below the cut the stubble shows close over the skull. */
 const HAIR_SHELL = { c: [-1.6, 3, 0] as V3, r: [10.6, 7.6, 9.4] as V3 };

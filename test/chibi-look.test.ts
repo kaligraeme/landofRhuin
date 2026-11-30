@@ -264,6 +264,37 @@ describe('a ponytail', () => {
     };
     expect(left(run)).toBeLessThan(left(still) - 8);
   });
+
+  it('frays its thinner locks apart toward their ends with `fray`, and paints as before without it', () => {
+    const tail = LANKY.head.long?.tail;
+    expect(tail).toBeDefined();
+    if (!tail) return;
+    const frayed = (fray?: number): ChibiDesign => without(LANKY, { long: { ...LANKY.head.long, tail: fray === undefined ? tail : { ...tail, fray } } });
+    // `fray: 0` is the default: the same pixels in every view.
+    for (const view of CHIBI_VIEWS) expect(sum(paintChibi(frayed(0), STAND, view, BOX))).toBe(sum(paintChibi(frayed(), STAND, view, BOX)));
+    // From behind, below the tie only the tail is hair: its widest row spreads as it frays.
+    const keys = new Set(hairOf(LANKY).map(key));
+    const [, by] = onScreen(LANKY, STAND, 'back', -6, 12, 0);
+    const widest = (r: Raster): number => {
+      let w = 0;
+      for (let y = Math.round(by); y < r.h; y++) {
+        let x0 = r.w;
+        let x1 = -1;
+        for (let x = 0; x < r.w; x++) {
+          if ((r.data[(y * r.w + x) * 4 + 3] as number) > 0 && keys.has(key(px(r, x, y)))) {
+            x0 = Math.min(x0, x);
+            x1 = x;
+          }
+        }
+        w = Math.max(w, x1 - x0 + 1);
+      }
+      return w;
+    };
+    const plain = widest(paintChibi(frayed(), STAND, 'back', BOX));
+    const some = widest(paintChibi(frayed(2), STAND, 'back', BOX));
+    expect(some).toBeGreaterThan(plain + 2);
+    expect(widest(paintChibi(frayed(4), STAND, 'back', BOX))).toBeGreaterThan(some + 1);
+  });
 });
 
 describe('cloth', () => {

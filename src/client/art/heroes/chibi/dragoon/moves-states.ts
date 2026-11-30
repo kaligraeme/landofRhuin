@@ -3,7 +3,7 @@
  *
  *   hurt     3  a flinch: thrown back and sideways on buckling knees, head snapped back, eyes
  *               squeezed shut, the lead hand torn off the haft and the lance jerked up and back,
- *               the cape and ponytail flicked forward
+ *               the cape flicked forward, the ponytail lifting out behind his head
  *   kneel    4  (loop) low health: down on his right knee, the left knee up, leaning on the
  *               lance planted upright beside him, his right hand on the haft at his shoulder,
  *               the cape fallen behind him to the floor; heaving, head down but his face to the
@@ -31,7 +31,8 @@ const WHITE: RGB = [255, 255, 255];
 const hurt: ChibiPose[] = [
   // The blow: thrown back and sideways, the knees buckling, the head snapped back, wincing, the
   // lead hand torn off the haft and flung out, the lance jerked up and back as his grip slips down
-  // it, the cape and ponytail whipped forward past him.
+  // it, the cape whipped forward past him. A wind from behind moves only the cloth, so the
+  // ponytail is left to lift and kick out behind his head.
   pose(S, { x: -4, y: 8, lean: -20, twist: 8, tilt: -10, head: -14, look: -8, footF: [-13, 0, 5], footB: [9, -2, 5.4], handF: [-9, 13, 9], handB: [-2, 8, 14], weapon: 20, roll: -10, yaw: -40, grip: -14, face: 'hurt', wind: -0.9, lift: 0.5, flare: 0, sway: -0.5, phase: 0.2 }),
   // Knocked back a step, half recovered, teeth gritted, the point swinging back down.
   pose(S, { x: -6, y: 7.5, lean: -10, twist: 12, tilt: -5, head: -7, look: -8, footF: [-14, 0, 5], footB: [8, 0, 5.4], handF: [-7, 15, 8], handB: [2, 11, 12], weapon: 40, roll: -6, yaw: -42, grip: -10, face: 'grit', wind: -0.4, lift: 0.35, flare: 0, sway: -0.3, phase: 0.4 }),
@@ -234,8 +235,10 @@ const TWIRL: ChibiPose = pose(S, { x: 0, y: 4, lean: -2, twist: 10, tilt: -3, he
  * The last pose, held: the lance planted upright beside him, his right hand high on it, and a
  * cocky contrapposto: his weight on his right leg, the left knee bent and its heel lifted, the hip
  * cocked and his left fist on it, the head tilted with a grin for the viewer. A light breeze
- * streams the cape and ponytail out on his left, away from the lance, while the tassets stay
- * round his hips.
+ * streams the cape out on his left, away from the lance, while the tassets stay round his hips.
+ * It blows against the ponytail's kick to his right, so the tail streams straight back from its
+ * tie: side on out behind his head, from behind down his right side beside the lance, and face on
+ * his head hides it.
  */
 const PROUD: ChibiPose = pose(S, { x: 1.5, y: 1.5, lean: -3, twist: 10, tilt: 7, head: -4, look: 4, footF: [-1, 0, 4.5], footB: [5, -1.2, 8.5], handF: [-9, 0, 14], handB: [2, 16, 10.5], weapon: 0, roll: -4, yaw: 0, grip: 6, face: 'smirk', wind: 0.8, lift: 0.35, sway: -0.35 });
 
