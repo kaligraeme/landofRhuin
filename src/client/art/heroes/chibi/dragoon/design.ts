@@ -1,52 +1,47 @@
 /**
  * The Dragoon, as a chibi: a lean, long-legged young lancer with narrow amber eyes and a cocky
  * half-smile, in light dragon-styled armour of dark indigo steel, its pale lilac edges kept to a
- * few: the helm's brow band, the bones and claws of its wings and the pauldrons' tips. He wears an
- * open-faced half-helm whose sides are a pair of dragon's wings folded down and back round his
- * head: a smooth, low dark cap with a pale brow band set with a violet gem at its middle and a row
- * of scales above it, scaled cheek guards, and a low ridge of three small spines down the back like
- * a dragon's spine. Each wing's wrist sits high over the temple, a pale thumb claw hooking forward
- * and out from it over the outer end of his brow; from it the pale leading bone runs back high
- * along the side of the helm and curves down behind the ear toward the nape, and a finger bone fans
- * down past the ear, with the membrane between them a step lighter than the steel. Both lie close
- * along the helm until low behind the ear, where the wing leaves it, so its two points trail down
- * and back under the ponytail, a deep scallop between them, and the ponytail streams clear above
- * them; face or back on, they flare out past his ears. Nothing on it rises above the crown. His
- * jet-black hair, blue in its sheen, shows at the fringe and falls from under the back of the helm
- * in a long ponytail that parts into locks at its end. A scale-patterned breastplate and a gorget,
- * layered wing-like pauldrons swept back to points with scales jutting past the shoulder, vambraces
- * ending in claws over the knuckles, pointed tassets and greaves with a spur at the knee, over a
- * dark charcoal under-suit; a streaming violet-black cape to below the knee, closed at the collar
- * by a short mantle, with a crimson lining and a hem cut like a wing's trailing edge. His lance is
- * taller than he is: a dark steel shaft with violet wraps and two small steel bands, a long leaf
- * point that glows violet inside a soft halo, a vamplate of spread dragon wings below it and a butt
- * spike. His energy is violet with a pale lilac edge and a white-hot core. Everything here is data
- * for the chibi engine (with the few pieces of his own below: the helm's folded wings, ridge, gem
- * and scaled cheek guards, the pauldrons, the spurs and claws, the cape's mantle, the lance's wings
- * and halo); his moves are in the moves-*.ts files beside it, and hero.ts puts him together.
+ * few: the pauldrons' tips and a small ring in his right ear. He goes bareheaded, his hair cut like
+ * a punk lancer's: bleached straw blonde, the sides and the lower back of his head shaved close in
+ * an undercut of darker ash-brown stubble, the long top pulled back hard and tied high at the
+ * crown with a lilac band. The tail kicks up and back from the tie, then falls in a few thick,
+ * jagged locks to his shoulder blades, their ends flipping out; a long, choppy fringe is swept from
+ * his right across his brow and falls over his left eye, and a loose strand escapes at each temple.
+ * A scale-patterned breastplate and a gorget, layered wing-like pauldrons swept back to points with
+ * scales jutting past the shoulder, vambraces ending in claws over the knuckles, pointed tassets
+ * and greaves with a spur at the knee, over a dark charcoal under-suit; a streaming violet-black
+ * cape to below the knee, closed at the collar by a short mantle, with a crimson lining and a hem
+ * cut like a wing's trailing edge. His lance is taller than he is: a dark steel shaft with violet
+ * wraps and two small steel bands, a long leaf point that glows violet inside a soft halo, a
+ * vamplate of spread dragon wings below it and a butt spike. His energy is violet with a pale lilac
+ * edge and a white-hot core. Everything here is data for the chibi engine (with the few pieces of
+ * his own below: the undercut, the earring, the pauldrons, the spurs and claws, the cape's mantle,
+ * the lance's wings and halo); his moves are in the moves-*.ts files beside it, and hero.ts puts
+ * him together.
  */
-import { hex, type RGB, type Vec } from '../../paint.js';
+import { hex, type RGB } from '../../paint.js';
 import { scaleAt } from '../armour.js';
-import { type BodyDesign, type ChibiDesign, type FaceStyle, GEAR_ID, type HeadPiece, type Held, type Lock, type Piece, type PieceContext, type WeaponDesign } from '../design.js';
+import { type BodyDesign, type ChibiDesign, type FaceStyle, type HeadPiece, type Held, type Lock, type Piece, type PieceContext, type WeaponDesign } from '../design.js';
 import { FACE_SHARP } from '../head.js';
-import { helm } from '../headgear.js';
 import { clipToGround, heldAxes, mainHeld } from '../held.js';
 import { cape, collar, skirt } from '../pieces.js';
 import { pole, type PoleSpec } from '../pole.js';
 import { type Blob, flat, type Hit, type Mat, mat4, type Part, toneLight } from '../raster.js';
-import { add3, at3, type Build, clamp, cross3, DEPTH, dot3, type Frame3, type Limb, mul3, norm3, rotate, sub3, type V3 } from '../rig.js';
+import { add3, at3, type Build, clamp, cross3, dirIn, dot3, type Frame3, type Limb, mul3, norm3, rotate, sub3, type V3 } from '../rig.js';
 
 // ── Palette (highlight, light, base, shadow, line) ───────────────────────────────────────────
 
 // Lightly tanned.
 const SKIN = mat4('#f8d6b2', '#e6ae84', '#c4865e', '#8e553a', '#57291c', 0.14);
-// Jet black with a cool blue sheen: with the head's `darkHair` the base tone covers the clumps and the highlight is a thin blue streak.
-const HAIR = mat4('#4e5e80', '#262c3e', '#1c2030', '#0e1018', '#06070c', -0.04);
+// Bleached straw blonde: paler, cooler and less golden than the Guardian's hair.
+const HAIR = mat4('#fffcea', '#f0e4a8', '#cfbd7c', '#8e7c4a', '#4a3e22', 0.04);
+// The undercut's stubble: the darker roots under the bleach, an ash brown.
+const STUBBLE = mat4('#7a6a54', '#5a4c3c', '#40362c', '#2a231c', '#120e0a', 0);
 // Dark violet steel: its base tone covers most of it, the light tone only the planes facing up into
 // the light, the highlight only a glint, so the plates read dark indigo and the glowing lance and
 // the effects stay the brightest things on him.
 const ARMOUR = { ...mat4('#9a86d8', '#5e4a9c', '#3a2c66', '#1c1434', '#0e0a1c', -0.3), gain: 0.72, clear: 1.2 };
-// The few near-white edges he has: the helm's brow band, the leading bones, points and thumb claws of its wings, the tips of the pauldrons.
+// The few near-white edges he has: the tips of the pauldrons, the ring in his ear.
 const BRIGHT = mat4('#f4f0ff', '#d8ccff', '#a898e0', '#6a5aa8', '#2a2048', 0.02);
 // A duller lilac for every other rim: the scales, the lower edges of plates, the vambraces' cuffs, the knee cops, the toe caps.
 const RIM = mat4('#b4a4ec', '#8e7cd0', '#6a58a8', '#3e3070', '#0e0a1c', -0.1);
@@ -94,23 +89,83 @@ const BUILD: Build = {
   headUp: 12,
 };
 
-// ── Hair: a fringe under the brow band, a long ponytail from under the back of the helm ─────
+// ── Hair: an undercut, a high tail, a long fringe ──────────────────────────────────────────
+// Bleached blonde, the sides and the lower back shaved close and the long top pulled back hard to
+// a tail tied high at the crown. The hair's shell is the long top alone: a cap sitting high on the
+// skull, bare (the head's `hairline`) below the cut, which runs above the temples, over the ears
+// and round the back of the head at about the middle of the skull. Under it the undercut piece
+// (UNDERCUT) paints the stubble, darker ash-brown roots, on a skin just over the skull, from the
+// cut down to the sideburns and the nape; the cap stands a little proud of it at the cut, so the
+// long top overhangs the shaved sides. The crown's whorl sits at the tie, so the cap's clumps are
+// drawn up and back to it from all round. Over the cap, a few short
+// thick clumps lift off the brow and rake back, a long choppy fringe is swept from his right across
+// his brow to fall over his left eye (the near eye side on stays clear), and a loose strand escapes
+// at each temple over the shaved sides. The tail, tied a little to his right of the middle with a
+// lilac band, kicks up, back and out to his right, so side on it arcs clear of his head before it
+// falls and from behind it falls to one side, leaving the shaved back of his head showing; two
+// more locks from beside the tie fall with it, shorter, their ends flipping out, so it ends in a
+// few jagged points.
 
-const L = (yaw: number, pitch: number, dir: [number, number, number], len: number, w: number, curl?: [number, number, number], give?: number, belly?: number): Lock => ({ yaw, pitch, dir, len, w, curl, give, belly });
+/** The hair's shell: the long top only, a cap high on the skull, so below the cut the stubble shows close over the skull. */
+const HAIR_SHELL = { c: [-1.2, 4.2, 0] as V3, r: [10.2, 7.4, 10] as V3 };
+
+const L = (yaw: number, pitch: number, dir: [number, number, number], len: number, w: number, curl?: [number, number, number], give?: number, belly?: number, stand?: number): Lock => ({ yaw, pitch, dir, len, w, curl, give, belly, stand });
 
 const LOCKS: Lock[] = [
-  // Swept back over the top toward the tie (hidden under the helm but where it frames the brow band).
-  L(0, 54, [-1, 0.25, 0], 11, 4.8, [-0.15, -0.3, 0], 0.5, 0.4),
-  // Locks falling from under the brow band over his forehead, to his brows and past them at the
-  // temples: one long over his left brow, a pair over his right, one at each temple.
-  L(-16, 42, [0.6, -1, -0.25], 9.6, 3, [0.2, 0, -0.16], 0.45, 0.3),
-  L(10, 44, [0.6, -1, 0.15], 8.4, 2.8, [0.18, 0, 0.12], 0.45, 0.3),
-  L(30, 38, [0.4, -1, 0.4], 8.8, 2.6, [0.12, 0, 0.16], 0.4, 0.3),
-  L(-42, 30, [0.3, -1, -0.45], 8.2, 2.4, [0.1, 0, -0.14], 0.4, 0.3),
-  // Sideburns in front of the ears, under the cheek guards.
-  L(70, 4, [0.1, -1, 0.3], 5, 2.1, [0.1, 0, 0.1], 0.3),
-  L(-70, 4, [0.1, -1, -0.3], 5, 2.1, [0.1, 0, -0.1], 0.3),
+  // Short thick clumps lifting off the brow behind the fringe and raked back.
+  L(-12, 40, [-0.7, 1, 0.1], 7, 3, [-0.6, -0.3, 0], 0.4, 0.3, 0.3),
+  L(18, 40, [-0.7, 1, -0.1], 7, 3, [-0.6, -0.3, 0], 0.4, 0.3, 0.3),
+  L(48, 38, [-0.8, 0.8, -0.3], 7, 2.6, [-0.5, -0.3, 0], 0.4, 0.3, 0.5),
+  L(-46, 38, [-0.8, 0.8, 0.3], 7, 2.6, [-0.5, -0.3, 0], 0.4, 0.3, 0.5),
+  // The long fringe, swept from his right across to his left, falling over his left eye.
+  L(20, 18, [0.45, -0.6, -0.9], 11, 2.4, [0.05, -0.4, -0.05], 0.3, 0.3),
+  L(-2, 20, [0.5, -1, -0.5], 10, 2.2, [0.05, -0.3, -0.1], 0.3, 0.3),
+  L(-26, 16, [0.35, -1, -0.3], 8, 2, [0.05, -0.2, -0.1], 0.3, 0.3),
+  L(36, 16, [0.4, -1, 0.2], 5, 1.7, [0.1, 0, 0.1], 0.3, 0.3),
+  // Loose strands escaping at the temples, falling over the shaved sides.
+  L(50, 26, [0.3, -1, 0.4], 9, 1, [0.1, -0.3, 0.05], 0.6, 0.3),
+  L(-50, 28, [0.3, -1, -0.4], 10, 1, [0.1, -0.3, -0.05], 0.6, 0.3),
 ];
+
+/** The stubble's skin: just over the skull, a little fuller behind, inside the cap above the cut and outside it below. */
+const STUBBLE_SKIN = { c: [-0.6, 0.6, 0] as V3, r: [10.2, 10.3, 10.7] as V3 };
+
+/** Where the stubble grows down to, by how far round from the face (degrees): the temple's corner above the brow, the sideburn in front of the ear, over the ear, behind it, at the nape. */
+function stubbleFloor(yaw: number): number {
+  if (yaw < 64) return 2.6;
+  if (yaw < 80) return -3.6;
+  if (yaw < 112) return -1.4;
+  if (yaw < 135) return -5;
+  return -7;
+}
+
+/**
+ * The undercut: the sides and the lower back of his head cut close, in the darker stubble, lit as
+ * the skin it lies on is. It reaches up under the cap (which hides it above the cut) and down to
+ * the hairline: the temples' corners above the brows, the sideburns in front of the ears, over and
+ * behind the ears and at the nape, never round onto the face.
+ */
+const UNDERCUT: HeadPiece = {
+  blobs: (ctx, head) => [
+    {
+      frame: head,
+      blobs: [{ c: STUBBLE_SKIN.c, r: STUBBLE_SKIN.r, id: 6 }],
+      shade: (h: Hit) => {
+        if (h.back) return null;
+        const p = h.p;
+        const yaw = Math.abs((Math.atan2(p[2], p[0]) * 180) / Math.PI);
+        if (yaw < 36 || p[1] > 8 || p[1] < stubbleFloor(yaw)) return null;
+        const l = ctx.cam.light(dirIn(head, h.n[0], h.n[1], h.n[2]));
+        return { m: STUBBLE, light: toneLight(STUBBLE, l > 0.45 ? 1 : l > -0.15 ? 2 : 3) };
+      },
+    },
+  ],
+};
+
+/** A small pale lilac ring through the lobe of his right ear. */
+const EARRING: HeadPiece = {
+  blobs: (_ctx, head) => [{ frame: head, blobs: [{ c: [-0.2, -6.1, 10.5], r: [0.7, 0.9, 0.6], id: 7 }], shade: (h: Hit) => (h.back ? null : { m: BRIGHT, lift: 0.6 }) }],
+};
 
 // ── His face: the sharp style, with each eye kept to itself ──────────────────────────────────
 
@@ -133,262 +188,6 @@ const FACE_DRAGOON: FaceStyle = {
     full: { rows: ['..BBB', 'BBB..'], ax: 2, ay: 1 },
     mid: { rows: ['..BBB', 'BBB..'], ax: 2, ay: 1 },
     narrow: { rows: ['.BB', 'BB.'], ax: 1, ay: 1 },
-  },
-};
-
-// ── The helm ─────────────────────────────────────────────────────────────────────────────────
-
-const SHELL = { c: [-1.6, 1.2, 0] as V3, r: [11.2, 10.4, 11] as V3 };
-/** How far clear of the hair the helm stands. */
-const EASE = 1.8;
-
-const HELM_BASE = helm({
-  metal: ARMOUR,
-  trim: BRIGHT,
-  shell: SHELL,
-  ease: EASE,
-  // The brow band above his brows, above the ears at the sides, and a half-helm behind, stopping
-  // above the nape so the ponytail falls from under it.
-  edge: { front: 4, side: -0.6, back: -2.6 },
-  band: 1.1,
-  cheeks: { down: -7.2, forward: 2.6, w: 3.3 },
-});
-
-/** How far the helm's own plates stand toward the viewer in the head's depth test (as headgear.ts's gear does, past the fringe). */
-const HELM_LIFT = 3.5;
-
-/** A point on the helm's shell (grown by `e`) at a yaw and pitch, head space. */
-function onHelm(e: number, yaw: number, pitch: number): V3 {
-  const cp = Math.cos((pitch * Math.PI) / 180);
-  return [SHELL.c[0] + Math.cos((yaw * Math.PI) / 180) * cp * (SHELL.r[0] + e), SHELL.c[1] + Math.sin((pitch * Math.PI) / 180) * (SHELL.r[1] + e), SHELL.c[2] + Math.sin((yaw * Math.PI) / 180) * cp * (SHELL.r[2] + e)];
-}
-
-/** A point of the wing on his right side (the left mirrors it): yaw round the helm from the face, pitch, and how far clear of the helm's shell it stands. */
-type WP = readonly [number, number, number];
-/** The wing's wrist, high over the temple, where its bones fan from and its thumb claw hooks forward. */
-const WRIST: WP = [70, 34, 0.5];
-/**
- * The bones of the wing folded down and back over his right side, from the wrist: the leading bone
- * running back high along the side of the helm and curving down behind the ear toward the nape,
- * and a finger bone fanned under it, dropping past the ear. Both lie close along the helm (so side
- * on, where the near wing lies over the back of the head, the ponytail comes out from under the
- * helm clear of it) and stand off it only low behind the ear, where their points leave the helm and
- * trail down and back under the ponytail.
- */
-const WING_BONES: readonly (readonly WP[])[] = [
-  [WRIST, [96, 40, 0.6], [122, 36, 0.8], [138, 18, 0.8], [148, -2, 1], [154, -20, 5], [158, -32, 12]],
-  [WRIST, [86, 18, 0.6], [102, 2, 0.8], [116, -10, 1], [124, -20, 3], [128, -30, 8]],
-];
-/**
- * The thumb claw at the wrist: a hook from its root along the leading bone forward, down and out
- * over the outer end of the brow band, standing clear of the helm toward its point, so seen from
- * the front it breaks the outline at the upper corners of the head and, side on, the far one hooks
- * forward past the brow.
- */
-const CLAW: readonly WP[] = [[86, 42, 0.5], [68, 27, 0.5], [58, 20, 2.6], [48, 15, 5.2], [58, 29, 3.6], [72, 37, 1.6]];
-/** How far out to the side the wings' free ends flare when the sides of his head are edge-on to the viewer (face or back on). */
-const FLARE = 6;
-/** How far the membrane's trailing edge sags in toward the wrist between the two points (a scallop), as a share of the bones' length. */
-const SAG = 0.35;
-/** Over how many of the last steps along the finger bone its point is pale. */
-const PALE_TIP = 4;
-/** Steps along each bone, and across the membrane between them. */
-const STEPS = 12;
-const ACROSS = 6;
-
-/** The wing's membrane: the steel's own tones a step lighter, so it reads against the dark cap, the black ponytail and the cape. */
-const MEMBRANE: Mat = { ...ARMOUR, bias: (ARMOUR.bias ?? 0) + 0.3 };
-
-const WING_GUARD = GEAR_ID + 70;
-/** The lowest a wing comes, hero space: just above the floor (lying down, the wing under him lies flat on it). */
-const FLOOR = 0.5;
-
-/** `n` + 1 points evenly along a polyline of wing points (spaced by their distance on the helm). */
-function along(P: readonly WP[], n: number): WP[] {
-  const pos = P.map((p) => onHelm(EASE + p[2], p[0], p[1]));
-  const len: number[] = [0];
-  for (let i = 1; i < P.length; i++) len.push((len[i - 1] as number) + Math.hypot(...sub3(pos[i] as V3, pos[i - 1] as V3)));
-  const total = len[len.length - 1] as number;
-  const out: WP[] = [];
-  let k = 0;
-  for (let i = 0; i <= n; i++) {
-    const d = (total * i) / n;
-    while (k < P.length - 2 && (len[k + 1] as number) < d) k++;
-    const t = (d - (len[k] as number)) / ((len[k + 1] as number) - (len[k] as number) || 1);
-    out.push(mix(P[k] as WP, P[k + 1] as WP, t));
-  }
-  return out;
-}
-const mix = (a: WP, b: WP, t: number): WP => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-
-/** A one-pixel line through points with their true depth, lifted as the helm's plates are and `lift` more. */
-function edge(ctx: PieceContext, part: Part, P: readonly V3[], m: Mat, light: number, id: number, lift = 0.6): void {
-  const Q = P.map((p) => ctx.proj(p));
-  const Z = P.map((p) => ctx.depth(p) + HELM_LIFT + lift);
-  for (let i = 0; i + 1 < P.length; i++) part.line(Q[i] as Vec, Q[i + 1] as Vec, m, light, ((Z[i] as number) + (Z[i + 1] as number)) / 2, id);
-}
-
-/**
- * Paints the folded wings: each a membrane lying just clear of the helm and following its curve
- * over the side, then leaving it behind the ear toward the points, in facets with their true
- * depth, cut back in a scallop between the two points; along its upper edge the leading bone, two
- * pixels thick with a pale upper edge, and along its lower edge the finger bone, a pixel of the
- * duller lilac with a pixel of the steel on the membrane's side, its point pale; and at the wrist
- * the thumb claw. The far wing passes behind the head and shows only where it clears it. Face or
- * back on, their free ends flare out to the sides (`FLARE`) and the finger bone is pale nearly all
- * along, so the two bones read as a wing's ribs. Nothing rises above the top of the cap, on screen
- * as in the round, so even their outlines stay within the crown.
- */
-function paintWingGuards(ctx: PieceContext, part: Part, head: Frame3): void {
-  // The top of the helm's cap, hero space, and the highest it reaches on screen (as a height: up,
-  // less the depth toward the viewer, which shows lower): the wings never rise above either, and
-  // stay a pixel under the second, so their outlines do too.
-  const mid = at3(head, SHELL.c[0], SHELL.c[1], SHELL.c[2]);
-  const top = mid[1] + Math.hypot((SHELL.r[0] + EASE) * head.f[1], (SHELL.r[1] + EASE) * head.u[1], (SHELL.r[2] + EASE) * head.r[1]);
-  const up: V3 = [-DEPTH * ctx.depth([1, 0, 0]), 1, -DEPTH * ctx.depth([0, 0, 1])];
-  const crown = dot3(up, mid) + Math.hypot((SHELL.r[0] + EASE) * dot3(head.f, up), (SHELL.r[1] + EASE) * dot3(head.u, up), (SHELL.r[2] + EASE) * dot3(head.r, up)) - 1;
-  // Face or back on, the sides of the head are edge-on to the viewer, where wings folded flat
-  // against them would show only as their bones: there their free ends flare out to the sides.
-  const edgeOn = clamp((0.6 - Math.abs(ctx.cam.facing(head.r))) / 0.4, 0, 1);
-  for (const side of [1, -1]) {
-    // Lying down, a wing pressed to the floor lies flat on it rather than passing through it, and
-    // the wing on top lies flat at the height of the helm rather than standing up from it.
-    const at = (w: WP): V3 => {
-      const p = onHelm(EASE + w[2], w[0], w[1]);
-      const out = FLARE * edgeOn * clamp((w[2] - 1) / 11, 0, 1);
-      const q = at3(head, p[0], p[1], side * (p[2] + out));
-      const y = Math.min(top, q[1] - Math.max(0, dot3(up, q) - crown));
-      return [q[0], Math.max(FLOOR, y), q[2]];
-    };
-    const id = WING_GUARD + (side > 0 ? 0 : 5);
-    // The membrane's outer face is lit from its outward normal, never darker than the steel's base
-    // tone; its inner face, seen where the wing turns away, lies a tone deeper in its shadow.
-    const tri = (p: V3, q: V3, r: V3): void => {
-      let n = cross3(sub3(q, p), sub3(r, p));
-      if (dot3(n, sub3(add3(add3(p, q), r), mul3(mid, 3))) < 0) n = mul3(n, -1);
-      n = norm3(n);
-      const light = ctx.cam.facing(n) >= 0 ? Math.max(ctx.cam.light(n) + 0.15, toneLight(MEMBRANE, 2) + 0.05) : toneLight(MEMBRANE, 3);
-      part.facet([p, q, r], MEMBRANE, 0, id, light, HELM_LIFT);
-    };
-    const A = along(WING_BONES[0] as readonly WP[], STEPS);
-    const B = along(WING_BONES[1] as readonly WP[], STEPS);
-    // The membrane: strips across from the leading bone to the finger, each running along the bones
-    // to the trailing edge, which reaches both points and sags in between them (the scallop).
-    const M: V3[][] = [];
-    for (let c = 0; c <= ACROSS; c++) {
-      const t = c / ACROSS;
-      const reach = 1 - SAG * Math.sin(Math.PI * t);
-      const col: V3[] = [];
-      for (let i = 0; i <= STEPS; i++) {
-        const u = (i / STEPS) * reach * STEPS;
-        const i0 = Math.min(STEPS - 1, Math.floor(u));
-        const f = u - i0;
-        col.push(at(mix(mix(A[i0] as WP, A[i0 + 1] as WP, f), mix(B[i0] as WP, B[i0 + 1] as WP, f), t)));
-      }
-      M.push(col);
-    }
-    for (let c = 0; c < ACROSS; c++) {
-      for (let i = 0; i < STEPS; i++) {
-        const p00 = (M[c] as V3[])[i] as V3;
-        const p10 = (M[c] as V3[])[i + 1] as V3;
-        const p01 = (M[c + 1] as V3[])[i] as V3;
-        const p11 = (M[c + 1] as V3[])[i + 1] as V3;
-        tri(p00, p10, p11);
-        tri(p00, p11, p01);
-      }
-    }
-    const k = STEPS - PALE_TIP;
-    // The thumb claw: dark steel, its lower edge and point pale.
-    const claw = CLAW.map(at);
-    part.facet(claw, ARMOUR, 0.25, id + 2, undefined, HELM_LIFT + 0.4);
-    edge(ctx, part, claw.slice(0, 4), BRIGHT, 0.45, id + 2, 0.8);
-    edge(ctx, part, claw.slice(3).concat([claw[0] as V3]), RIM, 0.3, id + 2, 0.8);
-    // The leading bone, from the wrist over the wing to its point; the finger bone, its second pixel
-    // on the membrane's side (not hanging below it, where it would leave slivers of background
-    // between it and the cheek guard or the pauldrons), pale at its point.
-    const lead = A.map(at);
-    edge(ctx, part, lead.map((p) => add3(p, head.u, -0.8)), RIM, 0.3, id + 3, 0.5);
-    edge(ctx, part, lead, BRIGHT, 0.45, id + 3);
-    const finger = B.map(at);
-    edge(ctx, part, finger.slice(0, k + 1).map((p) => add3(p, head.u, 0.7)), ARMOUR, 0.5, id + 4, 0.5);
-    const pale = edgeOn > 0.6 ? 2 : k;
-    edge(ctx, part, finger.slice(0, pale + 1), RIM, 0.3, id + 4);
-    edge(ctx, part, finger.slice(pale), BRIGHT, 0.3, id + 4);
-  }
-}
-
-/**
- * The low ridge down the middle of the back of the helm, from behind the crown to above the nape
- * where the ponytail comes out: three small spines raked back, like a dragon's spine between its
- * folded wings. Each is given as the pitches (on the helm's back, at yaw 180) of its front and back
- * feet and of its point, and how far its point stands clear of the helm. None rises as high as the
- * crown, and seen from the front they stay hidden behind it.
- */
-const RIDGE: readonly (readonly [number, number, number, number])[] = [
-  [62, 46, 44, 1.5],
-  [44, 26, 22, 2],
-  [24, 6, 2, 1.7],
-];
-const RIDGE_ID = GEAR_ID + 78;
-/** Paints the ridge's spines: plates of the steel with their true depth, rimmed in the duller lilac, the leading edge lit. */
-function paintRidge(ctx: PieceContext, part: Part, head: Frame3): void {
-  RIDGE.forEach(([a, b, t, h], i) => {
-    const pts = [onHelm(EASE - 0.3, 180, a), onHelm(EASE + h, 180, t), onHelm(EASE - 0.3, 180, b)].map((p) => at3(head, p[0], p[1], p[2]));
-    part.facet(pts, ARMOUR, 0.3, RIDGE_ID + i, undefined, HELM_LIFT + 0.3);
-    edge(ctx, part, pts.slice(0, 2), RIM, 0.45, RIDGE_ID + i, 0.6);
-    edge(ctx, part, pts.slice(1), RIM, 0.1, RIDGE_ID + i, 0.6);
-  });
-}
-
-/** The row of scales above the brow band: how far round from the face it runs (radians), and between which heights (head space). */
-const BROW_SCALES = { yaw: (62 * Math.PI) / 180, from: 5.1, to: 7.9 };
-
-/** The violet gem at the middle of the brow band, in his lance point's glowing violet, two pixels across at game size. */
-const GEM: Blob = { c: [11.3, 4.6, 0], r: [1.2, 2, 2], id: GEAR_ID + 80 };
-
-/**
- * The folded wing half-helm: the engine's open-faced helm (a smooth dark cap, a pale brow band and
- * cheek guards) with overlapping scales over the cheek guards and in a row just above the brow
- * band, a violet gem at the middle of the band, a dragon's wing folded down and back round each
- * side of it and a low ridge down the back. Turned away from the viewer it keeps the cheek guards'
- * scales only where they face him: the far cheek guard is plain dark steel.
- */
-const HELM: HeadPiece = {
-  ...HELM_BASE,
-  blobs: (ctx, head) => {
-    // How far his face is turned toward the viewer (1 full on, -1 away).
-    const face = ctx.cam.facing(head.f);
-    const base = (HELM_BASE.blobs?.(ctx, head) ?? []).map((b) => ({
-      ...b,
-      shade: (h: Hit) => {
-        const r = b.shade(h);
-        if (!r) return r;
-        // The cheek guards (the small blobs beside the cap): rows of scales hanging down them, and
-        // their trimmed edges in the duller lilac; plain on a cheek turned from the viewer.
-        if (h.blob.r[0] < 6) {
-          const near = ctx.cam.facing(mul3(head.r, h.p[2] > 0 ? 1 : -1)) > -0.25 && face > -0.35;
-          if (r.m === BRIGHT) return { ...r, m: near ? RIM : ARMOUR };
-          if (!near) return r;
-          const s = scaleAt(h.p[0] * 1.2 + 30, 2 - h.p[1], 3.8, 2.6);
-          return { ...r, m: s === 'face' ? ARMOUR : s === 'rim' ? RIM : UNDER };
-        }
-        // A row of scales across the front of the cap, just above the brow band.
-        const round = Math.atan2(h.p[2], h.p[0] - SHELL.c[0]);
-        if (r.m === ARMOUR && Math.abs(round) < BROW_SCALES.yaw && h.p[1] > BROW_SCALES.from && h.p[1] < BROW_SCALES.to) {
-          const s = scaleAt(round * (SHELL.r[2] + EASE) + 30, BROW_SCALES.to - h.p[1], 3.2, 2.6);
-          return { ...r, m: s === 'face' ? ARMOUR : s === 'rim' ? SCALE : UNDER };
-        }
-        return r;
-      },
-    }));
-    return [
-      ...base,
-      { frame: head, blobs: [GEM], shade: (h: Hit) => (h.back ? null : { m: POINT_STEEL, lift: HELM_LIFT + 0.6 }) },
-    ];
-  },
-  paint: (ctx, part, head) => {
-    paintWingGuards(ctx, part, head);
-    paintRidge(ctx, part, head);
   },
 };
 
@@ -438,8 +237,9 @@ const BODY: BodyDesign = {
 // ── Pieces of his own: wing pauldrons, spurs and claws ───────────────────────────────────────
 
 /**
- * A flat plate with a rim a pixel wide all round, painted with its true depth (as a helm's fin
- * is); with `tip` the two edges meeting at that corner are drawn in the near-white edge instead.
+ * A flat plate with a rim a pixel wide all round, painted with its true depth (raster.ts
+ * `Part.facet`); with `tip` the two edges meeting at that corner are drawn in the near-white edge
+ * instead.
  */
 function plate(ctx: PieceContext, part: Part, pts: readonly V3[], m: Mat, rim: Mat, id: number, bias = 0, tip = -1): void {
   part.facet(pts, m, bias, id);
@@ -824,22 +624,24 @@ const DRAGOON: ChibiDesign = {
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [9.2, 9.6, 10] },
     jaw: { c: [1.6, -4.2, 0], r: [7.6, 6.8, 7.7] },
-    // Small, round ears, under the cheek guards.
-    ear: { c: [-0.6, -3.4, 9.5], r: [1.7, 2.2, 1.4] },
-    shell: SHELL,
-    hairline: { faceYaw: 74, brow: 4, temple: 0, nape: -7, ear: -1.6 },
+    // Small, round ears, bare on the shaved sides.
+    ear: { c: [-0.6, -3.4, 9.6], r: [1.8, 2.4, 1.5] },
+    shell: HAIR_SHELL,
+    // The fringe at his brow, the cut above the temples and ears and round the middle of the back.
+    hairline: { faceYaw: 74, brow: 4, temple: 7, ear: 7, nape: 5.4, shadow: 1 },
     locks: LOCKS,
-    lockLine: hex('#06070c'),
-    darkHair: true,
-    whorl: { yaw: 180, pitch: 42, reach: 110, clumps: 7, twist: 0 },
+    lockLine: hex('#5a4a24'),
+    // Light hair (not `darkHair`): the light tone covers the clumps, highlights streak their lit
+    // sides. The top's clumps drawn up and back from all round to the tie.
+    whorl: { yaw: 170, pitch: 64, reach: 150, clumps: 5, twist: 0 },
     long: {
-      // Tied at the back of the head under the helm, falling from beneath it past his shoulder
-      // blades: black hair, loose enough to sway a beat behind him, with two shorter locks beside
-      // it that splay out at the end, so it ends in a split tip rather than one stiff point.
-      tail: { yaw: 180, pitch: 30, dir: [-1, 0.3, 0], stiff: 0.16, len: 36, w: 1.8, give: 1.45, tie: { mat: RIM, r: 2.1 } },
+      // Tied high at the crown: it kicks up, back and out to his right, then falls in a few thick,
+      // jagged locks to his shoulder blades, two shorter ones beside it flipping out at their ends.
+      // It lies well clear of the cape and the mantle.
+      tail: { yaw: 170, pitch: 64, dir: [-0.6, 0.9, 0.55], stiff: 0.45, len: 36, w: 2.2, give: 1.2, sheen: 0.8, tie: { mat: RIM, r: 2.2 } },
       back: [
-        { yaw: 170, pitch: 30, dir: [-1, -0.2, -0.35], stiff: 0.2, len: 30, w: 1.25, give: 1.5, taper: 0.5 },
-        { yaw: 190, pitch: 30, dir: [-1, -0.2, 0.35], stiff: 0.2, len: 26, w: 1.15, give: 1.6, taper: 0.5 },
+        { yaw: 158, pitch: 60, dir: [-0.8, 0.8, 0.15], stiff: 0.45, len: 27, w: 1.6, give: 1.3, taper: 0.7, flip: 0.9 },
+        { yaw: 182, pitch: 60, dir: [-0.5, 0.8, 1], stiff: 0.45, len: 30, w: 1.6, give: 1.4, taper: 0.7, flip: 0.9 },
       ],
       lie: 2.2,
     },
@@ -851,7 +653,7 @@ const DRAGOON: ChibiDesign = {
       irisDeep: hex('#6e3a08'),
       white: hex('#f6eee4'),
       shine: hex('#ffffff'),
-      brow: hex('#141822'),
+      brow: hex('#6a5432'),
       browUp: 3.2,
       mouth: hex('#5a2018'),
       mouthAt: [9.8, -6.1],
@@ -862,7 +664,8 @@ const DRAGOON: ChibiDesign = {
   },
   body: BODY,
   headPieces: [
-    HELM,
+    UNDERCUT,
+    EARRING,
     // A gorget of two lames, closed round the neck.
     collar({ outer: ARMOUR, lining: UNDER, c: [0, 19.6, 0], r: [6, 5, 7.4], bottom: 19.6, top: { back: 24.4, side: 24, front: 23.2 }, open: 0, lames: 2 }),
   ],
@@ -870,8 +673,6 @@ const DRAGOON: ChibiDesign = {
   weapon: LANCE_WEAPON,
   // Violet energy: a pale lilac edge and a white-hot core.
   aura: { core: hex('#a46cff'), edge: hex('#d4c0ff'), hot: hex('#ffffff') },
-  // Fill the small windows the folded wings leave beside his nape, cheeks and collar.
-  headGaps: 20,
 };
 
 export { DRAGOON };
