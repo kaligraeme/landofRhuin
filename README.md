@@ -283,9 +283,9 @@ hero is a big-headed chibi painted in code frame by frame (see [Chibi heroes](#c
   pushed up on his brow, a weathered leather coat, a bandolier of bolts and a heavy crossbow.
 - **Bowmaster** (Ranger): a light-footed archer in a forest-green hood and short hooded cape, with
   a dark recurve longbow and a quiver of pale-fletched arrows.
-- **Dragoon** (Duelist): a lean lancer in dark violet dragon-scale armour and an open-faced
-  half-helm with folded dragon's wings for sides, a long black ponytail, a violet-black cape lined
-  in crimson and a lance taller than he is.
+- **Dragoon** (Duelist): a lean, bareheaded lancer in dark violet dragon-scale armour, with a
+  bleached blonde undercut, a choppy fringe swept across his brow and a high, ragged ponytail, a
+  violet-black cape lined in crimson and a lance taller than he is.
 - **Blademaster** (Duelist): a quick duelist with a messy dark bob, a black coat lined in crimson
   with swallowtails to her knees, and two curved sabres.
 - **Flame Warden** (Duelist): a lean swordsman with spiky black hair, a long black coat lined in
@@ -508,23 +508,23 @@ her back. Her effects are a verdant green-gold, her ultimate's dark arrow violet
 | `cast` | 8 | A light backflip, the bow kept out to her side, landing in a crouch |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the bow flung out; on one knee, the bow planted on its tip; a fall onto her back on her spread cape, the hood sliding back; the arrow twirled and slid into the quiver, the hood pushed back, a smile and a wink |
 
-**The Dragoon**, a Duelist, has a new look: a lean, long-legged young lancer about 84 pixels tall to
-the top of his helm, narrow amber eyes and a cocky half-smile, in light dragon-styled armour of dark
-indigo steel with pale lilac edges. His open-faced half-helm is low and smooth on top, with a violet
-gem in its pale brow band and a row of scales above it, scaled cheek guards and a low ridge of small
-spines down the back; its sides are a pair of dragon's wings folded down and back round his head.
-Each wing's wrist sits high over the temple, with a pale thumb claw hooking forward over the end of
-his brow; its pale leading bone runs back along the side of the helm and down behind the ear toward
-the nape, a finger bone fans down past the ear, and low behind the ear the wing leaves the helm, its
-two points trailing down and back under the ponytail with a deep scallop between them, so the
-ponytail streams clear above them; face or back on, they flare out past his ears. Nothing on it
-rises above the crown. His jet-black hair, blue in its sheen, shows at the fringe and falls from
-under the back of the helm in a long ponytail. A scale-patterned breastplate, layered wing-like
-pauldrons swept back to points, vambraces ending in claws over the knuckles and greaves with a spur
-at the knee go over a charcoal under-suit, with a violet-black cape to below the knee, lined in
-crimson and cut like a wing's trailing edge. His lance is taller than he is: a dark steel shaft with
-violet wraps, a long leaf point glowing violet and a vamplate of spread dragon wings below it. His
-energy is violet with a pale lilac edge and a white-hot core (`heroes/chibi/dragoon/`):
+**The Dragoon**, a Duelist, is a lean, long-legged young lancer about 84 pixels tall to the top of
+his hair, with narrow amber eyes, a cocky half-smile and a small ring in his right ear, in light
+dragon-styled armour of dark indigo steel with pale lilac edges. He goes bareheaded, his hair cut
+like a punk lancer's: bleached straw blonde, paler and cooler than the Guardian's gold, the sides
+and the lower back of his head shaved close in an undercut of darker ash-brown stubble that fades a
+tone lighter toward the nape. The long top is raked back in thick, ragged clumps parted by dark
+gaps, their tips breaking his outline, and tied high on the back of his crown, a little to his
+right, with a lilac band. The ponytail kicks back and out from the tie, clear of his head side on
+and flicking out past it face on, then falls to his shoulder blades in jagged locks that fray apart
+toward their ends. A long, choppy fringe is swept across his brow in chunky locks, his left eye
+showing between the two that fall past it, and a loose strand escapes at each temple over the shaved
+sides. A scale-patterned breastplate, layered wing-like pauldrons swept back to points, vambraces
+ending in claws over the knuckles and greaves with a spur at the knee go over a charcoal under-suit,
+with a violet-black cape to below the knee, lined in crimson and cut like a wing's trailing edge.
+His lance is taller than he is: a dark steel shaft with violet wraps, a long leaf point glowing
+violet and a vamplate of spread dragon wings below it. His energy is violet with a pale lilac edge
+and a white-hot core (`heroes/chibi/dragoon/`):
 
 | Clip | Frames | The Dragoon |
 | --- | --- | --- |
