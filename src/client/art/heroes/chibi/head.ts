@@ -44,19 +44,26 @@ const NAPE_SHADE = 0.45;
 /** A direction in hero space, in a frame's own axes. */
 const inFrame = (fr: Frame3, d: V3): V3 => [dot3(d, fr.f), dot3(d, fr.u), dot3(d, fr.r)];
 
-/** Is a point on the shell (head space) bare, letting the face, ears or neck show? */
-function bare(d: HeadDesign, p: V3): boolean {
-  const h = d.hairline;
-  const yaw = Math.abs((Math.atan2(p[2], p[0]) * 180) / Math.PI);
+/**
+ * How high (head space u) the hairline runs at `yaw` degrees round from the face (0 to 180, either
+ * side): the fringe's edge over the face, then down past the temple and over the ear to the nape.
+ * The shell is bare below it.
+ */
+export function hairlineAt(h: HeadDesign['hairline'], yaw: number): number {
   if (yaw < h.faceYaw) {
     const k = yaw / h.faceYaw;
-    return p[1] < h.brow + (h.temple - h.brow) * k * k;
+    return h.brow + (h.temple - h.brow) * k * k;
   }
   if (yaw < 120) {
     const k = (yaw - h.faceYaw) / (120 - h.faceYaw);
-    return p[1] < h.temple + (h.ear - h.temple) * Math.min(1, k * 1.6) + (h.nape - h.ear) * Math.max(0, k - 0.6) * 2.5;
+    return h.temple + (h.ear - h.temple) * Math.min(1, k * 1.6) + (h.nape - h.ear) * Math.max(0, k - 0.6) * 2.5;
   }
-  return p[1] < h.nape;
+  return h.nape;
+}
+
+/** Is a point on the shell (head space) bare, letting the face, ears or neck show? */
+function bare(d: HeadDesign, p: V3): boolean {
+  return p[1] < hairlineAt(d.hairline, Math.abs((Math.atan2(p[2], p[0]) * 180) / Math.PI));
 }
 
 // ── Face glyphs ──────────────────────────────────────────────────────────────────────────────
@@ -1057,9 +1064,11 @@ export function hairItems(ctx: PieceContext, d: HeadDesign, body: BodyDesign, fr
     // out to one side instead (the same side every frame).
     const flick = add3(dirIn(fr, Math.cos(rad(tail.yaw)), 0, Math.sin(rad(tail.yaw))), across, 0.8);
     const main = { ...solve(tail, 0.4, out, flick), sheen: tail.sheen };
+    // The thinner locks lie beside it, splaying out toward their ends by its `fray`.
     const side = (k: number, seed: number): HairStrand => {
       const s = solve({ ...tail, len: tail.len * 0.86, w: tail.w * 0.62 }, seed, out, flick);
-      return { ...s, sheen: tail.sheen, pts: s.pts.map((p, i) => add3(p, across, k * tail.w * 0.55 * Math.min(1, i / 2))) };
+      const n = s.pts.length - 1;
+      return { ...s, sheen: tail.sheen, pts: s.pts.map((p, i) => add3(p, across, k * (tail.w * 0.55 * Math.min(1, i / 2) + (tail.fray ?? 0) * (i / n) ** 2))) };
     };
     const strands = [side(-1, 2.2), side(1, 4.1), main];
     const root = main.pts[0] as V3;

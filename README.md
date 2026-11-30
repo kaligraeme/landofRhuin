@@ -626,7 +626,8 @@ To add a chibi hero, give it a folder like `heroes/chibi/darkKnight/`:
     back of the shell fanning from a `whorl`, and a `hairline` whose `shadow` says how deep the
     fringe shades the brow; long
     hair if it has any (a curtain down the back laid out with `curtain`, locks over the shoulders,
-    a tied ponytail with a `sheen` for glossy dark hair; short layers at the nape, painted with the
+    a tied ponytail with a `sheen` for glossy dark hair and a `fray` that splays its locks apart
+    toward their ends; short layers at the nape, painted with the
     head, whose ends can `flip` out, as in a layered cut); hair worn up (`buns`: one or two buns,
     a twist, a high updo); facial hair (a `beard`, laid out full, short or pointed by `beard`, and
     a `moustache`, which hang from the jaw, sway with the wind, show beside the jaw from behind and
@@ -639,9 +640,7 @@ To add a chibi hero, give it a folder like `heroes/chibi/darkKnight/`:
     says which), an open-faced `helm` (a brow band, cheek guards, a ridge, `scales` and swept-back
     `fins`, painted as flat plates with `Part.facet`) and a `circlet` or headband with a gem. Gear
     over the hair hides the hair under it but for a fringe hanging out from under its edge; long
-    hair grown under it comes out from under its edge (below a helm, out of a hood's opening); a
-    design's `headGaps` fills with ink the small see-through gaps such gear leaves enclosed beside
-    the head;
+    hair grown under it comes out from under its edge (below a helm, out of a hood's opening);
   - the limbs and boots (`BodyDesign`; a boot's `foot` can taper a soft boot to a point) and the
     torso's materials point by point (`armour.ts` `scaleAt` patterns a scaled breastplate);
   - outfit pieces (`pieces.ts`): pauldrons (`plates`, scaled with `scales`), a skirt of panels (a

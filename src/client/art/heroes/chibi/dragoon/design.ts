@@ -3,10 +3,12 @@
  * half-smile, in light dragon-styled armour of dark indigo steel, its pale lilac edges kept to a
  * few: the pauldrons' tips and a small ring in his right ear. He goes bareheaded, his hair cut like
  * a punk lancer's: bleached straw blonde, the sides and the lower back of his head shaved close in
- * an undercut of darker ash-brown stubble, the long top pulled back hard and tied high at the
- * crown with a lilac band. The tail kicks up and back from the tie, then falls in a few thick,
- * jagged locks to his shoulder blades, their ends flipping out; a long, choppy fringe is swept from
- * his right across his brow and falls over his left eye, and a loose strand escapes at each temple.
+ * an undercut of darker ash-brown stubble, the long top raked back in thick, ragged clumps parted
+ * by dark gaps, their tips breaking the outline, and tied high on the back of the crown, a little
+ * to his right, with a lilac band. The tail kicks back and out from the tie, then falls in jagged
+ * locks that fray apart toward their ends; a long, choppy fringe is swept from his right across his
+ * brow in chunky locks, his left eye showing between the two that fall past it, and a loose strand
+ * escapes at each temple.
  * A scale-patterned breastplate and a gorget, layered wing-like pauldrons swept back to points with
  * scales jutting past the shoulder, vambraces ending in claws over the knuckles, pointed tassets
  * and greaves with a spur at the knee, over a dark charcoal under-suit; a streaming violet-black
@@ -22,7 +24,7 @@
 import { hex, type RGB } from '../../paint.js';
 import { scaleAt } from '../armour.js';
 import { type BodyDesign, type ChibiDesign, type FaceStyle, type HeadPiece, type Held, type Lock, type Piece, type PieceContext, type WeaponDesign } from '../design.js';
-import { FACE_SHARP } from '../head.js';
+import { FACE_SHARP, hairlineAt } from '../head.js';
 import { clipToGround, heldAxes, mainHeld } from '../held.js';
 import { cape, collar, skirt } from '../pieces.js';
 import { pole, type PoleSpec } from '../pole.js';
@@ -33,9 +35,11 @@ import { add3, at3, type Build, clamp, cross3, dirIn, dot3, type Frame3, type Li
 
 // Lightly tanned.
 const SKIN = mat4('#f8d6b2', '#e6ae84', '#c4865e', '#8e553a', '#57291c', 0.14);
-// Bleached straw blonde: paler, cooler and less golden than the Guardian's hair.
-const HAIR = mat4('#fffcea', '#f0e4a8', '#cfbd7c', '#8e7c4a', '#4a3e22', 0.04);
-// The undercut's stubble: the darker roots under the bleach, an ash brown.
+// Bleached straw blonde: paler, cooler and less golden than the Guardian's hair. The light tone
+// covers the clumps; the deep olive-brown shadow and line part them.
+const HAIR = mat4('#fffcea', '#f0e4a8', '#cdb872', '#7a6636', '#3a2c14', 0.04);
+// The undercut's stubble: the darker roots under the bleach, an ash brown, a tone lighter where it
+// fades toward the bottom of the cut (see UNDERCUT).
 const STUBBLE = mat4('#7a6a54', '#5a4c3c', '#40362c', '#2a231c', '#120e0a', 0);
 // Dark violet steel: its base tone covers most of it, the light tone only the planes facing up into
 // the light, the highlight only a glint, so the plates read dark indigo and the glowing lance and
@@ -90,45 +94,56 @@ const BUILD: Build = {
 };
 
 // ── Hair: an undercut, a high tail, a long fringe ──────────────────────────────────────────
-// Bleached blonde, the sides and the lower back shaved close and the long top pulled back hard to
-// a tail tied high at the crown. The hair's shell is the long top alone: a cap sitting high on the
-// skull, bare (the head's `hairline`) below the cut, which runs above the temples, over the ears
-// and round the back of the head at about the middle of the skull. Under it the undercut piece
-// (UNDERCUT) paints the stubble, darker ash-brown roots, on a skin just over the skull, from the
-// cut down to the sideburns and the nape; the cap stands a little proud of it at the cut, so the
-// long top overhangs the shaved sides. The crown's whorl sits at the tie, so the cap's clumps are
-// drawn up and back to it from all round. Over the cap, a few short
-// thick clumps lift off the brow and rake back, a long choppy fringe is swept from his right across
-// his brow to fall over his left eye (the near eye side on stays clear), and a loose strand escapes
-// at each temple over the shaved sides. The tail, tied a little to his right of the middle with a
-// lilac band, kicks up, back and out to his right, so side on it arcs clear of his head before it
-// falls and from behind it falls to one side, leaving the shaved back of his head showing; two
-// more locks from beside the tie fall with it, shorter, their ends flipping out, so it ends in a
-// few jagged points.
+// Bleached blonde, the sides and the lower back shaved close and the long top pulled back to a tail
+// tied high on the back of the crown, a little to his right. The hair's shell is the long top
+// alone: a cap on the skull, narrower across than from front to back, so face on the shaved
+// temples show either side of it, and bare (the head's `hairline`: HAIRLINE) below the cut, which
+// runs above the temples and the ears, then drops behind them to a little above the middle of the
+// back of the head. Under it the undercut piece (UNDERCUT) paints the stubble on a skin just over
+// the skull, from the cut down to the sideburns and the nape. The cap stands proud of it at the
+// cut, so the long top overhangs the shaved sides. The crown's whorl sits at the tie, so the cap's
+// clumps are drawn in to it from all round. Over the cap, thick clumps rake back from the brow, the
+// outer two flaring out to the sides so that face on their tips break the outline; more sweep back
+// over the cut at the sides and up from it at the back, all to the tie, each parted from the next
+// by a dark line. The fringe is swept from his right across his brow in chunky locks, one falling
+// past the inner corner of his left eye and a shorter one at his left temple, so the eye shows
+// between them (side on, the near eye stays clear), and a loose strand escapes at each temple over
+// the shaved sides. The tail kicks back and out to his right, so side on it arcs clear
+// of his head and face on it flicks out past its side; it falls in three jagged locks that fray
+// apart toward their ends (`fray`), and one more lock from beside the tie falls with them, shorter,
+// its end flipping out.
 
-/** The hair's shell: the long top only, a cap high on the skull, so below the cut the stubble shows close over the skull. */
-const HAIR_SHELL = { c: [-1.2, 4.2, 0] as V3, r: [10.2, 7.4, 10] as V3 };
+/** The hair's shell: the long top only, a cap on the skull, so below the cut the stubble shows close over the skull. */
+const HAIR_SHELL = { c: [-1.6, 3, 0] as V3, r: [10.6, 7.6, 9.4] as V3 };
+/** The cut: the fringe at his brow, above the temples and the ears, then down behind the ears to a little above the middle of the back of the head. */
+const HAIRLINE = { faceYaw: 74, brow: 4, temple: 7.6, ear: 8, nape: 3, shadow: 1 };
 
 const L = (yaw: number, pitch: number, dir: [number, number, number], len: number, w: number, curl?: [number, number, number], give?: number, belly?: number, stand?: number): Lock => ({ yaw, pitch, dir, len, w, curl, give, belly, stand });
 
 const LOCKS: Lock[] = [
-  // Short thick clumps lifting off the brow behind the fringe and raked back.
-  L(-12, 40, [-0.7, 1, 0.1], 7, 3, [-0.6, -0.3, 0], 0.4, 0.3, 0.3),
-  L(18, 40, [-0.7, 1, -0.1], 7, 3, [-0.6, -0.3, 0], 0.4, 0.3, 0.3),
-  L(48, 38, [-0.8, 0.8, -0.3], 7, 2.6, [-0.5, -0.3, 0], 0.4, 0.3, 0.5),
-  L(-46, 38, [-0.8, 0.8, 0.3], 7, 2.6, [-0.5, -0.3, 0], 0.4, 0.3, 0.5),
-  // The long fringe, swept from his right across to his left, falling over his left eye.
-  L(20, 18, [0.45, -0.6, -0.9], 11, 2.4, [0.05, -0.4, -0.05], 0.3, 0.3),
-  L(-2, 20, [0.5, -1, -0.5], 10, 2.2, [0.05, -0.3, -0.1], 0.3, 0.3),
-  L(-26, 16, [0.35, -1, -0.3], 8, 2, [0.05, -0.2, -0.1], 0.3, 0.3),
-  L(36, 16, [0.4, -1, 0.2], 5, 1.7, [0.1, 0, 0.1], 0.3, 0.3),
+  // The top: thick clumps raked back from the brow over the crown to the tie, the outer two
+  // flaring out to the sides.
+  L(-6, 46, [-1, 0.25, 0.05], 9.5, 4.4, [-0.2, -0.3, 0], 0.4, 0.3, 0.2),
+  L(34, 40, [-0.7, 0.35, 0.8], 9, 4, [-0.2, -0.15, 0.15], 0.4, 0.3, 0.55),
+  L(-40, 38, [-0.7, 0.35, -0.8], 9, 4, [-0.2, -0.15, -0.15], 0.4, 0.3, 0.55),
+  // The sides, over the cut: swept back and up to the tie.
+  L(84, 50, [-0.85, 0.25, -0.45], 11, 3.4, [0, 0.2, 0.3], 0.4, 0.3, 0.5),
+  L(-86, 50, [-0.65, 0.15, 0.75], 12, 3.4, [0, 0.2, -0.3], 0.4, 0.3, 0.5),
+  // The back: drawn up from the cut to the tie.
+  L(132, 22, [0.1, 1, -0.4], 6, 3.4, [0, 0, 0], 0.3, 0.25, 0),
+  L(180, 20, [0.3, 1, 0.25], 6, 3.6, [0, 0, 0], 0.3, 0.25, 0),
+  L(-130, 22, [0.1, 1, 0.6], 7, 3.4, [0, 0, 0], 0.3, 0.25, 0),
+  // The long fringe, swept from his right across to his left.
+  L(30, 26, [0.5, -0.45, -0.95], 11, 3.1, [0, -0.35, -0.1], 0.3, 0.3),
+  L(2, 24, [0.6, -1, -0.34], 10, 2.5, [0.1, -0.2, -0.1], 0.3, 0.3),
+  L(-46, 22, [0.3, -1, -0.2], 8, 2.2, [0.05, -0.2, -0.1], 0.3, 0.3),
   // Loose strands escaping at the temples, falling over the shaved sides.
-  L(50, 26, [0.3, -1, 0.4], 9, 1, [0.1, -0.3, 0.05], 0.6, 0.3),
-  L(-50, 28, [0.3, -1, -0.4], 10, 1, [0.1, -0.3, -0.05], 0.6, 0.3),
+  L(54, 26, [0.3, -1, 0.25], 7.5, 1.5, [0.1, -0.3, -0.1], 0.12, 0.3),
+  L(-56, 28, [0.3, -1, -0.25], 8, 1.5, [0.1, -0.3, 0.1], 0.12, 0.3),
 ];
 
-/** The stubble's skin: just over the skull, a little fuller behind, inside the cap above the cut and outside it below. */
-const STUBBLE_SKIN = { c: [-0.6, 0.6, 0] as V3, r: [10.2, 10.3, 10.7] as V3 };
+/** The stubble's skin: just over the skull, inside the cap above the cut and outside it below. */
+const STUBBLE_SKIN = { c: [-0.2, 0.5, 0] as V3, r: [9.7, 10, 10.4] as V3 };
 
 /** Where the stubble grows down to, by how far round from the face (degrees): the temple's corner above the brow, the sideburn in front of the ear, over the ear, behind it, at the nape. */
 function stubbleFloor(yaw: number): number {
@@ -141,9 +156,11 @@ function stubbleFloor(yaw: number): number {
 
 /**
  * The undercut: the sides and the lower back of his head cut close, in the darker stubble, lit as
- * the skin it lies on is. It reaches up under the cap (which hides it above the cut) and down to
- * the hairline: the temples' corners above the brows, the sideburns in front of the ears, over and
- * behind the ears and at the nape, never round onto the face.
+ * the skin it lies on is. It reaches from a pixel above the cut (under the cap's overhanging edge)
+ * down to the hairline: the temples' corners above the brows, the sideburns in front of the ears,
+ * over and behind the ears and at the nape, never round onto the face. Over its lowest few pixels,
+ * where it is cut shortest, it fades a tone lighter, flecked where the fade begins, so it reads as
+ * close-cropped stubble rather than dark hair.
  */
 const UNDERCUT: HeadPiece = {
   blobs: (ctx, head) => [
@@ -154,9 +171,13 @@ const UNDERCUT: HeadPiece = {
         if (h.back) return null;
         const p = h.p;
         const yaw = Math.abs((Math.atan2(p[2], p[0]) * 180) / Math.PI);
-        if (yaw < 36 || p[1] > 8 || p[1] < stubbleFloor(yaw)) return null;
+        if (yaw < 36 || p[1] > hairlineAt(HAIRLINE, yaw) + 1 || p[1] < stubbleFloor(yaw)) return null;
         const l = ctx.cam.light(dirIn(head, h.n[0], h.n[1], h.n[2]));
-        return { m: STUBBLE, light: toneLight(STUBBLE, l > 0.45 ? 1 : l > -0.15 ? 2 : 3) };
+        // The fade: a tone lighter toward the bottom of the cut, flecked where it begins.
+        const up = p[1] - stubbleFloor(yaw);
+        const fleck = (Math.floor(p[1] * 1.2) + Math.floor(yaw / 6)) % 2 === 0;
+        const fade = up < 2.6 || (up < 5.4 && fleck) ? 1 : 0;
+        return { m: STUBBLE, light: toneLight(STUBBLE, Math.max(0, (l > 0.45 ? 1 : l > -0.15 ? 2 : 3) - fade)) };
       },
     },
   ],
@@ -627,21 +648,22 @@ const DRAGOON: ChibiDesign = {
     // Small, round ears, bare on the shaved sides.
     ear: { c: [-0.6, -3.4, 9.6], r: [1.8, 2.4, 1.5] },
     shell: HAIR_SHELL,
-    // The fringe at his brow, the cut above the temples and ears and round the middle of the back.
-    hairline: { faceYaw: 74, brow: 4, temple: 7, ear: 7, nape: 5.4, shadow: 1 },
+    // The fringe at his brow; the cut above the temples and the ears and round the back of the head.
+    hairline: HAIRLINE,
     locks: LOCKS,
-    lockLine: hex('#5a4a24'),
+    // A deep olive brown, so a dark gap parts each clump from the next.
+    lockLine: hex('#3a2c14'),
     // Light hair (not `darkHair`): the light tone covers the clumps, highlights streak their lit
-    // sides. The top's clumps drawn up and back from all round to the tie.
-    whorl: { yaw: 170, pitch: 64, reach: 150, clumps: 5, twist: 0 },
+    // sides. The cap's clumps drawn in to the tie from all round.
+    whorl: { yaw: 145, pitch: 48, reach: 150, clumps: 5, twist: 0 },
     long: {
-      // Tied high at the crown: it kicks up, back and out to his right, then falls in a few thick,
-      // jagged locks to his shoulder blades, two shorter ones beside it flipping out at their ends.
-      // It lies well clear of the cape and the mantle.
-      tail: { yaw: 170, pitch: 64, dir: [-0.6, 0.9, 0.55], stiff: 0.45, len: 36, w: 2.2, give: 1.2, sheen: 0.8, tie: { mat: RIM, r: 2.2 } },
+      // Tied high on the back of the crown, a little to his right: it kicks back and out to his
+      // right, then falls in thick, jagged locks to his shoulder blades, fraying apart toward their
+      // ends, a shorter one beside it flipping out at its end. It lies well clear of the cape and
+      // the mantle.
+      tail: { yaw: 145, pitch: 48, dir: [-0.85, 0.52, 0.55], stiff: 0.6, len: 31, w: 2.8, give: 1.2, sheen: 0.8, fray: 4, tie: { mat: RIM, r: 2.2 } },
       back: [
-        { yaw: 158, pitch: 60, dir: [-0.8, 0.8, 0.15], stiff: 0.45, len: 27, w: 1.6, give: 1.3, taper: 0.7, flip: 0.9 },
-        { yaw: 182, pitch: 60, dir: [-0.5, 0.8, 1], stiff: 0.45, len: 30, w: 1.6, give: 1.4, taper: 0.7, flip: 0.9 },
+        { yaw: 158, pitch: 44, dir: [-0.9, 0.55, 0.1], stiff: 0.5, len: 24, w: 1.8, give: 1.3, taper: 0.7, flip: 0.9 },
       ],
       lie: 2.2,
     },

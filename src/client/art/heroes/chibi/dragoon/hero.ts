@@ -43,10 +43,10 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * in at the top (his launch takes him out of the top of every frame for two frames, leaving only
  * the beam he rose on) and deep enough below the ground point for the rings, which roll out toward
  * the viewer. The game crops every frame to what is painted, so the spare room costs nothing there.
- * He stands about 84 px tall at ease from his soles to the top of his hair (83 px side on; the
- * kick of his ponytail rises four or five pixels above that, to 87): 2.1 tiles per 84 px, as the
- * Dark Knight. That height (the last argument) also sets his stride in game (a full stride every 1.2
- * times it, in tiles) and the width of his shadow, both now the Dark Knight's.
+ * He stands about 84 px tall at ease from his soles to the top of his hair (83 px side on, 85 face
+ * on, 81 from behind; his ponytail kicks out behind his head, not above it): 2.1 tiles per 84 px, as
+ * the Dark Knight. That height (the last argument) also sets his stride in game (a full stride every
+ * 1.2 times it, in tiles) and the width of his shadow, both now the Dark Knight's.
  */
 export const DRAGOON_HERO: ChibiHero = chibiHero(
   DRAGOON,
