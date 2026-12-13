@@ -1,9 +1,11 @@
 /**
  * Serves the built browser client. Files answer HTTP byte ranges, which media players need: Safari
- * will not play the music without them, and Chrome needs them to seek. Unknown paths get the app
- * shell, and hashed files under /assets/ are cached for good.
+ * will not play the music without them, and Chrome needs them to seek. Every file carries an ETag
+ * and Last-Modified, without which browsers do not keep the ranges they fetched, so the music would
+ * download again on every visit. Unknown paths get the app shell, and hashed files under /assets/
+ * are cached for good.
  */
-import { createReadStream } from 'node:fs';
+import { createReadStream, type Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -42,11 +44,31 @@ export function byteRange(header: string | undefined, size: number): { start: nu
   return { start, end: Math.min(end, size - 1) };
 }
 
-function send(req: IncomingMessage, res: ServerResponse, file: string, size: number, cache: string): void {
-  const headers = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': cache, 'accept-ranges': 'bytes' };
-  const range = byteRange(req.headers.range, size);
+/** The client already has this version of the file (If-None-Match, or else If-Modified-Since). */
+function fresh(req: IncomingMessage, etag: string, modified: number): boolean {
+  const match = req.headers['if-none-match'];
+  if (match !== undefined) return match.split(',').some((tag) => ['*', etag, `W/${etag}`].includes(tag.trim()));
+  const since = Date.parse(req.headers['if-modified-since'] ?? '');
+  return !Number.isNaN(since) && modified <= since;
+}
+
+function send(req: IncomingMessage, res: ServerResponse, file: string, info: Stats, cache: string): void {
+  const { size } = info;
+  // Last-Modified counts whole seconds.
+  const modified = Math.floor(info.mtimeMs / 1000) * 1000;
+  const etag = `"${size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+  const validators = { 'cache-control': cache, etag, 'last-modified': new Date(modified).toUTCString() };
+  if (fresh(req, etag, modified)) {
+    res.writeHead(304, validators).end();
+    return;
+  }
+  const headers = { ...validators, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'accept-ranges': 'bytes' };
+  // A range of a file that has changed since the client got its other parts (If-Range) gets the whole file instead.
+  const ifRange = req.headers['if-range'];
+  const same = ifRange === undefined || ifRange === etag || (typeof ifRange === 'string' && Date.parse(ifRange) === modified);
+  const range = same ? byteRange(req.headers.range, size) : null;
   if (range === 'unsatisfiable') {
-    res.writeHead(416, { 'accept-ranges': 'bytes', 'content-range': `bytes */${size}` }).end();
+    res.writeHead(416, { 'accept-ranges': 'bytes', 'content-range': `bytes */${size}`, 'content-length': 0 }).end();
     return;
   }
   const { start, end } = range ?? { start: 0, end: size - 1 };
@@ -85,12 +107,12 @@ export function staticFiles(publicDir: string): (req: IncomingMessage, res: Serv
         target = join(file, 'index.html');
         info = await stat(target);
       }
-      send(req, res, target, info.size, target.startsWith(assets) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      send(req, res, target, info, target.startsWith(assets) ? 'public, max-age=31536000, immutable' : 'no-cache');
     } catch {
       // Unknown paths fall back to the app shell.
       try {
         const shell = join(root, 'index.html');
-        send(req, res, shell, (await stat(shell)).size, 'no-cache');
+        send(req, res, shell, await stat(shell), 'no-cache');
       } catch {
         res.writeHead(404, { 'content-type': 'text/plain' }).end('The client is not built. Run `npm run build`, or use `npm run dev` during development.');
       }

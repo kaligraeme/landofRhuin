@@ -716,20 +716,24 @@ each clan's dungeons.
 A dungeon's track plays for the whole run, boss fights included. Going from the lobby into a
 dungeon crossfades from one track to the other. When the party clears the dungeon, the main theme
 crossfades in as the victory music and carries on into the lobby without starting over. When the
-party falls, the music dips for a few seconds while the banner shows.
+party falls, the music dips for a few seconds as the banner comes up.
 
 Each track loops: a few seconds before its final chord dies away, it starts again from the top on
-a second player and the two crossfade, so the music never stops or leaves a gap. The tracks are
-evened out to the same loudness. Only the track about to play is loaded, and nothing streams while
-the music is off. Music starts on your first click or key press, as browsers require. The ♪ button
-and slider on every screen, or M in a dungeon, set it, and the browser remembers your choice.
+a second player and the two crossfade, so the music never stops or leaves a gap. A crossfade waits
+until the next track has arrived, so on a slow connection the old one plays on for a few seconds
+rather than fading into silence. The tracks are evened out to the same loudness. Only the track
+about to play is loaded, and nothing streams while the music is off; turned back on, it carries on
+where it stopped. Music starts on your first click or key press, as browsers require, and a click
+or key press also brings it back if something else (a phone call, say) paused it. The ♪ button and
+slider on every screen, or M in a dungeon, set it, and the browser remembers your choice.
 
 The files live in `src/client/audio/tracks/`; the build puts them in `dist/public/assets/` with
 the rest of the client. `src/client/audio/music.ts` is the director. It picks each scene's track and
 streams it through two `<audio>` elements, routed through Web Audio: each track's own gain, a fader
-per player, the dip and your volume. It crossfades, loops and dips them, and pauses them while the
-music is off. The server answers byte ranges, which browsers need to play and seek the files. Tests
-drive the director through fakes of Web Audio and the audio elements.
+per player, the dip and your volume. It crossfades, loops and dips them, and stops them while the
+music is off. The server answers byte ranges, which browsers need to play and seek the files, and
+sends an ETag and Last-Modified so browsers keep what they fetched. Tests drive the director through
+fakes of Web Audio and the audio elements.
 
 The four tracks were made with Suno.
 

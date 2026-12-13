@@ -30,7 +30,7 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const get = (path: string, range?: string, method = 'GET') => fetch(base + path, { method, headers: range ? { range } : {} });
+const get = (path: string, range?: string, method = 'GET', more: Record<string, string> = {}) => fetch(base + path, { method, headers: { ...(range ? { range } : {}), ...more } });
 
 describe('byte ranges', () => {
   it('reads single byte ranges and ignores the rest', () => {
@@ -79,7 +79,56 @@ describe('the static file server', () => {
     const res = await get('/assets/song-abc123.mp3', 'bytes=1000-');
     expect(res.status).toBe(416);
     expect(res.headers.get('content-range')).toBe('bytes */1000');
+    expect(res.headers.get('content-length')).toBe('0');
     expect((await res.arrayBuffer()).byteLength).toBe(0);
+  });
+
+  it('sends an ETag and Last-Modified on every answer, so browsers keep the ranges they fetched', async () => {
+    const whole = await get('/assets/song-abc123.mp3');
+    const etag = whole.headers.get('etag') as string;
+    const modified = whole.headers.get('last-modified') as string;
+    expect(etag).toMatch(/^"[0-9a-f]+-[0-9a-f]+"$/);
+    expect(Number.isNaN(Date.parse(modified))).toBe(false);
+    for (const res of [await get('/assets/song-abc123.mp3', 'bytes=0-9'), await get('/assets/song-abc123.mp3', 'bytes=0-9', 'HEAD')]) {
+      expect(res.status).toBe(206);
+      expect(res.headers.get('etag')).toBe(etag);
+      expect(res.headers.get('last-modified')).toBe(modified);
+    }
+  });
+
+  it('answers a range only while the file is the one the client has part of (If-Range)', async () => {
+    const etag = (await get('/assets/song-abc123.mp3', undefined, 'HEAD')).headers.get('etag') as string;
+    const modified = (await get('/assets/song-abc123.mp3', undefined, 'HEAD')).headers.get('last-modified') as string;
+    for (const ifRange of [etag, modified]) {
+      const res = await get('/assets/song-abc123.mp3', 'bytes=100-199', 'GET', { 'if-range': ifRange });
+      expect(res.status, ifRange).toBe(206);
+      expect(Buffer.from(await res.arrayBuffer()).equals(song.subarray(100, 200))).toBe(true);
+    }
+    for (const ifRange of ['"0-0"', 'Thu, 01 Jan 2004 00:00:00 GMT']) {
+      const res = await get('/assets/song-abc123.mp3', 'bytes=100-199', 'GET', { 'if-range': ifRange });
+      expect(res.status, ifRange).toBe(200);
+      expect(Buffer.from(await res.arrayBuffer()).equals(song)).toBe(true);
+    }
+  });
+
+  it('answers 304 when the client already has the file', async () => {
+    const first = await get('/');
+    const etag = first.headers.get('etag') as string;
+    const modified = first.headers.get('last-modified') as string;
+    const same: Record<string, string>[] = [{ 'if-none-match': etag }, { 'if-none-match': `"x", W/${etag}` }, { 'if-modified-since': modified }];
+    for (const headers of same) {
+      const res = await get('/', undefined, 'GET', headers);
+      expect(res.status, JSON.stringify(headers)).toBe(304);
+      expect(res.headers.get('etag')).toBe(etag);
+      expect(res.headers.get('cache-control')).toBe('no-cache');
+      expect((await res.arrayBuffer()).byteLength).toBe(0);
+    }
+    const changed: Record<string, string>[] = [{ 'if-none-match': '"other"' }, { 'if-modified-since': 'Thu, 01 Jan 2004 00:00:00 GMT' }, { 'if-none-match': '"other"', 'if-modified-since': modified }];
+    for (const headers of changed) {
+      const res = await get('/', undefined, 'GET', headers);
+      expect(res.status, JSON.stringify(headers)).toBe(200);
+      expect(await res.text()).toContain('Land of Rhuin');
+    }
   });
 
   it('sends the whole file for a range it does not take', async () => {
