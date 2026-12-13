@@ -4,9 +4,8 @@
  *
  *   node dist/server.mjs [--port 8787] [--host 127.0.0.1] [--quick] [--countdown 5] [--clan orc] [--companions flameWarden]
  */
-import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { TICK_RATE } from '../shared/constants.js';
@@ -14,6 +13,7 @@ import { isHero } from '../shared/content/classes.js';
 import { THEME_IDS, type ThemeId } from '../shared/content/monsters.js';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.js';
 import { cleanName, Lobby, type LobbyOptions } from './lobby.js';
+import { staticFiles } from './static.js';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -39,50 +39,15 @@ const lobbyOpts: LobbyOptions = {
 };
 const lobby = new Lobby(lobbyOpts);
 
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.json': 'application/json',
-  '.map': 'application/json',
-  '.ico': 'image/x-icon',
-};
+const serveFile = staticFiles(publicDir);
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  if (url.pathname === '/healthz') {
+const server = createServer((req, res) => {
+  if (new URL(req.url ?? '/', 'http://localhost').pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, players: lobby.players.size, instances: lobby.instances.size }));
     return;
   }
-  let rel = decodeURIComponent(url.pathname);
-  if (rel.endsWith('/')) rel += 'index.html';
-  const file = normalize(join(publicDir, rel));
-  if (!file.startsWith(publicDir)) {
-    res.writeHead(403).end();
-    return;
-  }
-  try {
-    const info = await stat(file);
-    const target = info.isDirectory() ? join(file, 'index.html') : file;
-    const body = await readFile(target);
-    const cache = target.includes(`${join(publicDir, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache';
-    res.writeHead(200, { 'content-type': TYPES[extname(target)] ?? 'application/octet-stream', 'cache-control': cache });
-    res.end(body);
-  } catch {
-    // Unknown paths fall back to the app shell.
-    try {
-      const body = await readFile(join(publicDir, 'index.html'));
-      res.writeHead(200, { 'content-type': TYPES['.html'] as string });
-      res.end(body);
-    } catch {
-      res.writeHead(404, { 'content-type': 'text/plain' }).end('The client is not built. Run `npm run build`, or use `npm run dev` during development.');
-    }
-  }
+  void serveFile(req, res);
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });

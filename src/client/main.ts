@@ -21,8 +21,9 @@ let lobby: LobbyView | null = null;
 let game: Game | null = null;
 let online = false;
 
-// Browsers only allow sound after the player interacts with the page.
-for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => music.unlock(), { capture: true });
+// Browsers only allow sound after the player interacts with the page. A touch counts only once
+// the finger lifts, so pointerup tries again where pointerdown was too early.
+for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) window.addEventListener(type, () => music.unlock(), { capture: true });
 
 function showTitle(): void {
   music.setScene('title');
@@ -85,7 +86,7 @@ net.onMessage((msg) => {
     return game;
   },
   get music() {
-    return { playing: music.nowPlaying, ...music.scene, volume: music.volume, muted: music.muted };
+    return { playing: music.playing, scene: music.scene, volume: music.volume, muted: music.muted, ...music.debug };
   },
 };
 

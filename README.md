@@ -703,35 +703,35 @@ same breath (`test/paint-timing.ts`), so they hold on a busy machine.
 
 ## Music
 
-The score is original and generated live in the browser with the Web Audio API: no audio files.
-It is written to drive the action: every dungeon theme has drums from the first bar, and a combat
-layer that makes it hit harder when a fight breaks out. The styles take their cue from the
-references the player chose: modern Final Fantasy battle anthems for the dragons and orcs, the
-*Divinity: Original Sin 2* main theme for the undead, and a Final Fantasy title theme for the
-lobby. The melodies are new.
+The soundtrack is four recorded tracks: the main theme for the title screen and lobby, and one for
+each clan's dungeons.
 
-| Track | When it plays | Style |
-| --- | --- | --- |
-| Embers of Rhuin | Title screen and lobby | E harmonic minor, a brisk 3/4 at 152: a galloping piano, harp and pizzicato; a guitar states the tune, the violin carries it down a fifth and back, then soars with strings and horns over timpani |
-| The Bloodtusk Stronghold | Orc dungeons | D minor with a Phrygian snarl, 152 bpm: fuzz-guitar riffs and double kick, low horns, anvils on the backbeat, shouted chants and a half-time stomp |
-| The Cinder Sanctum | Dragon dungeons | G minor at a full-throttle 168: a choppy chanted hook, rock drums under galloping staccato strings and power chords, a march into a chorus where horns and choir turn bright |
-| The Barrow of Sorrows | Undead dungeons | C minor in a rolling 6/8: one haunting, singable theme, first on a cello over an oud and war drums, then on low horns with a wordless choir, a duduk over the bridge |
-| The Last Sovereign | While a boss fights you | D minor in a pounding 6/8, the most intense track: the theme over a sixteenth-note gallop, a build where horns answer over war drums, then the theme again with a soaring violin and choir |
-| Victory | A dungeon cleared | A horn fanfare with timpani |
-| Lament | The party falls | |
+| Track | When it plays |
+| --- | --- |
+| Sanctum of the Divine | The title screen and the lobby (the main theme), and the victory music after a cleared dungeon |
+| Find the Flame | Dragon dungeons, held by the dragon cult |
+| Shadows of the Deep | Undead dungeons |
+| The Fellowship's Last Stand | Orc dungeons |
 
-Each dungeon theme's combat layer adds double-time hats, war drums, horn stabs and chants. It
-fades in when a fight breaks out near you and out a few seconds after it ends. A boss crossfades
-to the boss theme. Music starts on your first click or key press, as browsers require. The ♪
-button and slider on every screen, or M in a dungeon, set it, and the browser remembers your
-choice.
+A dungeon's track plays for the whole run, boss fights included. Going from the lobby into a
+dungeon crossfades from one track to the other. When the party clears the dungeon, the main theme
+crossfades in as the victory music and carries on into the lobby without starting over. When the
+party falls, the music dips for a few seconds while the banner shows.
 
-`src/client/audio/` holds it: `notation.ts` (a small note language with chords, riffs and drum
-patterns), `score.ts` (the tracks), `synth.ts` (the instruments: a drum kit and war drums, fuzz
-guitar, staccato and solo strings, horns, choirs, piano, harp, oud, duduk and more, into a hall
-reverb, a compressor and a limiter) and `music.ts` (the director, which schedules notes ahead on
-the audio clock, crossfades and fades the layers). Tests check that no theme lulls and that every
-melody note sits in its key or on its chord.
+Each track loops: a few seconds before its final chord dies away, it starts again from the top on
+a second player and the two crossfade, so the music never stops or leaves a gap. The tracks are
+evened out to the same loudness. Only the track about to play is loaded, and nothing streams while
+the music is off. Music starts on your first click or key press, as browsers require. The ♪ button
+and slider on every screen, or M in a dungeon, set it, and the browser remembers your choice.
+
+The files live in `src/client/audio/tracks/`; the build puts them in `dist/public/assets/` with
+the rest of the client. `src/client/audio/music.ts` is the director. It picks each scene's track and
+streams it through two `<audio>` elements, routed through Web Audio: each track's own gain, a fader
+per player, the dip and your volume. It crossfades, loops and dips them, and pauses them while the
+music is off. The server answers byte ranges, which browsers need to play and seek the files. Tests
+drive the director through fakes of Web Audio and the audio elements.
+
+The four tracks were made with Suno.
 
 ## How a run works
 
@@ -797,12 +797,13 @@ src/server/      Node.js server.
   matchmaker.ts  Role-unique queue with AI fill.
   lobby.ts       Players, parties, queue, ready checks, instances, reconnects.
   main.ts        HTTP server for the client and the WebSocket at /ws.
+  static.ts      Serves the client's files, with byte ranges for the music.
 src/client/      Browser client (TypeScript and canvas, no framework).
   ui/            Title screen and lobby.
   art/           Sprite art: the chibi heroes, painted in code from a 3D rig (heroes/chibi/), and
                  the clans' monsters and bosses, animated from their artwork.
   game/          World state, renderer, HUD, effects, input and prediction.
-  audio/         The music: a note language, the score, synthesized instruments, the director.
+  audio/         The music director and the four recorded tracks (tracks/).
 test/            Unit tests and full dungeon runs.
 e2e/             Browser tests: two players clear a room together, a party with an AI Flame
                  Warden, a Flame Warden player taking the Firebeast form, and the title screen
