@@ -354,7 +354,7 @@ function whirl(i: number, k = 1): ChibiPose {
     lift: 0.4,
     sway: -0.4,
     phase: i / 8,
-    fx: { rune: 1, runeB: 1, extra: both(vortex(k, i * 0.13, { r0: 22, r1: 46, top: 80, n: 3, thick: 5, streaks: k * 0.8 }), tipTrails(turn + 90, 120 * k, 1, 38, 48)) },
+    fx: { rune: 1, runeB: 1, extra: both(vortex(k, i * 0.13, { r0: 27, r1: 61, top: 94, n: 3, thick: 8, streaks: k * 0.8 }), tipTrails(turn + 90, 120 * k, 1, 38, 48)) },
   });
 }
 
@@ -369,7 +369,7 @@ const q: ChibiPose[] = [
   whirl(5),
   whirl(6),
   // Slowing as the wind dies.
-  pose(whirl(7, 0.5), { lean: 8, y: 6, face: 'grit', fx: { rune: 0.6, runeB: 0.6, extra: both(vortex(0.5, 7 * 0.13, { r0: 26, r1: 50, top: 76, n: 3, thick: 4 }), tipTrails(670 + 90, 90, 0.6, 38, 48)) } }),
+  pose(whirl(7, 0.5), { lean: 8, y: 6, face: 'grit', fx: { rune: 0.6, runeB: 0.6, extra: both(vortex(0.5, 7 * 0.13, { r0: 32, r1: 66, top: 90, n: 3, thick: 6 }), tipTrails(670 + 90, 90, 0.6, 38, 48)) } }),
   settle(pose(S, { y: 6, lean: 10, turn: 720, flare: 0.4 }), 0.7, { turn: 720, flare: 0.4, wind: 0.3, lift: 0.2, phase: 1.1, face: 'smirk' }),
 ];
 
@@ -403,7 +403,7 @@ const CHOP: ChibiPose = pose(S, { x: 8, y: 13, lean: 32, twist: 0, head: 4, look
 /** Where the X hangs: well ahead of her, its middle at her chest, its arms from over her head to under the floor. */
 const X_AHEAD = 56;
 const X_SIZE = 120;
-const XO = { high: 40, thick: 5, flash: 1 };
+const XO = { high: 51, thick: 8, flash: 1 };
 
 const r: ChibiPose[] = [
   // Wind-up: the blades swept up from her stance...

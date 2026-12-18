@@ -39,7 +39,7 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * Frames: side on there is room ahead of him for the bolts' trails and the scattershot's cone
  * (about 150 px ahead of the ground point at most) and behind for the tumble (he rolls about
  * 30 px back); toward and away from the viewer he stands centred, with room below for a trail
- * flying at the viewer. He stands about 84 px tall, 2.1 tiles in game.
+ * flying at the viewer. He stands about 89 px tall, 2.1 tiles in game.
  */
 export const ARBALEST_HERO: ChibiHero = chibiHero(
   ARBALEST,
@@ -50,6 +50,6 @@ export const ARBALEST_HERO: ChibiHero = chibiHero(
     front: { w: 224, h: 240, ax: 112, ay: 168 },
     back: { w: 224, h: 240, ax: 112, ay: 168 },
   },
-  2.1 / 84,
-  84,
+  2.1 / 89,
+  89,
 );

@@ -200,6 +200,8 @@ export interface LongHair {
 }
 
 export interface HeadDesign {
+  /** Magnification of the head and its gear around the head joint. */
+  scale?: number;
   skin: Mat;
   hair: Mat;
   /** The skull and the jaw (ellipsoids in head space, origin at the head's centre). */

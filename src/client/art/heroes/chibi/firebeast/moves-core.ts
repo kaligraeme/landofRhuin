@@ -255,7 +255,7 @@ export const swipe =
     });
     const arm = off ? x.rig.armL : x.rig.armR;
     const head = x.proj(x.rig.head.o);
-    slash(x, arm.root, tips, { k, thick, over, seed: off ? 7 : 0, skip: (px, py) => Math.hypot(px - head[0], py - head[1]) < 12.5 });
+    slash(x, arm.root, tips, { k, thick: thick * 1.42, over: over * 1.2, seed: off ? 7 : 0, skip: (px, py) => Math.hypot(px - head[0], py - head[1]) < 15 });
   };
 
 /** Paints several effects painters in turn. */

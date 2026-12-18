@@ -24,20 +24,20 @@ import { brow, claws, cracks, type ManeFlame, mane, muzzle, paws, shoulderFlames
  * Charred obsidian hide: nearly black, its lit edges warm with the light of the fire above it,
  * a cool grey-violet glint below them.
  */
-const HIDE = { ...mat4('#8a5646', '#3a3340', '#221d27', '#121016', '#07050a', -0.1), gain: 0.85 };
+const HIDE = { ...mat4('#c25845', '#50304c', '#2d1b3b', '#170f28', '#0d0719', -0.1), gain: 0.85 };
 /** The face and the muzzle, a step lighter so the features read on it. */
 const FACE = mat4('#a06a52', '#4a4150', '#2c2632', '#17131b', '#07050a', 0);
 /** The throat and neck: the hide's middle tone, so the head stands apart from the chest. */
 const THROAT = { ...mat4('#8a5646', '#4a4150', '#38303e', '#221d27', '#07050a', 0.1), gain: 0.7 };
 /** Obsidian plates: glossier than the hide, parted from it by their own edges, their tops fire-lit. */
-const PLATE = { ...mat4('#b87656', '#4c4556', '#2e2836', '#19151e', '#07050a', -0.04), clear: 1.2 };
+const PLATE = { ...mat4('#ff9964', '#674665', '#3c284b', '#221634', '#10081e', -0.04), clear: 1.2 };
 /** The plates' rims, catching the fire's light. */
 const PLATE_RIM = mat4('#ffd27a', '#e0803a', '#9a4422', '#5a2414', '#1e0a06', 0.1);
 /** Magma in the seams: flat, so it reads as light rather than a lit surface. */
 const SEAM = flat('#ffa236');
 const SEAM_HOT = flat('#ffe48a');
 /** Living flame (the mane, the tail's fire): white-hot, gold, orange and an ember red, parted by a deep ember line. */
-const FLAME = mat4('#fff7cf', '#ffd148', '#ff8f22', '#e04a18', '#7a1a06');
+const FLAME = mat4('#ffffca', '#ffe144', '#ff7614', '#f12d19', '#961036');
 /**
  * The mane's mass on the head and its locks: a step deeper than its tongues (orange into ember
  * red), so the bright tongues licking up off it stand apart from it, darker between them.
@@ -51,7 +51,7 @@ const CLAW_HOT = flat('#fff1b8');
 const CRIMSON = { ...mat4('#ff8a74', '#e84a3c', '#b0221e', '#64100e', '#2a0606', 0.14), gain: 0.7 };
 /** The fold running round the sash. */
 const SASH_FOLD = { ...CRIMSON, bias: -0.25 };
-const COAT = { ...mat4('#7a6a6e', '#56505c', '#3a3640', '#221f28', '#0c0b0f', 0), gain: 0.6 };
+const COAT = { ...mat4('#a279a0', '#684878', '#40254b', '#230f31', '#120921', 0), gain: 0.6 };
 const LINING = mat4('#ffc070', '#ff9a3c', '#d0601e', '#7a2e0c', '#3a1404');
 
 /** The flame's own colours (fire.ts `burn` darkens them to embers as the fire dies). */
@@ -207,6 +207,7 @@ const FIREBEAST: ChibiDesign = {
   id: 'hero-firebeast',
   build: BUILD,
   head: {
+    scale: 1.08,
     skin: FACE,
     hair: MANE_MASS,
     skull: { c: [0, 0.5, 0], r: [11.4, 11, 12] },

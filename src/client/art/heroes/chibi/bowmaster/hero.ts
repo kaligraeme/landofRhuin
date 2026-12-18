@@ -56,8 +56,7 @@ const FRAME_VARIANTS: Partial<Record<ChibiClip, Record<number, ChibiDesign>>> = 
  * about 120 px past her) and behind for her fall when knocked out; toward and away from the viewer
  * she stands centred, with room below for streaks flying toward the viewer and above for Volley's
  * and Rain of Ruin's, loosed at the sky (away from the viewer these climb highest). The game crops
- * every frame to what is painted. She stands about 80 px tall: at the Dark Knight's 2.1 tiles per
- * 84 px, 2 tiles in game.
+ * every frame to what is painted. She stands about 85 px tall, 2 tiles in game.
  */
 const FRAMES = {
   side: { w: 224, h: 208, ax: 72, ay: 188 },
@@ -65,7 +64,7 @@ const FRAMES = {
   back: { w: 136, h: 232, ax: 68, ay: 208 },
 };
 
-const BASE = chibiHero(BOWMASTER, MOVES, TIMING, FRAMES, 2.1 / 84, 80);
+const BASE = chibiHero(BOWMASTER, MOVES, TIMING, FRAMES, 2 / 85, 85);
 
 /**
  * The Bowmaster: `chibiHero`'s hero (its checks, timing, frames and poses, and her base design for

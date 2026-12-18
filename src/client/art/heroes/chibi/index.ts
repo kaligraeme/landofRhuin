@@ -98,7 +98,7 @@ export interface ChibiHero {
   /** Tiles per frame pixel in game. */
   scale: number;
   /**
-   * How tall it stands, from the top of its hair to its soles, in frame pixels (about 84 for the
+   * How tall it stands, from the top of its hair to its soles, in frame pixels (about 94 for the
    * Dark Knight; `height * scale` tiles in game). test/chibi.test.ts checks its first idle frame
    * side on against it.
    */

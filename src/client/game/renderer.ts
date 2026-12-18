@@ -1808,50 +1808,74 @@ export class Renderer {
         break;
       }
       case 'arc': {
-        // A crescent sweep through the swing.
-        const dir = f.d ?? 0;
+        // Snap to full reach, then let the tail catch up. Keep the bright rim just
+        // inside the server's sector so the effect still describes the hit area.
         const half = (f.a ?? 1.5) / 2;
-        const sweep = -half + k * half * 2.4;
+        const progress = 1 - Math.pow(1 - Math.min(1, k * 1.45), 2);
+        const lead = -half + 2 * half * progress;
+        const tail = -half + 2 * half * k ** 3;
+        const r = f.r;
         g.save();
         g.translate(x, y);
-        g.rotate(dir);
-        g.globalAlpha = 1 - k * 0.8;
-        const grad = g.createRadialGradient(0, 0, f.r * 0.45, 0, 0, f.r);
-        grad.addColorStop(0, col(70, 0));
-        grad.addColorStop(0.75, col(80, 0.45));
-        grad.addColorStop(1, col(92, 0.9));
+        g.rotate(f.d ?? 0);
+        g.globalAlpha = 1 - k * k;
+        const grad = g.createRadialGradient(0, 0, r * 0.32, 0, 0, r);
+        grad.addColorStop(0, col(55, 0));
+        grad.addColorStop(0.6, col(55, 0.25));
+        grad.addColorStop(0.85, col(68, 0.64));
+        grad.addColorStop(0.95, col(88, 0.96));
+        grad.addColorStop(1, col(70, 0));
         g.fillStyle = grad;
         g.beginPath();
-        g.arc(0, 0, f.r, -half, Math.min(half, sweep));
-        g.arc(0, 0, f.r * 0.55, Math.min(half, sweep), -half, true);
-        g.closePath();
+        g.arc(0, 0, r, tail, lead);
+        // The inner edge curls back to a fine point at the tail.
+        for (let i = 0; i <= 16; i++) {
+          const t = i / 16;
+          const a = lead + (tail - lead) * t;
+          const inner = r * (0.32 + 0.68 * t * t);
+          g.lineTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        }
         g.fill();
+        g.strokeStyle = col(96, 0.96);
+        g.lineWidth = 0.064;
+        g.beginPath();
+        g.arc(0, 0, r * 0.96, lead - (lead - tail) * 0.58, lead);
+        g.stroke();
+        g.strokeStyle = col(80, 0.76);
+        g.lineWidth = 0.035;
+        g.beginPath();
+        g.arc(0, 0, r * 0.79, tail, tail + (lead - tail) * 0.72);
+        g.stroke();
         g.restore();
-        g.globalAlpha = 1;
         break;
       }
       case 'thrust': {
-        const dir = f.d ?? 0;
         const w = Math.max(0.3, f.a ?? 1);
+        const tip = f.r * (1 - 0.45 * (1 - k) ** 4);
         g.save();
         g.translate(x, y);
-        g.rotate(dir);
-        g.globalAlpha = 1 - k;
-        const grad = g.createLinearGradient(0, 0, f.r, 0);
-        grad.addColorStop(0, col(70, 0));
-        grad.addColorStop(0.7, col(80, 0.55));
+        g.rotate(f.d ?? 0);
+        g.globalAlpha = 1 - k * k;
+        const grad = g.createLinearGradient(0, 0, tip, 0);
+        grad.addColorStop(0, col(58, 0));
+        grad.addColorStop(0.68, col(62, 0.54));
         grad.addColorStop(1, col(95, 0.95));
         g.fillStyle = grad;
         g.beginPath();
-        g.moveTo(0.3, -w * 0.25);
-        g.lineTo(f.r * (0.6 + k * 0.4), -w * 0.12);
-        g.lineTo(f.r * (0.7 + k * 0.4), 0);
-        g.lineTo(f.r * (0.6 + k * 0.4), w * 0.12);
-        g.lineTo(0.3, w * 0.25);
-        g.closePath();
+        g.moveTo(0.3, -w * 0.45);
+        g.lineTo(tip * 0.78, -w * 0.24);
+        g.lineTo(tip, 0);
+        g.lineTo(tip * 0.78, w * 0.24);
+        g.lineTo(0.3, w * 0.45);
+        g.fill();
+        g.fillStyle = col(96, 0.94);
+        g.beginPath();
+        g.moveTo(tip * k, 0);
+        g.lineTo(tip * 0.8, -w * 0.095);
+        g.lineTo(tip, 0);
+        g.lineTo(tip * 0.8, w * 0.095);
         g.fill();
         g.restore();
-        g.globalAlpha = 1;
         break;
       }
       case 'roll': {

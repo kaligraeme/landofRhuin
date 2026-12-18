@@ -768,6 +768,8 @@ export interface Camera {
   /** The ground anchor in the frame. */
   ax: number;
   ay: number;
+  /** Frame pixels per rig unit. */
+  zoom: number;
   /** Hero space to world axes (X right, Y up, Z toward the viewer), and back. */
   world: (p: V3) => V3;
   local: (w: V3) => V3;
@@ -783,7 +785,7 @@ export interface Camera {
   light: (n: V3) => number;
 }
 
-export function camera(view: ChibiView, turn: number, ax: number, ay: number): Camera {
+export function camera(view: ChibiView, turn: number, ax: number, ay: number, zoom = 1): Camera {
   const yaw = rad(VIEW_YAW[view] + turn);
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
@@ -796,8 +798,9 @@ export function camera(view: ChibiView, turn: number, ax: number, ay: number): C
     ay,
     world,
     local,
-    proj: (p) => [ax + p[0] * c - p[2] * s, ay - p[1] + (p[0] * s + p[2] * c) * DEPTH],
-    vec: (d) => [d[0] * c - d[2] * s, -d[1] + (d[0] * s + d[2] * c) * DEPTH],
+    zoom,
+    proj: (p) => [ax + zoom * p[0] * c - zoom * p[2] * s, ay - zoom * p[1] + zoom * (p[0] * s + p[2] * c) * DEPTH],
+    vec: (d) => [zoom * (d[0] * c - d[2] * s), zoom * (-d[1] + (d[0] * s + d[2] * c) * DEPTH)],
     depth: (p) => p[0] * s + p[2] * c,
     facing: (n) => dot3(world(n), TO_CAMERA),
     light: (n) => dot3(world(n), LIGHT),

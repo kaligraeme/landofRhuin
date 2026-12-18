@@ -40,7 +40,7 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * coat-tails, and all round for the whirlwinds of Whirlwind and Cataclysm Blades; toward and away
  * from the viewer she stands centred. All are tall enough for the whirlwinds and Rising Slash's
  * hop. The game crops every frame to what is painted, so the spare room costs nothing there. She
- * stands about 80 px tall: at the Dark Knight's 2.1 tiles per 84 px, 2 tiles in game.
+ * stands about 92 px tall, 2 tiles in game.
  */
 export const BLADEMASTER_HERO: ChibiHero = chibiHero(
   BLADEMASTER,
@@ -51,6 +51,6 @@ export const BLADEMASTER_HERO: ChibiHero = chibiHero(
     front: { w: 224, h: 240, ax: 112, ay: 172 },
     back: { w: 224, h: 240, ax: 112, ay: 172 },
   },
-  2.1 / 84,
-  80,
+  2 / 92,
+  92,
 );

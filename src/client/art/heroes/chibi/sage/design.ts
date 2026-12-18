@@ -26,22 +26,22 @@ import { add3, at3, type Build, type V3 } from '../rig.js';
 // Weathered fair skin, a little ruddy.
 const SKIN = mat4('#fde4c8', '#efbf98', '#cf9570', '#965f45', '#5e3024', 0.18);
 // White hair and beard: the light tone over most of it, the highlight on the lit streaks.
-const HAIR = mat4('#ffffff', '#e4e4ea', '#acacb6', '#6e6e7a', '#3c3c4a', 0.08);
+const HAIR = mat4('#ffffff', '#e0f6ff', '#9fc4eb', '#7079bd', '#453361', 0.08);
 /**
  * The beard and moustache: the same whites a step lighter, since they hang facing ahead, out of
  * the light from above. The hair's light tone covers them, its highlight runs along the lit
  * strands and its base tone only fills the partings and the underside, so beard and hair read as
  * one white.
  */
-const BEARD = mat4('#ffffff', '#ffffff', '#e4e4ea', '#acacb6', '#4c4c58', 0.08);
+const BEARD = mat4('#ffffff', '#f9fdff', '#c1ddfa', '#8193d3', '#474578', 0.08);
 // The robe reads as one deep blue: its base tone over most of it, the light tone on lit folds.
-const ROBE = { ...mat4('#6a7ed4', '#3a4a9c', '#232c66', '#121838', '#080a1e', -0.02), gain: 0.6 };
+const ROBE = { ...mat4('#9bf7ff', '#348edc', '#2450ae', '#202564', '#130f38', -0.02), gain: 0.6 };
 const LINING = mat4('#2a3060', '#1c2048', '#121434', '#0a0c20', '#060712');
 const GOLD = mat4('#fff8d0', '#fff0b0', '#e2c264', '#9c7a2c', '#4a3810', 0.1);
 // The cord of the belt, a darker gold so its twist shows against the trim.
 const CORD = mat4('#fff0b0', '#e2c264', '#b08c3c', '#7a5a20', '#3a2a08', 0.05);
 // The stole: gold cloth, its base tone over most of it, with embroidery a step darker.
-const STOLE = { ...mat4('#fff8d8', '#f4dc8c', '#d6b058', '#9c7a2c', '#4a3810', 0.05), gain: 0.7 };
+const STOLE = { ...mat4('#fffbcf', '#ffdf70', '#f09d2d', '#aa481f', '#501735', 0.05), gain: 0.7 };
 const STOLE_IN = mat4('#c8a050', '#a88438', '#806024', '#5a4014', '#2e2008');
 const EMBROIDERY = mat4('#c89a48', '#a87c30', '#8a6220', '#664612', '#2e2008', 0);
 const SHOE = mat4('#b88a62', '#8a603e', '#5e3e24', '#3a2412', '#1a0e06', -0.05);
@@ -112,8 +112,8 @@ const creased = (g: FaceGlyph, w: number, up = 7): FaceGlyph => {
 const FACE_ELDER: FaceStyle = {
   ...FACE_PLAIN,
   eyes: {
-    full: creased({ rows: ['.KKKK', 'KIhIW', 'KiIIW', '...ll'], ax: 2, ay: 1 }, 3),
-    mid: creased({ rows: ['KKKK', 'IhIW', 'iIIK', '..ll'], ax: 1, ay: 1 }, 2),
+    full: creased({ rows: ['.KKKKK', 'KDDDDK', 'WhDIIW', 'WIIiiK', '..llll'], ax: 2, ay: 2 }, 3),
+    mid: creased({ rows: ['KKKKK', 'KDDDK', 'WhDIW', 'WIIiK', '..lll'], ax: 2, ay: 2 }, 2),
     narrow: FACE_PLAIN.eyes.narrow,
     closed: creased(FACE_PLAIN.eyes.closed, 3, 6),
     squeeze: creased(FACE_PLAIN.eyes.squeeze, 3),
@@ -360,6 +360,7 @@ export const SAGE: ChibiDesign = {
   id: 'hero-sage',
   build: BUILD,
   head: {
+    scale: 1.29,
     skin: SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [9.1, 9.5, 10] },

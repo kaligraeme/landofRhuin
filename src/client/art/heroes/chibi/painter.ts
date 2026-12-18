@@ -87,11 +87,20 @@ export function paintChibi(d: ChibiDesign, pose: ChibiPose, view: ChibiView, box
   let headFr = rig.head;
   const turn = Math.abs(((((pose.turn ?? 0) + 180) % 360) + 360) % 360 - 180);
   if (view === 'side') headFr = rotate(headFr, 0, 0, SIDE_LOOK * Math.max(0, 1 - turn / 45));
+  // Reproject the head at native pixel resolution. Keep depth in rig units so locks, gear
+  // and facial features still occlude each other, and keep the neck anchored to the body.
+  const zoom = d.head.scale ?? 1;
+  const [hx, hy] = cam.vec(add3(headFr.o, headFr.u, -3));
+  const close = camera(view, pose.turn ?? 0, box.ax + hx * (1 - zoom), box.ay + hy * (1 - zoom), zoom);
+  const headCtx: PieceContext = {
+    ...ctx, cam: close, proj: close.proj,
+    part: (tag = 0) => new Part(c, close, { buf: owner, id: tag }),
+  };
   const headZ = torsoZ + 1;
   items.push({
     z: headZ,
     draw: () =>
-      paintHead(ctx, d.head, headFr, d.headPieces, (part) => {
+      paintHead(headCtx, d.head, headFr, d.headPieces, (part) => {
         const a = rig.neck;
         const b = add3(rig.neck, rig.chest.u, d.build.neck + 2);
         part.capsule(proj(a), proj(b), B.neck.r, B.neck.r, B.neck.mat, -0.25, depth(a), depth(b), 5);
@@ -236,13 +245,15 @@ function closePinholes(c: Canvas): void {
   y0 = Math.max(1, y0);
   x1 = Math.min(c.w - 2, x1);
   y1 = Math.min(c.h - 2, y1);
-  for (let pass = 0; pass < 2; pass++) {
+  // Two notch passes can leave a single hole between converging edges. On the last
+  // pass only fill fully enclosed pixels so the ink stops at open gaps between limbs.
+  for (const minNeighbours of [3, 3, 4]) {
     const fill: number[] = [];
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         if (c.opaque(x, y)) continue;
         const n = (c.opaque(x - 1, y) ? 1 : 0) + (c.opaque(x + 1, y) ? 1 : 0) + (c.opaque(x, y - 1) ? 1 : 0) + (c.opaque(x, y + 1) ? 1 : 0);
-        if (n >= 3) fill.push(x, y);
+        if (n >= minNeighbours) fill.push(x, y);
       }
     }
     if (!fill.length) return;
@@ -264,18 +275,18 @@ function paintLeg(ctx: PieceContext, d: ChibiDesign, leg: Limb, toe: V3, far: bo
   // The boot: the lower shin and a big foot.
   const bt = B.boot;
   const top = lerp3(ankle, knee, bt.top);
-  part.capsule(proj(top), proj(ankle), bt.r * 0.92, bt.r, k(bt.mat), bias, depth(top), depth(ankle), 3);
+  part.capsule(proj(top), proj(ankle), bt.r * 1.04, bt.r * 1.17, k(bt.mat), bias, depth(top), depth(ankle), 3);
   const down: V3 = [0, -1, 0];
   const sole = (p: V3): V3 => add3(p, down, ctx.build.ankle - 3.3);
   const heel = sole(add3(ankle, toe, -bt.heel));
-  const tip = sole(add3(ankle, toe, bt.toe));
+  const tip = sole(add3(ankle, toe, bt.toe + 1.2));
   // The sole, a dark band under the foot.
-  const [fh, ft] = bt.foot ?? [2.6, 2.4];
+  const [fh, ft] = bt.foot ?? [3, 2.9];
   part.capsule(proj(add3(heel, down, 1)), proj(add3(tip, down, 0.9)), fh - 0.3, ft - 0.3, k(bt.sole), bias - 0.3, depth(heel) - 0.2, depth(tip) - 0.2, 4);
   part.capsule(proj(heel), proj(tip), fh, ft, k(bt.mat), bias, depth(heel) + 0.3, depth(tip) + 0.3, 3);
   if (bt.cap) {
     const capA = add3(lerp3(heel, tip, 0.62), [0, 0.6, 0]);
-    part.capsule(proj(capA), proj(add3(tip, [0, 0.3, 0])), 2.2, 2.0, k(bt.cap), bias + 0.1, depth(capA) + 0.6, depth(tip) + 0.8, 6);
+    part.capsule(proj(capA), proj(add3(tip, [0, 0.3, 0])), 2.6, 2.5, k(bt.cap), bias + 0.1, depth(capA) + 0.6, depth(tip) + 0.8, 6);
   }
   // A knee cop, a little forward of the joint.
   if (B.knee) {
@@ -316,7 +327,7 @@ function paintHand(ctx: PieceContext, d: ChibiDesign, arm: Limb, far: boolean): 
   const p = ctx.proj(arm.end);
   const part = ctx.part();
   const m = far ? dim(B.hand.mat, -0.12) : B.hand.mat;
-  part.ellipse(p[0], p[1], B.hand.r, B.hand.r * 0.92, m, far ? FAR : 0.05, ctx.depth(arm.end), 1);
+  part.ellipse(p[0], p[1], B.hand.r * 1.18, B.hand.r * 1.1, m, far ? FAR : 0.05, ctx.depth(arm.end), 1);
   // Knuckle plates catch the light.
   const kn: Vec = [p[0] - 1, p[1] - B.hand.r * 0.45];
   const km = B.hand.knuckle ? (far ? dim(B.hand.knuckle, -0.12) : B.hand.knuckle) : m;

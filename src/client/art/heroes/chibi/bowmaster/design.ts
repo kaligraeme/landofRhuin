@@ -1,5 +1,5 @@
 /**
- * The Bowmaster, as a chibi: a slim, light-footed woodland archer, calm and keen-eyed. A forest-green
+ * The Bowmaster, as a chibi: a slim, light-footed woodland archer, calm and keen-eyed. An emerald
  * hood worn up over dark brown hair (a side fringe and two strands framing her face inside it, a
  * low tail tied at the nape that shows when the hood falls back), a short hooded cape of the same
  * green over her shoulders, to her elbows at the sides and down to the backs of her knees behind,
@@ -31,19 +31,19 @@ const SKIN = mat4('#fff0e0', '#f6cfab', '#d8a27c', '#a26c4e', '#6e3c2c', 0.3);
 const FACE_SKIN: Mat = { ...SKIN, line: hex('#a8705a'), gain: 0.3, bias: 0.6 };
 const NECK: Mat = { ...mat4('#fff0e0', '#f6cfab', '#ecbc96', '#e0ae88', '#b47c62', 0.2), gain: 0.4 };
 // Dark brown hair.
-const HAIR = mat4('#8e6448', '#6e4a36', '#4a2e20', '#2a1a10', '#160c06', -0.05);
+const HAIR = mat4('#eeac65', '#a45236', '#653135', '#31132a', '#170c1c', -0.05);
 // The hood and cape: forest green, lit from the top planes (the light tone) down through the
 // base to a deep shadow under the drape and in the folds.
-export const GREEN = { ...mat4('#a4d878', '#7cbc5a', '#4e8a3a', '#2e5a26', '#122810', -0.34), gain: 0.95 };
-const GREEN_IN = mat4('#3a6a2e', '#2e5a26', '#1f4019', '#132a10', '#081208');
+export const GREEN = { ...mat4('#c3ff84', '#54de76', '#17a569', '#136155', '#092435', -0.34), gain: 0.95 };
+const GREEN_IN = mat4('#1c8767', '#136155', '#0b4747', '#0e303f', '#08152b');
 // The cape: the same green with more contrast, so its pleats read as folds with lit edges.
 const CAPE_GREEN = { ...GREEN, bias: -0.74, gain: 1.5 };
 // The deepest green: the shadow where the hood's drape lies on the shoulders.
-const GREEN_DEEP = mat4('#2e5a26', '#24481e', '#1c3a18', '#173016', '#0a160a');
+const GREEN_DEEP = mat4('#136155', '#0d534f', '#0e4544', '#0e303f', '#08152b');
 // The band round the hood's opening, a shade lighter.
-const GREEN_RIM = { ...mat4('#b4e48c', '#8cc866', '#6aa84c', '#3e6e30', '#173016', 0.05), gain: 0.65 };
+const GREEN_RIM = { ...mat4('#f8ffac', '#a4f467', '#4bdc77', '#259359', '#13443a', 0.05), gain: 0.65 };
 // The jerkin: fitted dark brown leather.
-const JERKIN = { ...mat4('#b07a52', '#8a5a3a', '#5c3a24', '#36220f', '#1a1008', -0.02), gain: 0.8 };
+const JERKIN = { ...mat4('#ffc07b', '#c67138', '#86402c', '#502030', '#200e21', -0.02), gain: 0.8 };
 // Its lacing, a pale cord over the dark gap of the shirt beneath.
 const LACE = flat(hex('#e8d2a4'));
 const LACE_GAP = flat(hex('#2a1a10'));
@@ -647,6 +647,7 @@ const BOWMASTER: ChibiDesign = {
   id: 'hero-bowmaster',
   build: BUILD,
   head: {
+    scale: 1.31,
     skin: FACE_SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [8.8, 9.3, 9.8] },
@@ -664,8 +665,8 @@ const BOWMASTER: ChibiDesign = {
     face: {
       eye: [8.3, -1.8, 4.2],
       lash: hex('#2a1a16'),
-      iris: hex('#2e7a3a'),
-      irisLight: hex('#7ad07a'),
+      iris: hex('#078565'),
+      irisLight: hex('#59ec92'),
       irisDeep: hex('#1a4a22'),
       white: hex('#f6f2f6'),
       shine: hex('#ffffff'),

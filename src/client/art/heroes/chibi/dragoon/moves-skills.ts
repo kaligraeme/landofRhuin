@@ -97,13 +97,13 @@ const RING_VIOLET: RGB = [180, 140, 255];
 /**
  * A level ring of violet wind swept round him by the lance's head (strength k): from `from` to
  * `to` degrees round him (as the engine's `fx.ring`: 90 his right, 0 ahead, in the turn-0 frame)
- * at `height` above the floor, `radius` out (default the lance's reach), a crescent `radius` / 2
+ * at `height` above the floor, beyond the lance’s `reach`, a crescent over half its radius
  * deep that thickens and brightens toward its head. Its outer rim is the pale lilac edge, then a
  * band of violet, then the core colour fading inward; only the head's leading edge is white. The
  * half behind him goes under the figure. It stops at the floor.
  */
 const ringArc =
-  (from: number, to: number, height: number, radius = TIP + 4, k = 1) =>
+  (from: number, to: number, height: number, reach = TIP + 4, k = 1) =>
   (x: FxContext): void => {
     const { c, aura, rig } = x;
     const turn = x.rig.pose.turn ?? 0;
@@ -114,7 +114,8 @@ const ringArc =
       const a = (((from + ((to - from) * i) / n) - turn) * Math.PI) / 180;
       dirs.push([Math.cos(a), 0, Math.sin(a)]);
     }
-    const thick = radius * 0.5;
+    const radius = reach * 1.22;
+    const thick = radius * 0.58;
     const bands: [number, number, RGB, number][] = [
       [0, 0.1, aura.edge, 0.95],
       [0.1, 0.4, RING_VIOLET, 0.78],

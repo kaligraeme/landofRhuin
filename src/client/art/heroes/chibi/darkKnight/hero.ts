@@ -39,7 +39,7 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * Ruination's leap (up to about 150 px above the ground at the blade's tip) and deep enough below
  * the ground point for the shockwaves of atk3 and Ruination's slam, which roll out toward the
  * viewer (about 41 px below it side on, 55 front on). The game crops every frame to what is
- * painted, so the spare room costs nothing there. He stands about 84 px tall, 2.1 tiles in game.
+ * painted, so the spare room costs nothing there. He stands about 94 px tall, 2.1 tiles in game.
  */
 export const DARK_KNIGHT_HERO: ChibiHero = chibiHero(
   DARK_KNIGHT,
@@ -50,6 +50,6 @@ export const DARK_KNIGHT_HERO: ChibiHero = chibiHero(
     front: { w: 224, h: 240, ax: 112, ay: 172 },
     back: { w: 224, h: 240, ax: 112, ay: 172 },
   },
-  2.1 / 84,
-  84,
+  2.1 / 94,
+  94,
 );

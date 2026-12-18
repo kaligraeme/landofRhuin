@@ -40,8 +40,7 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * the rift of her ultimate, and behind for her hair and coat; toward and away from the viewer she
  * stands centred, with room below her toward the viewer for the rift running down the screen. All
  * are tall enough for the astral blade of her ultimate raised overhead. The game crops every frame to
- * what is painted, so the spare room costs nothing there. She stands about 80 px tall: at the Dark
- * Knight's 2.1 tiles per 84 px, 2 tiles in game.
+ * what is painted, so the spare room costs nothing there. She stands about 86 px tall, 2 tiles in game.
  */
 export const SPELLBLADE_HERO: ChibiHero = chibiHero(
   SPELLBLADE,
@@ -52,6 +51,6 @@ export const SPELLBLADE_HERO: ChibiHero = chibiHero(
     front: { w: 224, h: 260, ax: 112, ay: 172 },
     back: { w: 224, h: 240, ax: 112, ay: 172 },
   },
-  2.1 / 84,
-  80,
+  2 / 86,
+  86,
 );

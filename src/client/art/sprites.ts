@@ -6,8 +6,8 @@
  * the viewer once every other queued sprite has its frames. Each chibi frame is cropped to the
  * figure and its effects and the crops are shelf-packed, an atlas per view. Frames are built in
  * the background a little at a time (a few milliseconds per tick), so the game never stalls. A
- * hero has nothing to show until their side view is painted (the renderer draws a plain figure
- * meanwhile). A form is painted only in the clips the game shows of it (FORM_CLIPS), after every
+ * hero starts in the title screen battle pose, then gets a sparse side view and finally every frame.
+ * A form is painted only in the clips the game shows of it (FORM_CLIPS), after every
  * hero of the party.
  */
 import { defaultHero, type HeroId } from '../../shared/content/classes.js';
@@ -140,7 +140,7 @@ function loadCreature(key: string, id: CreatureId): Sprite {
  * A chibi (a hero or a form) by its sprite id: its metrics come from its frames, and it is ready
  * to draw once its side view is painted. Only `clips` are painted (every clip for a hero).
  */
-function loadChibi(id: string, clips: readonly ChibiClip[] = CHIBI_CLIPS): Sprite {
+function loadChibi(id: string, clips: readonly ChibiClip[] = CHIBI_CLIPS, finishParty?: Iterator<void>[]): Sprite {
   const hit = sprites.get(id);
   if (hit) return hit;
   const hero = CHIBI_HEROES[id];
@@ -148,8 +148,23 @@ function loadChibi(id: string, clips: readonly ChibiClip[] = CHIBI_CLIPS): Sprit
   const box = hero.frame.side;
   const def: CreatureArt = { url: '', w: Math.round(hero.height * 0.7), h: hero.height, ax: box.ax, ay: box.ay, height: hero.height * hero.scale };
   const sprite: Sprite = { id, def, img: new Image(), white: null, ready: false, anim: null, chibi: null };
+  // The title and lobby have already painted the first battle frame at full resolution.
+  // Reuse that canvas immediately, even on devices that need several seconds per atlas.
+  const stance = stances.get(id);
+  if (stance) {
+    sprite.chibi = { hero, views: { side: stance } };
+    sprite.ready = true;
+  }
   sprites.set(id, sprite);
-  queue(chibiSteps(sprite, hero, clips));
+  if (finishParty) {
+    // Give every party member a moving silhouette before finishing any one of them.
+    // Keep the sampled crops for the full side atlas so each pose is only painted once.
+    const samples = new Map<ChibiClip, Crop[]>();
+    queue(chibiSteps(sprite, hero, clips, ['side'], samples, 3));
+    finishParty.push(chibiSteps(sprite, hero, clips, CHIBI_VIEWS, samples));
+  } else {
+    queue(chibiSteps(sprite, hero, clips, CHIBI_VIEWS));
+  }
   return sprite;
 }
 
@@ -233,22 +248,37 @@ function chibiCrop(hero: ChibiHero, clip: ChibiClip, frame: number, view: ChibiV
   return { raster: cropRaster(painted, crop), ox: crop.x - box.ax, oy: crop.y - box.ay };
 }
 
+type Crop = ReturnType<typeof chibiCrop>;
+
 /**
- * Chibi heroes: paint every frame of every clip in `clips`, one frame per step, view by view. Side
+ * Paint one frame per step. A first pass with stride > 1 holds a sampled pose for each
+ * group of frames without changing the length of the clip or its playback timing. Side
  * on comes first (the hero animates as soon as that is done); the views toward and away from the
  * viewer are queued again behind every other sprite, so the rest of the party and the monsters
  * animate sooner. Each view's crops are shelf-packed into one atlas. A clip left out (one a form
  * never shows) gets the idle frames, so every clip still has frames to draw.
  */
-function* chibiSteps(sprite: Sprite, hero: ChibiHero, clips: readonly ChibiClip[], views: readonly ChibiView[] = CHIBI_VIEWS, anim: ChibiAnim = { hero, views: {} }): Generator<void> {
+function* chibiSteps(sprite: Sprite, hero: ChibiHero, clips: readonly ChibiClip[], views: readonly ChibiView[], samples?: Map<ChibiClip, Crop[]>, stride = 1): Generator<void> {
+  const anim: ChibiAnim = sprite.chibi ?? { hero, views: {} };
   for (const view of views) {
-    const crops: { clip: ChibiClip; raster: Raster; ox: number; oy: number }[] = [];
+    const crops: (Crop & { clip: ChibiClip; hold: number })[] = [];
     for (const clip of CHIBI_CLIPS) {
       if (!clips.includes(clip)) continue;
-      for (let i = 0; i < hero.timing[clip].frames; i++) {
-        yield;
-        crops.push({ clip, ...chibiCrop(hero, clip, i, view) });
+      const { frames, windup } = hero.timing[clip];
+      const saved = samples?.get(clip) ?? [];
+      for (let i = 0; i < frames; i += stride) {
+        const hold = Math.min(stride, frames - i);
+        // Favour the strike over the wind-up when both fall in the first group.
+        const index = Math.min(i + hold - 1, i === 0 && windup ? windup + 1 : i + Math.floor(hold / 2));
+        let crop = saved[index];
+        if (!crop) {
+          yield;
+          crop = chibiCrop(hero, clip, index, view);
+          if (stride > 1) saved[index] = crop;
+        }
+        crops.push({ clip, hold, ...crop });
       }
+      if (stride > 1) samples?.set(clip, saved);
     }
     yield;
     const packed = shelfPack(crops.map((c) => c.raster));
@@ -257,14 +287,15 @@ function* chibiSteps(sprite: Sprite, hero: ChibiHero, clips: readonly ChibiClip[
     crops.forEach((c, i) => {
       const at = packed.at[i] as { x: number; y: number };
       g.putImageData(new ImageData(new Uint8ClampedArray(c.raster.data), c.raster.w, c.raster.h), at.x, at.y);
-      frames[c.clip].push({ sx: at.x, sy: at.y, w: c.raster.w, h: c.raster.h, ox: c.ox, oy: c.oy });
+      const frame = { sx: at.x, sy: at.y, w: c.raster.w, h: c.raster.h, ox: c.ox, oy: c.oy };
+      for (let j = 0; j < c.hold; j++) frames[c.clip].push(frame);
     });
     for (const clip of CHIBI_CLIPS) if (!clips.includes(clip)) frames[clip] = frames.idle;
     anim.views[view] = { atlas, frames };
     sprite.chibi = anim;
     sprite.ready = true;
     if (view === 'side' && views.length > 1) {
-      queue(chibiSteps(sprite, hero, clips, views.slice(1), anim));
+      queue(chibiSteps(sprite, hero, clips, views.slice(1)));
       return;
     }
   }
@@ -299,7 +330,9 @@ export function spriteFor(spawn: EntitySpawn, clan: ThemeId): Sprite {
  * clan.
  */
 export function preloadClan(clan: ThemeId, heroes: HeroId[] = []): void {
-  for (const hero of heroes) heroSprite(hero);
+  const finishParty: Iterator<void>[] = [];
+  for (const hero of heroes) loadChibi(heroArtId(hero), CHIBI_CLIPS, finishParty);
+  for (const steps of finishParty) queue(steps);
   for (const hero of heroes) for (const form of heroForms(hero)) formSprite(form);
   for (const mob of ['brute', 'skirmisher', 'archer', 'caster', 'elite', 'sentry'] as MobKind[]) spriteFor({ id: 0, kind: 'mob', team: 'enemy', name: '', radius: 1, mob }, clan);
   for (const boss of ['juggernaut', 'hexer', 'beast', 'warden', 'sovereign'] as BossKind[]) spriteFor({ id: 0, kind: 'boss', team: 'enemy', name: '', radius: 1, boss }, clan);
@@ -308,13 +341,16 @@ export function preloadClan(clan: ThemeId, heroes: HeroId[] = []): void {
 // ── Portraits ────────────────────────────────────────────────────────────────────────────────
 
 const portraits = new Map<string, Promise<string>>();
+const stances = new Map<string, ChibiSheet>();
 
 /**
  * A painted frame cropped to the figure, as an image URL: the bottom edge sits just under the feet
  * (`groundY`), or under the lowest painted pixel if that is lower (a chibi hero's near boot is
  * painted a few pixels below the ground point, as the camera looks down).
  */
-function portraitOf(f: Raster, groundY: number): string {
+function portraitOf(hero: ChibiHero): string {
+  const f = hero.paint('battle', 0, 'side');
+  const { ax, ay: groundY } = hero.frame.side;
   let x0 = f.w;
   let x1 = 0;
   let y0 = f.h;
@@ -332,6 +368,9 @@ function portraitOf(f: Raster, groundY: number): string {
   const h = Math.max(groundY + 2, y1 + 1) - y0 + 2;
   const [c, g] = canvas(w, h);
   g.putImageData(new ImageData(new Uint8ClampedArray(f.data), f.w, f.h), 1 - x0, 1 - y0);
+  const pose = { sx: 0, sy: 0, w, h, ox: x0 - 1 - ax, oy: y0 - 1 - groundY };
+  const frames = Object.fromEntries(CHIBI_CLIPS.map((clip) => [clip, [pose]])) as Record<ChibiClip, ChibiFrame[]>;
+  stances.set(hero.id, { atlas: c, frames });
   return c.toDataURL('image/png');
 }
 
@@ -339,7 +378,7 @@ function portraitOf(f: Raster, groundY: number): string {
 function* portraitSteps(hero: ChibiHero, resolve: (url: string) => void, reject: (err: unknown) => void): Generator<void> {
   yield;
   try {
-    resolve(portraitOf(hero.paint('battle', 0, 'side'), hero.frame.side.ay));
+    resolve(portraitOf(hero));
   } catch (err) {
     reject(err);
   }

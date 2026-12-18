@@ -66,7 +66,7 @@ for (const clip of Object.keys(TIMING) as ChibiClip[]) POSES[clip] = lit(MOVES[c
  * toward the viewer, room either side for the crescents of its strikes opened round its body and
  * below for the shockwaves rolling toward the viewer; all are tall enough for the column of fire
  * it emerges from and collapses into (as tall in tiles as the one the Warden's `ult` ends on, about
- * 3.6 tiles side on and toward the viewer, 3.2 away). It stands about 108 px tall to the tips of
+ * 3.6 tiles side on and toward the viewer, 3.2 away). It stands about 113 px tall to the tips of
  * its mane: 2.56 tiles in game, a head taller than the heroes.
  */
 export const FIREBEAST_HERO: ChibiHero = chibiHero(
@@ -74,10 +74,10 @@ export const FIREBEAST_HERO: ChibiHero = chibiHero(
   POSES,
   TIMING,
   {
-    side: { w: 204, h: 214, ax: 80, ay: 161 },
-    front: { w: 208, h: 219, ax: 104, ay: 164 },
-    back: { w: 166, h: 176, ax: 84, ay: 145 },
+    side: { w: 222, h: 214, ax: 80, ay: 161 },
+    front: { w: 240, h: 228, ax: 120, ay: 164 },
+    back: { w: 190, h: 176, ax: 96, ay: 145 },
   },
-  2.56 / 108,
-  108,
+  2.56 / 113,
+  113,
 );

@@ -95,11 +95,15 @@ export const HALBERD = pole(HALBERD_SPEC);
 const VIOLET = { core: hex('#b98cff'), edge: hex('#bff4ff'), hot: hex('#fbf6ff') };
 const JADE = { core: hex('#6fe3c1'), edge: hex('#e4fff6'), hot: hex('#ffffff') };
 
-/** The Dark Knight's body and head without his coat and collar (so hands and gear show), with a sword and a wand. */
-export const SPELLBLADE_MANNEQUIN: ChibiDesign = { ...DARK_KNIGHT, id: 'mannequin-sword-wand', headPieces: [], outfit: [], weapon: SLENDER_SWORD, offhand: WAND, aura: VIOLET };
+// Keep the gear fixtures at the rig's native head size. The enlarged hair would hide the
+// wand, ribbon and crossbow string in the poses used to check their silhouettes.
+export const GEAR_BASE: ChibiDesign = { ...DARK_KNIGHT, head: { ...DARK_KNIGHT.head, scale: 1 }, headPieces: [], outfit: [] };
+
+/** A sword and a wand. */
+export const SPELLBLADE_MANNEQUIN: ChibiDesign = { ...GEAR_BASE, id: 'mannequin-sword-wand', weapon: SLENDER_SWORD, offhand: WAND, aura: VIOLET };
 
 /** The same body with the halberd in both hands. */
-export const HALBERD_MANNEQUIN: ChibiDesign = { ...DARK_KNIGHT, id: 'mannequin-halberd', headPieces: [], outfit: [], weapon: HALBERD, aura: JADE };
+export const HALBERD_MANNEQUIN: ChibiDesign = { ...GEAR_BASE, id: 'mannequin-halberd', weapon: HALBERD, aura: JADE };
 
 // ── Sword and wand ───────────────────────────────────────────────────────────────────────────
 

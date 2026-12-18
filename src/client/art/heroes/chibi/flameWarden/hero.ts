@@ -46,7 +46,7 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * side for the ring of fire round his spin. All are tall enough for the pillar of fire that takes
  * him (about 130 px up) and deep enough below the ground point for what rolls out toward the
  * viewer. The game crops every frame to what is painted, so the spare room costs nothing there.
- * He stands about 84 px tall, 2.1 tiles in game.
+ * He stands about 98 px tall, 2.1 tiles in game.
  */
 const FRAMES: Record<ChibiView, FrameBox> = {
   side: { w: 272, h: 224, ax: 116, ay: 168 },
@@ -86,7 +86,7 @@ function forView(p: ChibiPose, clip: ChibiClip, view: ChibiView): ChibiPose {
   return nod > FRONT_NOD ? { ...p, head: (p.head ?? 0) - (nod - FRONT_NOD) } : p;
 }
 
-const HERO = chibiHero(FLAME_WARDEN, CLIPS, TIMING, FRAMES, 2.1 / 84, 84);
+const HERO = chibiHero(FLAME_WARDEN, CLIPS, TIMING, FRAMES, 2.1 / 98, 98);
 
 export const FLAME_WARDEN_HERO: ChibiHero = {
   ...HERO,

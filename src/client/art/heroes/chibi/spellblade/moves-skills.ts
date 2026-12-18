@@ -95,7 +95,7 @@ const SIGNS: readonly (readonly string[])[] = [
 const goldWard =
   (k: number, spin: number, dome = false): Extra =>
   (x) =>
-    ward({ ...x, aura: WARD_AURA }, k, { radius: 22, height: 22, spin, runes: 8, dome, glyphs: SIGNS });
+    ward({ ...x, aura: WARD_AURA }, k, { radius: 29, height: 28, spin, runes: 8, dome, glyphs: SIGNS });
 
 /** Healing light: a soft green-gold, warm at its heart. */
 const LIFE = { core: hex('#bfe38a'), edge: hex('#f2d27c'), hot: hex('#fbfff0') };
@@ -113,7 +113,7 @@ const sigil =
     if (k <= 0) return;
     const g: V3 = [rig.pelvis.o[0], 0, rig.pelvis.o[2]];
     const ease = k * k * (3 - 2 * k);
-    const R = 8 + 22 * ease;
+    const R = 10 + 30 * ease;
     const ring = (cx: number, cz: number, r: number, col: RGB, a: number, inside = Infinity): void => {
       const n = Math.ceil(r * 7);
       for (let i = 0; i < n; i++) {

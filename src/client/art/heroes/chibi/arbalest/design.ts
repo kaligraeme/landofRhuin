@@ -1,8 +1,8 @@
 /**
  * The Arbalest, as a chibi: a compact, sturdy crossbowman with a tanned, weathered face, sharp
- * grey-green eyes, short ginger hair swept back off his brow and a short ginger beard, brass
+ * teal eyes, short ginger hair swept back off his brow and a short ginger beard, brass
  * goggles with amber lenses pushed up on his forehead, a weathered brown leather coat to
- * mid-thigh, belted and open over a slate-blue padded jerkin, a steel pauldron on his leading
+ * mid-thigh, belted and open over a teal padded jerkin, a steel pauldron on his leading
  * (left) shoulder, a bandolier of bolts across his chest, leather bracers and gloves, dark
  * trousers and heavy boots strapped with brass buckles. He carries a heavy crossbow: a dark walnut
  * stock with brass bands, a steel prod, a cocking lever along the fore-stock and a bolt with
@@ -26,16 +26,16 @@ import { buckles, goggles, type LeverSpec, withLever } from './gear.js';
 const SKIN = mat4('#f8d2ac', '#e6aa80', '#c4845c', '#8e5640', '#4e2618', 0.18);
 // Ginger, worn as dark hair is (design `darkHair`): the clumps in a warm ginger, their lit sides a
 // pale ginger with a near-white glint on the brightest, rust in their hollows and a deep brown line.
-const HAIR = mat4('#ffb46e', '#f4a066', '#d0723a', '#9c4a1e', '#5e2a0e', -0.08);
+const HAIR = mat4('#fff49e', '#ffa13c', '#eb5622', '#9c2331', '#4b1128', -0.08);
 // The beard a touch deeper than the hair on his head, so it reads as a beard and not as more of the face.
-const BEARD = mat4('#f4a066', '#d0723a', '#9c4a1e', '#5e2a0e', '#2e1206', -0.2);
+const BEARD = mat4('#ffbd4b', '#ec702f', '#b53729', '#711632', '#311128', -0.2);
 // Weathered brown leather: the coat, its sleeves and its collar.
-const COAT = { ...mat4('#b07a4e', '#7c5234', '#4e321e', '#2a1a0e', '#170d06', -0.02), gain: 0.8 };
+const COAT = { ...mat4('#ffd87a', '#d98742', '#924130', '#502139', '#200e21', -0.02), gain: 0.8 };
 const COAT_EDGE = mat4('#c89464', '#9a6a44', '#6a4428', '#3a2414', '#170d06');
 const COAT_SEAM = mat4('#4e321e', '#3c2616', '#2a1a0e', '#1e1209', '#170d06');
 const COAT_IN = mat4('#6a4a34', '#4e3424', '#36221a', '#22150e', '#120a06');
 // The padded jerkin under the coat, slate blue, quilted in bands.
-const JERKIN = mat4('#8a9eb8', '#6a7e9a', '#46566e', '#2c3646', '#161c26', -0.05);
+const JERKIN = mat4('#b4fbfa', '#42c2ce', '#247386', '#21365d', '#111431', -0.05);
 const JERKIN_SEAM = mat4('#46566e', '#3a4860', '#2c3646', '#1e2632', '#161c26');
 // Darker, redder leather: the belt, the bracers and the lever's grip.
 const STRAP = mat4('#8a5a3c', '#664028', '#462a1a', '#2a180e', '#140b05', -0.05);
@@ -44,10 +44,10 @@ const BANDOLIER = mat4('#b87448', '#8e5232', '#663820', '#402212', '#1a0c06');
 // Gloves in a darker, redder leather than the coat, with a tan highlight.
 const GLOVE = mat4('#d4a878', '#9a5e3a', '#6e3e24', '#462414', '#1c0c06', -0.02);
 const TROUSERS = mat4('#5a5e6c', '#3e424e', '#2a2d36', '#1a1c22', '#0b0c10', -0.08);
-const BOOT = mat4('#7a5440', '#58392a', '#3c261a', '#24160e', '#120a05', -0.08);
+const BOOT = mat4('#b87a50', '#804331', '#462331', '#26132a', '#120918', -0.08);
 const SOLE = mat4('#2e221c', '#221914', '#18110d', '#0e0a07', '#080504');
 const BRASS = mat4('#fff2b8', '#f0c860', '#c0902c', '#7e5612', '#3a2606', 0.05);
-const STEEL = { ...mat4('#d4d8e2', '#a0a6b4', '#70768a', '#464b5c', '#1c1e27', -0.1), clear: 1.2 };
+const STEEL = { ...mat4('#e8ffff', '#a6d7e5', '#607cab', '#363764', '#161330', -0.1), clear: 1.2 };
 const STEEL_EDGE = mat4('#eef0f6', '#c8ccd6', '#9298a8', '#5c6272', '#1c1e27', 0.05);
 // Aged brass on the bracers' rims, duller than the buckles.
 const BRONZE = mat4('#d8b070', '#a88040', '#7a5a28', '#4e3814', '#24180a');
@@ -126,18 +126,18 @@ const SKULL = { c: [0, 0.5, 0] as const, r: [9.4, 9.7, 10.3] as const };
 
 /**
  * His own face glyphs (head.ts FaceStyle): narrow eyes under a solid dark lash, mostly dark
- * grey-green iris with a white shine and a pale glint low in it; heavy brows, two pixels thick,
+ * teal iris with a white shine and a pale glint low in it; heavy brows, two pixels thick,
  * angled down toward the nose in a soldier's frown; and mouths broad enough to show under his
  * moustache, a toothy grin for the smirk.
  */
 const FACE_ARBALEST: FaceStyle = {
   eyes: {
-    full: { rows: ['KKKKK', 'KIhIW', 'KIIiK'], ax: 2, ay: 1 },
-    mid: { rows: ['KKKK', 'IhIW', 'IIiK'], ax: 1, ay: 1 },
+    full: { rows: ['KKKKKK', 'KDDDIK', 'WhDIIW', 'WIIiiK', '.lKKK.'], ax: 2, ay: 2 },
+    mid: { rows: ['KKKKK', 'KDDIK', 'WhDIW', 'WIiiK', '.lKK.'], ax: 2, ay: 2 },
     narrow: { rows: ['KKK', 'IhK', 'IiK'], ax: 1, ay: 1 },
     closed: { rows: ['KKKKK', '.lllK'], ax: 2, ay: 0 },
     squeeze: { rows: ['..KKK', 'KK...', '..KKK'], ax: 2, ay: 1 },
-    wide: { rows: ['.KKKK', 'KIhIW', 'KIIiW', '.KKK.'], ax: 2, ay: 1 },
+    wide: { rows: ['.KKKKK', 'KWhDDK', 'WWhIIW', 'WIIiiW', '.KKKK.'], ax: 2, ay: 2 },
   },
   brows: {
     full: { rows: ['.BBBB', 'BBBB.'], ax: 2, ay: 1 },
@@ -279,6 +279,7 @@ export const ARBALEST: ChibiDesign = {
   id: 'hero-arbalest',
   build: BUILD,
   head: {
+    scale: 1.29,
     skin: SKIN,
     hair: HAIR,
     skull: SKULL,
@@ -298,12 +299,12 @@ export const ARBALEST: ChibiDesign = {
     face: {
       eye: [8.8, -1.7, 3.9],
       lash: hex('#24140e'),
-      iris: hex('#3e5a4e'),
-      irisLight: hex('#8cb4a2'),
+      iris: hex('#147680'),
+      irisLight: hex('#52efd8'),
       white: hex('#e8e2d6'),
       shine: hex('#ffffff'),
       brow: hex('#5e2a0e'),
-      browUp: 2,
+      browUp: 3.5,
       mouth: hex('#3a1208'),
       mouthAt: [9.8, -7],
       noseAt: [10.4, -3.9],

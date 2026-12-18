@@ -52,14 +52,21 @@ function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOu
   if (n < 1) return;
   // A level ring stays level; a blade's swing is turned to show its face.
   if (!level) dirs = faceCamera(ctx, dirs);
+  // Carry the cutting edge past the steel. A detached thread of light on the outside
+  // and a thin reflected edge inside make the direction legible even on short blades.
+  rOut *= level ? 1.26 : 1.22;
+  thick = Math.min(rOut * 0.78, thick * 1.45);
   const bands: [number, number, RGB, number][] = [
-    [0, 0.14, d.aura.hot, 1],
-    [0.14, 0.34, mixc(d.aura.hot, d.aura.core, 0.45), 0.92],
-    [0.34, 0.8, d.aura.core, 0.78],
-    [0.8, 1, mixc(d.aura.core, d.aura.edge, 0.4), 0.3],
+    [-0.14, -0.09, d.aura.hot, 0.85],
+    [0, 0.13, d.aura.hot, 1],
+    [0.13, 0.26, mixc(d.aura.hot, d.aura.core, 0.55), 0.95],
+    [0.26, 0.62, d.aura.core, 0.86],
+    [0.62, 0.84, mixc(d.aura.core, d.aura.edge, 0.5), 0.5],
+    [0.84, 1, d.aura.edge, 0.2],
+    [1.05, 1.09, d.aura.core, 0.72],
   ];
   // A blade's arc never covers his head: the face and hair stay readable through the swing.
-  const onHead = level ? undefined : (x: number, y: number): boolean => ctx.owner[y * c.w + x] === HEAD_TAG;
+  const onHead = (x: number, y: number): boolean => ctx.owner[y * c.w + x] === HEAD_TAG;
   // The arc stops at the ground.
   const at = (dir: V3, r: number): Vec => {
     const p = add3(centre, dir, r);
@@ -69,7 +76,7 @@ function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOu
     const k0 = i / n;
     const k1 = (i + 1) / n;
     const th = (k: number): number => thick * Math.pow(Math.sin((Math.min(1, k * 1.08) * Math.PI) / 2), 0.9);
-    const fade = 0.2 + 0.8 * Math.pow(k1, 1.2);
+    const fade = 0.28 + 0.72 * Math.pow(k1, 0.85);
     const da = dirs[i] as V3;
     const db = dirs[i + 1] as V3;
     const mid = add3(centre, add3(da, db), rOut / 2);
@@ -142,7 +149,7 @@ function faceCamera(ctx: PieceContext, dirs: V3[]): V3[] {
 
 /** A starburst: four long rays, four short ones, a white core and a coloured fringe. */
 export function starburst(c: Canvas, p: Vec, size: number, core: RGB, fringe: RGB, a = 1, under = false): void {
-  const r = 10 * size;
+  const r = 14 * size;
   for (let k = 0; k < 8; k++) {
     const ang = (k * Math.PI) / 4;
     const len = k % 2 ? r * 0.5 : r;
@@ -266,7 +273,7 @@ export function paintFx(ctx: PieceContext, d: ChibiDesign, fx: ChibiFx, behindZ:
 
   if (fx.circle) {
     const g = ground(rig.pelvis.o);
-    const R = 16 + 16 * fx.circle;
+    const R = 18 + 22 * fx.circle;
     for (const [rr, a, wdt] of [[1, 0.85, 1.2], [0.78, 0.55, 0.8], [0.5, 0.3, 0.7]] as [number, number, number][]) {
       const n = Math.ceil(R * rr * 7);
       for (let i = 0; i < n; i++) {
@@ -342,7 +349,7 @@ export function paintFx(ctx: PieceContext, d: ChibiDesign, fx: ChibiFx, behindZ:
       const u = 8 + k * 11 + (k % 2) * 3;
       const r = ((k % 3) - 1) * 12;
       const start: V3 = [rig.pelvis.o[0] - 8 - (k % 2) * 4, u, r];
-      const len = (16 + ((k * 7) % 11)) * fx.speed;
+      const len = (23 + ((k * 7) % 16)) * fx.speed;
       const a = ctx.proj(start);
       const b = ctx.proj(add3(start, back, len));
       const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
@@ -367,7 +374,7 @@ export function paintFx(ctx: PieceContext, d: ChibiDesign, fx: ChibiFx, behindZ:
     // A ring of force in the aura's colours rolling out over the floor, hot at its front, with rubble.
     const k = clamp(fx.shock, 0, 1);
     const g = fx.shockAt ? ground(fx.shockAt) : ground(tip);
-    const R = 8 + 46 * k;
+    const R = 10 + 56 * k;
     const n = Math.ceil(R * 8);
     const fade = 1 - k * 0.65;
     for (let i = 0; i < n; i++) {
@@ -914,7 +921,7 @@ export function flash(x: FxContext, at: V3, dir: V3, k: number): void {
   const under = x.behind(at) && x.behind(add3(at, dir, 6));
   const { d } = seenDir(x, at, dir, 0.55);
   const n: Vec = [-d[1], d[0]];
-  const L = 15 * Math.min(1.2, 0.6 + k * 0.5);
+  const L = 23 * Math.min(1.2, 0.6 + k * 0.5);
   const lines: { pts: Vec[]; alpha: (t: number) => number; width?: number }[] = [{ pts: [A, [A[0] + d[0] * L, A[1] + d[1] * L]], alpha: (t) => k * (1 - t * 0.85) }];
   for (const s of [1, -1]) {
     const e: Vec = [d[0] * 0.8 + n[0] * s * 0.6, d[1] * 0.8 + n[1] * s * 0.6];
@@ -927,7 +934,7 @@ export function flash(x: FxContext, at: V3, dir: V3, k: number): void {
   const e1 = norm3(cross3(dir, ref));
   const e2 = cross3(dir, e1);
   const centre = add3(at, dir, 3);
-  const R = 3.2 + 2 * Math.min(1, k);
+  const R = 4.5 + 3 * Math.min(1, k);
   for (let i = 0; i < 28; i++) {
     const th = (i / 28) * Math.PI * 2;
     const p3 = add3(add3(centre, e1, Math.cos(th) * R), e2, Math.sin(th) * R);
@@ -977,7 +984,7 @@ export function trail(x: FxContext, at: V3, dir: V3, k: number, o: { len?: numbe
     { pts: [A, B], alpha: fade },
     { pts: [[A[0] + n[0] * 1.2, A[1] + n[1] * 1.2] as Vec, [B[0] - (B[0] - A[0]) * 0.18 + n[0] * 1.2, B[1] - (B[1] - A[1]) * 0.18 + n[1] * 1.2] as Vec], alpha: (t: number) => fade(t) * 0.55, width: 0.6 },
   ];
-  strokeBands(c, lines, [[0.6, aura.hot, 1], [1.5, aura.core, 0.8], [2.5, aura.edge, 0.3]], under);
+  strokeBands(c, lines, [[1, aura.hot, 1], [2.7, aura.core, 0.9], [4.5, aura.edge, 0.4]], under);
   // Sparks shed along it, drifting off to either side.
   for (let i = 0; i < 7; i++) {
     const t = 0.15 + 0.8 * hash(i, 91);
@@ -1003,7 +1010,7 @@ export function rays(x: FxContext, at: V3, k: number, o: { n?: number; len?: num
   if (k <= 0) return;
   const P = x.proj(at);
   const n = o.n ?? 12;
-  const len = (o.len ?? (o.behind ? 46 : 34)) * (0.55 + 0.45 * Math.min(1, k));
+  const len = (o.len ?? (o.behind ? 46 : 34)) * 1.24 * (0.55 + 0.45 * Math.min(1, k));
   const spin = rad(o.spin ?? 0);
   const under = !!o.behind;
   const put = (px: number, py: number, col: RGB, a: number): void => {
@@ -1061,7 +1068,7 @@ export function column(x: FxContext, at: V3, k: number, o: { radius?: number; he
   k = clamp(k, 0, 1.5);
   if (k <= 0) return;
   const g: V3 = [at[0], 0, at[2]];
-  const R = o.radius ?? 13;
+  const R = (o.radius ?? 13) * 1.3;
   const H = o.height ?? 120;
   const foot = x.proj(g);
   const top = x.proj([g[0], H, g[2]]);

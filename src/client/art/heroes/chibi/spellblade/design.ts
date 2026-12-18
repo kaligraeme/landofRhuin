@@ -32,22 +32,22 @@ const SKIN = mat4('#fff0e0', '#f6cfab', '#d8a27c', '#a26c4e', '#6e3c2c', 0.3);
 const FACE_SKIN: Mat = { ...SKIN, line: hex('#a8705a'), gain: 0.3, bias: 0.6 };
 // The neck, the little of it that shows under her chin: pale and softly outlined, never a dark band.
 const NECK: Mat = { ...mat4('#fff0e0', '#f6cfab', '#ecbc96', '#e0ae88', '#b47c62', 0.2), gain: 0.4 };
-const HAIR = mat4('#ffffff', '#f4f2fa', '#c8c4dc', '#8e8aa8', '#5e5a78', 0.05);
+const HAIR = mat4('#ffffff', '#f8ecff', '#dabffc', '#9470cc', '#462570', 0.05);
 // The robe-coat reads as one violet: its base tone over most of it, the light tone on lit folds.
-const ROBE = { ...mat4('#a884de', '#8c66c8', '#5c3f96', '#35205e', '#1e1238', -0.02), gain: 0.6 };
+const ROBE = { ...mat4('#f1bcff', '#c379ff', '#8441cf', '#482085', '#210d45', -0.02), gain: 0.6 };
 const LINING = mat4('#4a3470', '#35245a', '#241640', '#160c2a', '#0c0618');
 // The cape a step deeper than the coat, so the two read apart from behind.
-const CAPE = { ...mat4('#6c4cac', '#4e3288', '#3a2266', '#221244', '#120826', -0.05), gain: 0.6 };
+const CAPE = { ...mat4('#d686ff', '#8a41d8', '#541e9c', '#23144d', '#120826', -0.05), gain: 0.6 };
 const CAPE_LINING = mat4('#5a3c8a', '#40286c', '#2c1a50', '#1a0e32', '#0c0618');
 const PANEL = mat4('#ffffff', '#e8e2f4', '#b6aed0', '#7c7496', '#4a4460', 0.12);
 // The under-dress below the sash: the same pale cloth, its base tone over most of it.
 const DRESS = { ...PANEL, bias: -0.14, gain: 0.6 };
 // Its inside, a step down the same lavender (a plain darkened white would read as grey).
 const DRESS_IN = mat4('#d8d0ea', '#b6aed0', '#8e86aa', '#625a7c', '#3a3450');
-const GOLD = mat4('#fff8dc', '#f2e6c0', '#c8b88a', '#7e7050', '#4a4028', 0.12);
+const GOLD = mat4('#fffdeb', '#ffe588', '#f3a73e', '#a85c35', '#5a2738', 0.12);
 // The sash: the coat's violet, lit (its light tone over most of it) so it reads as a band of
 // colour at her waist rather than a dark belt, the gold buckle bright on it.
-const SASH = mat4('#a884de', '#8c66c8', '#5c3f96', '#35205e', '#1e1238', 0.25);
+const SASH = mat4('#b2fff9', '#56e8ff', '#377fce', '#40408f', '#25184e', 0.25);
 // Dark plum leggings, their base tone over most of them so they read as plum, not black.
 const LEGS = { ...mat4('#6a5878', '#4a3a56', '#30263e', '#1c1626', '#0e0a14', 0.12), gain: 0.75 };
 // The same leggings over her hips, lit flatter, so in her crouch they show plum below the sash
@@ -290,6 +290,7 @@ const SPELLBLADE: ChibiDesign = {
   id: 'hero-spellblade',
   build: BUILD,
   head: {
+    scale: 1.38,
     skin: FACE_SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [8.9, 9.4, 9.9] },

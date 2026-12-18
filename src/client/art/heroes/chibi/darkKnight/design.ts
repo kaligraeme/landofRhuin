@@ -1,8 +1,8 @@
 /**
- * The Dark Knight, as a chibi: a hard-eyed young knight with long, wild, nearly black-brown hair in
+ * The Dark Knight, as a chibi: a hard-eyed young knight with long, wild, dark auburn hair in
  * big jagged spikes swept back from his face (spiky bangs falling over his brow, the longest
- * spikes falling past his nape onto his upper back), blackened plate with dull silver edges over a dark padded suit, a
- * long open oxblood coat with a high collar and split swallowtail tails, and an oversized black
+ * spikes falling past his nape onto his upper back), blackened plate with bright silver edges over a dark padded suit, a
+ * long open scarlet coat with a high collar and split swallowtail tails, and an oversized black
  * greatsword with a pale edge, a saw-toothed back and a crimson rune channel. Everything here is
  * data for the chibi engine; his moves are in the moves-*.ts files beside it, and hero.ts puts him
  * together.
@@ -16,26 +16,26 @@ import type { Build, V3 } from '../rig.js';
 
 // ── Palette (highlight, light, base, shadow, line) ───────────────────────────────────────────
 
-const SKIN = mat4('#f6d0a8', '#e2a67e', '#c2805e', '#8e5442', '#5c2a22', 0.16);
-// Dark chestnut, nearly black-brown in the shadows: the light tones show only on the lit sides of
+const SKIN = mat4('#ffe1b0', '#f6ae78', '#d16c52', '#85354a', '#421930', 0.16);
+// Dark auburn with cool plum shadows: the light tones show only on the lit sides of
 // the spikes, so each spike stands out from the dark gaps between them.
-const HAIR = mat4('#7a4e36', '#523220', '#341d12', '#1c0f08', '#0e0603', -0.05);
+const HAIR = mat4('#ffa461', '#ab5051', '#58263a', '#2b162e', '#140e23', -0.05);
 // Overlapping plates of the same steel are parted by a line where one stands clear of the other.
-const ARMOUR = { ...mat4('#8a90a4', '#5c6274', '#3a3e4c', '#22242e', '#121319', -0.36), clear: 1.2 };
-const ARMOUR_RIDGE = mat4('#8a90a4', '#5c6274', '#3a3e4c', '#22242e', '#121319', 0.15);
+const ARMOUR = { ...mat4('#bedffd', '#718abc', '#384475', '#1d213e', '#100e21', -0.36), clear: 1.2 };
+const ARMOUR_RIDGE = mat4('#bedffd', '#718abc', '#384475', '#1d213e', '#100e21', 0.15);
 const ARMOUR_SEAM = mat4('#5c6274', '#3a3e4c', '#22242e', '#16171e', '#121319', -0.5);
 const SILVER = mat4('#d2d6e0', '#a4aab8', '#767c8c', '#4a4e5e', '#20222c', 0.1);
-// Dull silver for the edges of plates: paler than the blackened steel, never as bright as the trims.
-const PLATE_EDGE = mat4('#b4b9c6', '#8a90a0', '#646a7c', '#40444f', '#16171d', -0.05);
-// The coat reads as one dark oxblood: its base tone spans most of it, the light tone only on lit folds.
-const COAT = { ...mat4('#b33e48', '#8e2a34', '#64161f', '#3a0a12', '#22050b', -0.04), gain: 0.5 };
-const COAT_SEAM = mat4('#64161f', '#4c0f18', '#3a0a12', '#2a060d', '#22050b');
-const LINING = mat4('#46303a', '#2e1f27', '#1c1218', '#110a0e', '#08050a');
+// Cool silver highlights pick out the silhouette of the blackened plate.
+const PLATE_EDGE = mat4('#e2faff', '#95b7dc', '#677bab', '#343656', '#191429', -0.05);
+// Scarlet cloth with deep crimson folds: its base tone spans most of it, the light tone only on lit folds.
+const COAT = { ...mat4('#ff9370', '#ff3446', '#b80f3c', '#640d36', '#2a1028', -0.04), gain: 0.5 };
+const COAT_SEAM = mat4('#cf143a', '#93102f', '#610f31', '#3d0c25', '#230a20');
+const LINING = mat4('#94455c', '#55203e', '#311331', '#1c0c20', '#0d0918');
 // The padded suit is a step darker and warmer than the plate, so the plates stand out from it.
 const SUIT = mat4('#4c4652', '#35303b', '#25212a', '#16141a', '#0c0b0f', -0.1);
 const LEATHER = mat4('#7c5642', '#5a3c2c', '#3e281c', '#25170f', '#140c07', -0.1);
 const SOLE = mat4('#2a2026', '#1e171c', '#151014', '#0c090b', '#08060a');
-const STEEL = mat4('#80869a', '#505466', '#32343f', '#1c1d25', '#0d0e13');
+const STEEL = mat4('#9fbdda', '#586f99', '#30395e', '#171931', '#0b0c18');
 const EDGE = mat4('#f6f8fc', '#d8dce6', '#aab0be', '#7e8494', '#2a2c36');
 const GUARD = mat4('#b8bcca', '#6c7080', '#40424e', '#25262f', '#111218');
 // Leather bound round the grip, a warm brown so the dark wrap shows across it.
@@ -128,12 +128,12 @@ const NAPE: Tress[] = [
 
 const FACE_HARD: FaceStyle = {
   eyes: {
-    full: { rows: ['..KKK', 'KKIhK', '.iIIW'], ax: 2, ay: 1 },
-    mid: { rows: ['.KKK', 'KIhK', 'iIIK'], ax: 1, ay: 1 },
-    narrow: { rows: ['.KK', 'KhK', 'iI.'], ax: 1, ay: 1 },
+    full: { rows: ['...KKKK', '.KKDDKK', 'KWhDIIW', '.WIIIiW', '..liil.'], ax: 3, ay: 2 },
+    mid: { rows: ['..KKK', 'KKDDK', 'WhDIK', 'WIIiW', '.lii.'], ax: 2, ay: 2 },
+    narrow: { rows: ['.KKK', 'KhDK', 'WIIK', '.ii.'], ax: 1, ay: 2 },
     closed: { rows: ['..KKK', 'KKK..'], ax: 2, ay: 1 },
     squeeze: { rows: ['..KKK', 'KK...', '..KKK'], ax: 2, ay: 1 },
-    wide: { rows: ['.KKKK', 'KIhIW', 'KiIIW', '.KKK.'], ax: 2, ay: 1 },
+    wide: { rows: ['.KKKKK', 'KWhDDK', 'WWIDIK', '.WIIiW', '.liiil'], ax: 2, ay: 2 },
   },
   brows: {
     full: { rows: ['...BB', '.BBB.', 'BB...'], ax: 2, ay: 1 },
@@ -187,6 +187,7 @@ const DARK_KNIGHT: ChibiDesign = {
   id: 'hero-dark-knight',
   build: BUILD,
   head: {
+    scale: 1.25,
     skin: SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [9.4, 9.7, 10.3] },
@@ -201,8 +202,8 @@ const DARK_KNIGHT: ChibiDesign = {
     face: {
       eye: [8.8, -1.7, 3.9],
       lash: hex('#1e0e10'),
-      iris: hex('#4c1612'),
-      irisLight: hex('#9a3e24'),
+      iris: hex('#a01d38'),
+      irisLight: hex('#ff693d'),
       white: hex('#f2e9e0'),
       shine: hex('#ffffff'),
       brow: hex('#1a0c08'),
@@ -332,7 +333,7 @@ const DARK_KNIGHT: ChibiDesign = {
     grip2: -6.5,
     reach: [8, 64],
   }),
-  aura: { core: hex('#d01a30'), edge: hex('#7a34c8'), hot: hex('#fff2f2') },
+  aura: { core: hex('#ff204b'), edge: hex('#7421cc'), hot: hex('#fff2f2') },
 };
 
 export { DARK_KNIGHT };

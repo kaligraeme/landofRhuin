@@ -42,8 +42,7 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * behind for the cape, the afterimages of her dash and Luminaire's rays; toward and away from the
  * viewer she stands centred, with room either side for the rays and the light flooding over the
  * floor, which rolls out toward the viewer below the ground point. The game crops every frame to
- * what is painted, so the spare room costs nothing there. She stands about 82 px tall, 2.1 tiles
- * per 84 px as the Dark Knight, so she stands a little shorter than him in game.
+ * what is painted, so the spare room costs nothing there. She stands about 84 px tall, just over two tiles.
  */
 export const GUARDIAN_HERO: ChibiHero = chibiHero(
   GUARDIAN,
@@ -54,6 +53,6 @@ export const GUARDIAN_HERO: ChibiHero = chibiHero(
     front: { w: 224, h: 232, ax: 112, ay: 172 },
     back: { w: 224, h: 232, ax: 112, ay: 172 },
   },
-  2.1 / 84,
-  82,
+  2.05 / 84,
+  84,
 );

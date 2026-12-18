@@ -1,6 +1,6 @@
 /**
  * The Blademaster, as a chibi: a slim, quick young duelist with pale skin, sharp crimson eyes and a
- * confident smirk, a short, messy bob of dark-brown hair (choppy ends at the jaw, a choppy fringe
+ * confident smirk, a short, messy bob of burgundy hair (choppy ends at the jaw, a choppy fringe
  * and one upright lock on her crown that springs as she moves) held back over her right temple by
  * a small crimson clip shaped like crossed blades. She wears a fitted black coat with a high
  * collar lined and edged in crimson, long sleeves with crimson cuffs and swallowtail coat-tails to
@@ -29,17 +29,17 @@ const SKIN = mat4('#fff6ee', '#fadcc8', '#e2b29a', '#ac7666', '#6c3c36', 0.3);
 const FACE_SKIN: Mat = { ...SKIN, line: hex('#a06a5e'), gain: 0.3, bias: 0.6 };
 const NECK: Mat = { ...mat4('#fff6ee', '#fadcc8', '#eec2a8', '#e0b098', '#b07a68', 0.2), gain: 0.4 };
 // Dark brown hair: its light tone along the lit side of each clump, a warm highlight on the brightest.
-const HAIR = mat4('#7a5442', '#523426', '#2e1c14', '#1f120c', '#100906', -0.05);
+const HAIR = mat4('#ff9285', '#ac4265', '#531937', '#2c112d', '#160b23', -0.05);
 // The coat: a soft black that keeps its shape at game size: its light tone over the planes that
 // face the light (shoulders, sleeve tops, the outer folds of the tails) and its cool highlight along
 // the lit edge of her outline, the base tone elsewhere, the crimson lining showing where it turns.
-const COAT = { ...mat4('#67637a', '#4a4656', '#2c2a36', '#18161e', '#0c0b10', 0.1), gain: 0.85 };
-const CRIMSON = mat4('#ff98a4', '#e84a5c', '#b02234', '#68101c', '#30060c', 0.1);
-const LINING = mat4('#d03a4e', '#b02234', '#8a1828', '#5a0e1a', '#2c050c');
+const COAT = { ...mat4('#9585c3', '#514875', '#302953', '#171431', '#0d0921', 0.1), gain: 0.85 };
+const CRIMSON = mat4('#ffa694', '#ff3972', '#ce1153', '#870f42', '#3b0a30', 0.1);
+const LINING = mat4('#ff5089', '#e91e5b', '#a40e47', '#630936', '#280722');
 // The vest: a deep wine-black, so it reads apart from the coat over it and carries her crimson in.
 const VEST = { ...mat4('#7c4452', '#5a2a38', '#3e1a26', '#260e18', '#10060a', 0.05), gain: 0.6 };
 const BUTTON = mat4('#ffffff', '#e4e6ee', '#a8acbc', '#6a6e80', '#2a2c36', 0.2);
-const SASH = mat4('#ff8a98', '#e84a5c', '#b02234', '#68101c', '#30060c', 0.25);
+const SASH = mat4('#ffa694', '#ff3972', '#ce1153', '#870f42', '#3b0a30', 0.25);
 const SASH_IN = mat4('#b02234', '#8a1828', '#68101c', '#480a14', '#24040a');
 // The sash's hanging end: a deeper crimson than the band, so it reads as a ribbon end, not a skirt.
 const SASH_END = mat4('#f06474', '#c8303f', '#9a1a2a', '#68101c', '#30060c', 0.05);
@@ -298,7 +298,7 @@ export const SABRE_SPEC: BladeSpec = {
   ],
   edge: { from: 5, width: 0.95, mat: EDGE },
   spine: { v: -0.9, from: 5, to: 29, mat: SPINE },
-  rune: { v: 0.6, from: 6, to: 29, rest: hex('#5c1220'), colour: hex('#e8283c'), glow: hex('#ff5a6e'), marks: [12, 19, 26] },
+  rune: { v: 0.6, from: 6, to: 29, rest: hex('#5c1220'), colour: hex('#e8283c'), glow: hex('#ff376c'), marks: [12, 19, 26] },
   steel: STEEL,
   guard: {
     pts: [
@@ -334,12 +334,12 @@ const SABRE = blade(SABRE_SPEC);
 const FACE_DUELIST: FaceStyle = {
   ...FACE_SHARP,
   eyes: {
-    full: { rows: ['.....K', '.KKKKK', 'KWDhIK', '.WIiI.'], ax: 2, ay: 2 },
-    mid: { rows: ['....K', '.KKKK', 'KWhIK', '.WiI.'], ax: 2, ay: 2 },
-    narrow: { rows: ['...K', 'KKKK', 'KhIK', '.iI.'], ax: 1, ay: 2 },
+    full: { rows: ['......K', '..KKKKK', 'KKWDDIK', '.WhDIIK', '.WIIiI.', '..liil.'], ax: 3, ay: 2 },
+    mid: { rows: ['.....K', '.KKKKK', 'KWhDIK', '.WIIiK', '..iii.'], ax: 2, ay: 2 },
+    narrow: { rows: ['...K', 'KKKK', 'WhIK', 'WIiK', '.il.'], ax: 1, ay: 2 },
     closed: { rows: ['.....K', '.KKKK.'], ax: 2, ay: 1 },
     squeeze: { rows: ['..KKK', 'KK...', '..KKK'], ax: 2, ay: 1 },
-    wide: { rows: ['.....K', 'KKKKKK', 'KWDhIK', 'KWIiIK', '.KKKK.'], ax: 2, ay: 2 },
+    wide: { rows: ['......K', '.KKKKKK', 'KWhDDIK', 'WWhIIIW', '.WIIiiW', '.lKKKl.'], ax: 3, ay: 2 },
   },
   brows: {
     full: { rows: ['...BBB', 'BBB...'], ax: 2, ay: 1 },
@@ -352,6 +352,7 @@ const BLADEMASTER: ChibiDesign = {
   id: 'hero-blademaster',
   build: BUILD,
   head: {
+    scale: 1.38,
     skin: FACE_SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [8.9, 9.4, 9.9] },
@@ -367,7 +368,7 @@ const BLADEMASTER: ChibiDesign = {
       eye: [8.3, -2, 4.4],
       lash: hex('#1c0c12'),
       iris: hex('#b01830'),
-      irisLight: hex('#d02840'),
+      irisLight: hex('#ff637b'),
       irisDeep: hex('#5a0814'),
       white: hex('#fbf4f4'),
       shine: hex('#ffffff'),
@@ -421,7 +422,7 @@ const BLADEMASTER: ChibiDesign = {
   weapon: SABRE,
   offhand: SABRE,
   // Her cuts burn crimson: a white-hot edge, a crimson body and a pale pink fringe.
-  aura: { core: hex('#ff5a6e'), edge: hex('#ffb8c8'), hot: hex('#fff4f6') },
+  aura: { core: hex('#ff376c'), edge: hex('#ad2567'), hot: hex('#fff4f6') },
 };
 
 export { BLADEMASTER };

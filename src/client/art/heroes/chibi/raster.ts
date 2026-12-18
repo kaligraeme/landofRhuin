@@ -304,8 +304,8 @@ export class Part {
     const zMid = zSum / Math.max(1, W.length);
     const z = (x: number, y: number): number => {
       if (Math.abs(den) < 0.08) return zMid + lift;
-      const X = x + 0.5 - cam.ax;
-      const Z = (w[2] * w0[2] - w[0] * (X - w0[0]) - w[1] * (cam.ay - (y + 0.5) - w0[1])) / den;
+      const X = (x + 0.5 - cam.ax) / cam.zoom;
+      const Z = (w[2] * w0[2] - w[0] * (X - w0[0]) - w[1] * ((cam.ay - (y + 0.5)) / cam.zoom - w0[1])) / den;
       return Math.max(zMin - 0.5, Math.min(zMax + 0.5, Z)) + lift;
     };
     this.poly(
@@ -341,9 +341,10 @@ export class Part {
       const p = point ? sub3(l, fr.o) : l;
       return [dot3(p, fr.f), dot3(p, fr.u), dot3(p, fr.r)];
     };
-    const o0 = toF([0.5 - cam.ax, cam.ay - 0.5, 0], true);
-    const ex0 = toF([1, 0, 0], false);
-    const ey0 = toF([0, -1, 0], false);
+    const step = 1 / cam.zoom;
+    const o0 = toF([(0.5 - cam.ax) * step, (cam.ay - 0.5) * step, 0], true);
+    const ex0 = toF([step, 0, 0], false);
+    const ey0 = toF([0, -step, 0], false);
     const d = toF([0, DEPTH, 1], false);
     for (const b of list) {
       // Screen bounds of the ellipsoid's box.

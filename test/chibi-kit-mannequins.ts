@@ -24,7 +24,6 @@
  */
 import { hex } from '../src/client/art/heroes/paint.js';
 import { blade, type BladeSpec } from '../src/client/art/heroes/chibi/blade.js';
-import { DARK_KNIGHT } from '../src/client/art/heroes/chibi/darkKnight/design.js';
 import type { ChibiDesign } from '../src/client/art/heroes/chibi/design.js';
 import { pole, type PoleSpec } from '../src/client/art/heroes/chibi/pole.js';
 import { flat, mat4 } from '../src/client/art/heroes/chibi/raster.js';
@@ -32,7 +31,7 @@ import { type ChibiPose, pose } from '../src/client/art/heroes/chibi/rig.js';
 import { arrow, type ArrowSpec, bow } from '../src/client/art/heroes/chibi/bow.js';
 import { crossbow } from '../src/client/art/heroes/chibi/crossbow.js';
 import { heaterOutline, roundOutline, shield, type ShieldSpec, starOutline, towerOutline } from '../src/client/art/heroes/chibi/shield.js';
-import { SLENDER_SWORD } from './chibi-gear-mannequin.js';
+import { GEAR_BASE, SLENDER_SWORD } from './chibi-gear-mannequin.js';
 import { FALL, ROBED, RUN, SPIN, STAND } from './chibi-mannequins.js';
 
 const GOLD = mat4('#fff2c4', '#f2d68a', '#c8a050', '#7e6030', '#3e2c12', 0.05);
@@ -47,16 +46,14 @@ const CRIMSON = mat4('#ff8a8a', '#e04848', '#a82830', '#6a141c', '#30080c', 0.02
 const HOLY = { core: hex('#ffd66e'), edge: hex('#fff4c8'), hot: hex('#ffffff') };
 
 /**
- * The Dark Knight's body and head without his coat and collar, his hair cropped short (only his
+ * The Dark Knight's body and unscaled head without his coat and collar, his hair cropped short (only his
  * bangs and short locks, none of his long spikes or the layers at his nape), so the gear on him is
  * tested on its own: his long spikes would hide a crossbow's string from behind and widen him past
  * its prod from in front.
  */
 const BARE: ChibiDesign = {
-  ...DARK_KNIGHT,
-  head: { ...DARK_KNIGHT.head, locks: DARK_KNIGHT.head.locks.filter((l) => l.len < 12), long: undefined },
-  headPieces: [],
-  outfit: [],
+  ...GEAR_BASE,
+  head: { ...GEAR_BASE.head, locks: GEAR_BASE.head.locks.filter((l) => l.len < 12), long: undefined },
 };
 
 // ── Shields ──────────────────────────────────────────────────────────────────────────────────

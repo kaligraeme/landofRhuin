@@ -231,7 +231,7 @@ const sigil =
     if (k <= 0) return;
     const where = t > 0 ? lerp3(SIGIL, ABOVE_AIM, t) : add3(x.tip, [0, 1, 0], SIGIL_UP);
     const P = x.proj(where);
-    const R = 4 + 10 * k;
+    const R = 5 + 15 * k;
     const sq = 0.62;
     const at = (r: number, th: number): Vec => [P[0] + Math.cos(th) * r, P[1] + Math.sin(th) * r * sq];
     const circle = (r: number, col: RGB, a: number): void => {

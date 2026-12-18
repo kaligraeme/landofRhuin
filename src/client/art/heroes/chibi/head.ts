@@ -117,13 +117,13 @@ export const FACE_PLAIN: FaceStyle = {
  */
 export const FACE_SOFT: FaceStyle = {
   eyes: {
-    full: { rows: ['.KKKKK', 'KDhDDK', 'KIhIIW', 'KiIIiW', '.liil.'], ax: 2, ay: 2 },
-    mid: { rows: ['KKKKK', 'DhDDK', 'IhIIW', 'iIIiK', '.lil.'], ax: 1, ay: 2 },
-    narrow: { rows: ['KKKK', 'DhDK', 'IIiK', 'il..'], ax: 1, ay: 2 },
+    full: { rows: ['..KKKKK', '.KKDDKK', 'KWhDDIK', 'WWhDIIW', '.WIIIiW', '.liiil.'], ax: 3, ay: 2 },
+    mid: { rows: ['.KKKKK', 'KKDDDK', 'WhDDIK', 'WhIIiW', '.IiiiW', '.liil.'], ax: 2, ay: 2 },
+    narrow: { rows: ['.KKK', 'KhDK', 'WhIK', 'WiIK', '.il.'], ax: 1, ay: 2 },
     // Closed: a curved lash line, its outer end flicking out, and a lash crease under it.
     closed: { rows: ['.....K', 'KKKKK.', '.lll..'], ax: 2, ay: 1 },
     squeeze: { rows: ['..KKK', 'KK...', '..KKK'], ax: 2, ay: 1 },
-    wide: { rows: ['.KKKKK', 'KDhDDK', 'KIhIIW', 'KiIIiW', '.KKKK.'], ax: 2, ay: 2 },
+    wide: { rows: ['.KKKKKK', 'KWhDDDK', 'WWhDDIK', 'WWIIIiW', '.WiiiIW', '.lKKKl.'], ax: 3, ay: 2 },
   },
   brows: {
     full: { rows: ['.BBB.', 'B...B'], ax: 2, ay: 1 },
@@ -294,8 +294,8 @@ export function paintHead(ctx: PieceContext, d: HeadDesign, fr: Frame3, pieces: 
   const cx = Math.round(ctx.proj(hero(d.skull.c))[0]);
   const cy = Math.round(ctx.proj(hero(d.skull.c))[1]);
   const deep = d.hairline.shadow ?? 2;
-  for (let y = cy - 16; y <= cy + 16; y++) {
-    for (let x = cx - 16; x <= cx + 16; x++) {
+  for (let y = cy - 20; y <= cy + 20; y++) {
+    for (let x = cx - 20; x <= cx + 20; x++) {
       if (part.idAt(x, y) !== SKIN) continue;
       let under = false;
       for (let k = 1; k <= deep && !under; k++) under = part.idAt(x, y - k) >= SHELL;
@@ -307,7 +307,7 @@ export function paintHead(ctx: PieceContext, d: HeadDesign, fr: Frame3, pieces: 
   part.commit();
   const tones = [...hair.tones, hair.line];
   if (beardMat !== hair) tones.push(...beardMat.tones, beardMat.line);
-  despeckle(ctx, tones, cx - 24, cy - 24, cx + 24, cy + 24, HEAD_TAG);
+  despeckle(ctx, tones, cx - 32, cy - 32, cx + 32, cy + 32, HEAD_TAG);
 }
 
 /** Whether a point on the hair's shell (head space) is under any of the head pieces' gear this frame. */
@@ -642,7 +642,7 @@ function paintLock(ctx: PieceContext, part: Part, d: HeadDesign, fr: Frame3, lk:
   let P: Vec[] = pts3.map((p) => ctx.proj(p));
   const p0 = P[0] as Vec;
   const seen = Math.hypot((P[n] as Vec)[0] - p0[0], (P[n] as Vec)[1] - p0[1]);
-  const want = lk.len * 0.7;
+  const want = lk.len * ctx.cam.zoom * 0.7;
   if (seen < want) {
     const k = 1 - seen / want;
     let ox = p0[0] - centre[0];
@@ -660,7 +660,7 @@ function paintLock(ctx: PieceContext, part: Part, d: HeadDesign, fr: Frame3, lk:
     P = P.map((p, i) => [p[0] + (p0[0] + (dx * i) / n - p[0]) * k, p[1] + (p0[1] + (dy * i) / n - p[1]) * k]);
   }
   const belly = lk.belly ?? BELLY;
-  const width = (t: number): number => lk.w * (t < belly ? 0.8 + (0.2 * t) / belly : Math.pow((1 - t) / (1 - belly), 0.9));
+  const width = (t: number): number => lk.w * ctx.cam.zoom * (t < belly ? 0.8 + (0.2 * t) / belly : Math.pow((1 - t) / (1 - belly), 0.9));
   // How squarely the lock's root faces the light: locks on the shadowed side of the head are a tone darker.
   const rootN = norm3(dirIn(fr, Math.cos(rad(lk.yaw)) * Math.cos(rad(lk.pitch)), Math.sin(rad(lk.pitch)), Math.sin(rad(lk.yaw)) * Math.cos(rad(lk.pitch))));
   const rootLit = ctx.cam.light(rootN);
@@ -678,7 +678,7 @@ function paintLock(ctx: PieceContext, part: Part, d: HeadDesign, fr: Frame3, lk:
       let tone = ma > 0.42 && mt > 0.08 && mt < 0.55 && rootLit > -0.1 ? 0 : ma < -0.28 || mt > 0.78 ? 2 : 1;
       // Dark hair: the base tone over the clump and the light tone along its lit side, keeping the
       // highlight for the brightest streaks.
-      if (d.darkHair) tone = tone === 0 && ma > 0.66 && mt < 0.45 && rootLit > 0.2 ? 0 : tone + 1;
+      if (d.darkHair) tone = tone === 0 && ma > 0.56 && mt < 0.46 && rootLit > 0.1 ? 0 : tone + 1;
       if (rootLit < -0.45) tone = Math.min(3, tone + 1);
       return toneLight(m, tone);
     },
@@ -902,7 +902,7 @@ function paintTress(ctx: PieceContext, part: Part, d: HeadDesign, axis: V3, s: H
     return (arr[i] as number) + ((arr[i + 1] as number) - (arr[i] as number)) * (f - i);
   };
   const taper = s.taper;
-  const width = (t: number): number => s.w * (t < 0.15 ? 0.75 + (0.25 * t) / 0.15 : t < 1 - taper ? 1 : Math.max(0.15, Math.pow((1 - t) / taper, 0.8)));
+  const width = (t: number): number => s.w * ctx.cam.zoom * (t < 0.15 ? 0.75 + (0.25 * t) / 0.15 : t < 1 - taper ? 1 : Math.max(0.15, Math.pow((1 - t) / taper, 0.8)));
   // How far a flipped end has turned up out of the fall there: 0 hanging straight down, 1 level
   // or rising (only over the flipped part of it).
   const turn = pts.map((p, i) => {
@@ -981,7 +981,7 @@ export function hairItems(ctx: PieceContext, d: HeadDesign, body: BodyDesign, fr
   });
   // The head's box on screen, where long hair may grow out of its hair.
   const hc = ctx.proj(axis);
-  const hr = Math.ceil(Math.max(d.shell.r[0], d.shell.r[1], d.shell.r[2]) + 3);
+  const hr = Math.ceil(Math.max(...d.shell.r) * (d.scale ?? 1) + 3);
   // One item: the strands painted into one part (and anything else `more` adds), sorted at the
   // depth of their hanging parts.
   // A beard's tresses take their own material (and its colours where they grow out of the

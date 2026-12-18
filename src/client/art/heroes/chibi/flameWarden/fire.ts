@@ -95,7 +95,7 @@ function fill(c: Canvas, q: readonly Vec[], col: RGB, a: number, under = false, 
 /** Is a screen pixel on his head (the face and hair stay readable through his swooshes)? */
 const headSkip = (x: FxContext): ((px: number, py: number) => boolean) => {
   const h = x.proj(x.rig.head.o);
-  return (px, py) => ((px + 0.5 - h[0]) / 12.5) ** 2 + ((py + 0.5 - h[1] + 2.5) / 15) ** 2 < 1;
+  return (px, py) => ((px + 0.5 - h[0]) / 16) ** 2 + ((py + 0.5 - h[1] + 2.5) / 20) ** 2 < 1;
 };
 
 /**
@@ -206,13 +206,14 @@ export const fireArc =
     }
     const seen = faceCamera(x, dirs);
     const alpha = s.alpha ?? 1;
-    blazeBands(x, x.rig.weapon.o, seen, REACH[1] + 2, (REACH[1] - REACH[0]) * (s.width ?? 0.55), alpha, x.behind, headSkip(x));
+    const radius = REACH[1] * 1.25 + 2;
+    blazeBands(x, x.rig.weapon.o, seen, radius, (REACH[1] - REACH[0]) * 1.45 * (s.width ?? 0.55), alpha, x.behind, headSkip(x));
     // Embers thrown off the arc's outer edge, and smoke curling off its tail.
     const { c, hash } = x;
     for (let i = 0; i < 12; i++) {
       const t = hash(i, 131 + seed);
       const d = seen[Math.min(seen.length - 1, Math.round(t * (seen.length - 1)))] as V3;
-      const q3 = add3(x.rig.weapon.o, d, REACH[1] + 3 + hash(i, 132 + seed) * 7);
+      const q3 = add3(x.rig.weapon.o, d, radius + 1 + hash(i, 132 + seed) * 7);
       // Nothing is shed below the floor.
       if (q3[1] < 1) continue;
       const q = x.proj(q3);
@@ -243,7 +244,7 @@ export const fireRing =
     }
     const centre: V3 = [x.rig.pelvis.o[0], height, x.rig.pelvis.o[2]];
     const mid = x.depth(centre);
-    blazeBands(x, centre, dirs, radius, radius * 0.42, alpha, (p) => x.depth(p) < mid - 1);
+    blazeBands(x, centre, dirs, radius * 1.25, radius * 0.6, alpha, (p) => x.depth(p) < mid - 1, headSkip(x));
   };
 
 /**
@@ -260,7 +261,7 @@ export const sweep =
   (x) => {
     const { c, rig, hash } = x;
     const turn = rig.pose.turn ?? 0;
-    const radius = o.radius ?? 50;
+    const radius = (o.radius ?? 50) * 1.25;
     const alpha = o.alpha ?? 1;
     const seed = o.seed ?? 0;
     const dip = rad(o.dip ?? 0);
@@ -498,7 +499,7 @@ export const crescent =
     // lies along its flight on screen (seen end on, a crescent flying at or from the viewer is
     // foreshortened to a sliver).
     const C = side ? x.proj([g[0] + 44 + out, 40, g[2]]) : away ? x.proj([g[0] + 12 + out, 86, g[2]]) : x.proj([g[0] + 22 + out, 0, g[2]]);
-    const R = (side ? 25 : away ? 15 : 21) * (0.8 + 0.2 * k);
+    const R = (side ? 34 : away ? 21 : 28) * (0.8 + 0.2 * k);
     const wide = side ? 1.05 : away ? 1.25 : 1.45;
     const flatten = side ? 1 : away ? 0.6 : 0.42;
     const thick = side ? 0.35 + 0.65 * k : 0.22 + 0.4 * k;

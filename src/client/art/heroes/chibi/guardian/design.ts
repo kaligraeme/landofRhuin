@@ -32,20 +32,20 @@ const SKIN = mat4('#fff0e0', '#f6cfab', '#d8a27c', '#a26c4e', '#6e3c2c', 0.3);
 const FACE_SKIN: Mat = { ...SKIN, line: hex('#a8705a'), gain: 0.3, bias: 0.6 };
 const NECK: Mat = { ...mat4('#fff0e0', '#f6cfab', '#ecbc96', '#e0ae88', '#b47c62', 0.2), gain: 0.4 };
 // Golden blonde: the light tone over the clumps, a pale highlight streaking their lit sides.
-const HAIR = mat4('#fff8d4', '#f8d77a', '#dca848', '#a06a24', '#5c3610', 0.06);
+const HAIR = mat4('#fff8bd', '#ffc945', '#f28a27', '#b34625', '#5c1c27', 0.06);
 // Polished silver plate: mostly its light and base tones, so it reads bright beside the blue.
-const SILVER = { ...mat4('#f2f4fa', '#b8c0d4', '#7a849e', '#464e66', '#1c2030', 0.12), clear: 1.2 };
+const SILVER = { ...mat4('#ffffff', '#c5edff', '#82a8df', '#48538f', '#1a1846', 0.12), clear: 1.2 };
 // The blue enamel and the blue plate of her legs: a glossy royal blue.
-const BLUE = { ...mat4('#6a9cf0', '#3a64c0', '#22397a', '#121e44', '#0a1028', 0.04), gain: 0.85 };
+const BLUE = { ...mat4('#82efff', '#388aff', '#2342bb', '#1e1e65', '#0e1135', 0.04), gain: 0.85 };
 // The blue cloth of her sleeves and tabard: the same blue, flatter, its light tone on the folds.
-const CLOTH = { ...mat4('#6a9cf0', '#3a64c0', '#22397a', '#121e44', '#0a1028', 0.1), gain: 0.6 };
+const CLOTH = { ...mat4('#82efff', '#388aff', '#2342bb', '#1e1e65', '#0e1135', 0.1), gain: 0.6 };
 const CLOTH_IN = mat4('#2a4688', '#1c3066', '#121e44', '#0a1230', '#060a1c');
-const GOLD = mat4('#fff0b0', '#e8c25a', '#a8802c', '#5e4414', '#2e2008', 0.1);
+const GOLD = mat4('#fffbc3', '#ffc545', '#e17b23', '#953b19', '#451328', 0.1);
 // The cape: dark violet-navy outside, crimson inside. Its light tone is the dark navy #3a3a7a,
 // with the shadow tones in its folds; the pale violet highlight is left for the rim light along
 // the top edges of its lit folds and shoulders, so from behind she reads as a knight in a navy
 // cape, not a mage in a lavender robe.
-const CAPE = { ...mat4('#5c5ca8', '#3a3a7a', '#262654', '#161632', '#0a0a1c', -0.05), gain: 0.9 };
+const CAPE = { ...mat4('#929dff', '#545cde', '#3430a1', '#191952', '#100c31', -0.05), gain: 0.9 };
 const CRIMSON = mat4('#e0505e', '#b02c3c', '#7c1a2a', '#4a0e18', '#22060c');
 // The circlet: fine silver, mostly its light tone with a bright glint, outlined in the hair's own
 // brown so it lies in the hair as a slim band rather than a white bar ruled in ink.
@@ -385,6 +385,7 @@ const GUARDIAN: ChibiDesign = {
   id: 'hero-guardian',
   build: BUILD,
   head: {
+    scale: 1.38,
     skin: FACE_SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [9, 9.5, 10] },

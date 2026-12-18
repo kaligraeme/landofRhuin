@@ -60,8 +60,7 @@ export class Game {
     start: InstanceStart,
   ) {
     this.world = new World(start);
-    // Your own hero is painted first (a hero shows only once their side view is painted), then the
-    // rest of the party.
+    // Animate your own hero first, then the rest of the party.
     const party = start.entities.filter((e) => e.kind === 'player' && e.hero).sort((a, b) => Number(b.id === start.you) - Number(a.id === start.you));
     preloadClan(start.theme, party.flatMap((e) => (e.hero ? [e.hero] : [])));
     // The clan's track plays for the whole run, boss fights included.

@@ -37,20 +37,20 @@ import { add3, at3, type Build, clamp, cross3, dirIn, dot3, type Frame3, type Li
 const SKIN = mat4('#f8d6b2', '#e6ae84', '#c4865e', '#8e553a', '#57291c', 0.14);
 // Bleached straw blonde: paler, cooler and less golden than the Guardian's hair. The light tone
 // covers the clumps; the deep olive-brown shadow and line part them.
-const HAIR = mat4('#fffcea', '#f0e4a8', '#cdb872', '#7a6636', '#3a2c14', 0.04);
+const HAIR = mat4('#fffff2', '#ffe893', '#ffba4b', '#cf6635', '#603037', 0.04);
 // The undercut's stubble: the darker roots under the bleach, an ash brown, a tone lighter where it
 // fades toward the bottom of the cut (see UNDERCUT).
 const STUBBLE = mat4('#7a6a54', '#5a4c3c', '#40362c', '#2a231c', '#120e0a', 0);
 // Dark violet steel: its base tone covers most of it, the light tone only the planes facing up into
 // the light, the highlight only a glint, so the plates read dark indigo and the glowing lance and
 // the effects stay the brightest things on him.
-const ARMOUR = { ...mat4('#9a86d8', '#5e4a9c', '#3a2c66', '#1c1434', '#0e0a1c', -0.3), gain: 0.72, clear: 1.2 };
+const ARMOUR = { ...mat4('#d3afff', '#8654e4', '#4e2c9b', '#251a57', '#100e2b', -0.3), gain: 0.72, clear: 1.2 };
 // The few near-white edges he has: the tips of the pauldrons, the ring in his ear.
 const BRIGHT = mat4('#f4f0ff', '#d8ccff', '#a898e0', '#6a5aa8', '#2a2048', 0.02);
 // A duller lilac for every other rim: the scales, the lower edges of plates, the vambraces' cuffs, the knee cops, the toe caps.
-const RIM = mat4('#b4a4ec', '#8e7cd0', '#6a58a8', '#3e3070', '#0e0a1c', -0.1);
+const RIM = mat4('#e4f9ff', '#abbcff', '#8069ed', '#443ca8', '#171334', -0.1);
 // The scales' rims: the dull lilac, mostly its light tone.
-const SCALE = { ...mat4('#b4a4ec', '#8e7cd0', '#6a58a8', '#4e3e8e', '#0e0a1c', -0.15), clear: 1.2 };
+const SCALE = { ...mat4('#e4f9ff', '#abbcff', '#8069ed', '#5344b0', '#171334', -0.15), clear: 1.2 };
 // The shadowed gaps under the scales.
 const UNDER = mat4('#3a2c66', '#2a1f4c', '#1c1434', '#120c24', '#08060e', -0.2);
 // The charcoal under-suit, a step cooler and darker than the steel, so the plates stand out from it.
@@ -63,7 +63,7 @@ const STEEL = mat4('#c4c2d2', '#8a8898', '#5e5c70', '#3a384a', '#121018', 0.02);
 // The belt's lower edge.
 const BELT_EDGE = flat(hex('#0e0a14'));
 // The cape: violet-black outside, its base and shadow tones over most of it and its light tone on the lit folds; a crimson lining.
-const CAPE = { ...mat4('#5e4a86', '#3e2e62', '#2a1e44', '#170f28', '#0a0614', -0.22), gain: 0.62 };
+const CAPE = { ...mat4('#a55dec', '#6737c3', '#401975', '#1e0f46', '#0b0820', -0.22), gain: 0.62 };
 const CAPE_IN = { ...mat4('#e04a54', '#a8242e', '#841a24', '#64121a', '#2a060a', 0.02), gain: 0.7 };
 // The lining in the shadow under him as he kneels, a deep wine nearly black.
 const CAPE_IN_DEEP = { ...mat4('#6a1620', '#4a0e18', '#360a12', '#24060c', '#120306', 0), gain: 0.6 };
@@ -202,9 +202,9 @@ const FACE_DRAGOON: FaceStyle = {
   ...FACE_SHARP,
   eyes: {
     ...FACE_SHARP.eyes,
-    full: { rows: ['..KKK', 'KKhIK', '.iIIW', '..ll.'], ax: 2, ay: 1 },
-    mid: { rows: ['..KKK', '.KhIK', '.iIIK', '..l..'], ax: 2, ay: 1 },
-    wide: { rows: ['.KKKK', 'KhIIK', '.iIIW', '..ll.'], ax: 2, ay: 1 },
+    full: { rows: ['....KKK', '.KKKDDK', 'KWhDIIW', '.WIIiIW', '..liil.'], ax: 3, ay: 2 },
+    mid: { rows: ['...KK', '.KKDK', 'KhDIK', 'WIIiK', '.lii.'], ax: 2, ay: 2 },
+    wide: { rows: ['..KKKK', '.KDDDK', 'KWhDIW', '.WIIiW', '..liil'], ax: 2, ay: 2 },
   },
   brows: {
     full: { rows: ['..BBB', 'BBB..'], ax: 2, ay: 1 },
@@ -642,6 +642,7 @@ const DRAGOON: ChibiDesign = {
   id: 'hero-dragoon',
   build: BUILD,
   head: {
+    scale: 1.38,
     skin: SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [9.2, 9.6, 10] },

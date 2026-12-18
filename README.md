@@ -269,8 +269,8 @@ the others.
 Every role has its own heroes to choose from in the lobby, each with their own weapon, and every
 hero is a big-headed chibi painted in code frame by frame (see [Chibi heroes](#chibi-heroes)):
 
-- **Dark Knight** (Tank): a hard-eyed young knight with long, wild, nearly black hair in jagged
-  spikes swept back from his face, blackened plate, a long open oxblood coat and an oversized black
+- **Dark Knight** (Tank): a hard-eyed young knight with long, wild, dark auburn hair in jagged
+  spikes swept back from his face, blackened plate, a long open scarlet coat and an oversized black
   greatsword.
 - **Guardian** (Tank): a paladin in polished silver plate with blue enamel and gold trim, golden
   hair tied back under a silver circlet, a long cape, an arming sword and a kite shield with a sun
@@ -281,14 +281,14 @@ hero is a big-headed chibi painted in code frame by frame (see [Chibi heroes](#c
   short cape, a slender sword and a crystal wand.
 - **Arbalest** (Ranger): a sturdy crossbowman with short ginger hair and a beard, brass goggles
   pushed up on his brow, a weathered leather coat, a bandolier of bolts and a heavy crossbow.
-- **Bowmaster** (Ranger): a light-footed archer in a forest-green hood and short hooded cape, with
+- **Bowmaster** (Ranger): a light-footed archer in an emerald hood and short hooded cape, with
   a dark recurve longbow and a quiver of pale-fletched arrows.
 - **Dragoon** (Duelist): a lean, bareheaded lancer in dark violet dragon-scale armour, with a
   bleached blonde undercut, a choppy fringe swept across his brow and a high, ragged ponytail, a
   violet-black cape lined in crimson and a lance taller than he is.
 - **Blademaster** (Duelist): a quick duelist with a messy dark bob, a black coat lined in crimson
   with swallowtails to her knees, and two curved sabres.
-- **Flame Warden** (Duelist): a lean swordsman with spiky black hair, a long black coat lined in
+- **Flame Warden** (Duelist): a lean swordsman with spiky blue-black hair, a long black coat lined in
   ember orange over a crimson shirt, and a single-edged sword glowing with heat. His ultimate turns
   him into the **Firebeast**, a hulking beast of charred obsidian hide cracked with magma, with a
   mane of living flame.
@@ -347,11 +347,15 @@ title portraits are painted from their battle stance.
 
 ### Chibi heroes
 
-Every hero is a chibi (`heroes/chibi/`): a big-headed pixel hero about 80 to 85 pixels tall (two
-to two and a bit tiles in the dungeon), a third of it head and hair, painted in code frame by frame from a 3D rig.
-Every pose is solved in 3D and painted in three views: side on (a three-quarter view, mirrored to
-face left), toward you and away from you. The Firebeast, the form the Flame Warden takes, is one
-too: bigger, 108 pixels and about 2.6 tiles tall.
+The nine heroes stand about 84 to 98 pixels tall in their idle frames, roughly two tiles in
+the dungeon. The Firebeast stands about 113 pixels tall (2.56 tiles). The painter in
+`heroes/chibi/` projects each pose from a 3D rig in three views, side on (a three-quarter view,
+mirrored to face left), toward you and away from you. It draws the head, hair and headgear
+with a closer camera, keeping the eyes, highlights and outlines crisp at the native pixel size.
+
+Each design sets its own colour ramps and `head.scale`. Weapon trails follow the swing in
+sprite space. The in-game sweep and thrust effects use the server's attack dimensions, so
+editing the art leaves hit detection and skill timing unchanged.
 
 Each has the same sixteen clips. The server's act event names the skill used (`s`) and the hit of
 the combo (`c`), so everyone sees the right one. The weapon-skill clips are named after the
@@ -371,12 +375,12 @@ the game launches its own projectile.
 | `cast` | Role skills and the Elixir |
 | `hurt`, `kneel`, `ko`, `victory` | A blow that gets through; below a quarter of their health; knocked out; the dungeon cleared |
 
-**The Dark Knight**, a Tank, is a hard-eyed young knight about 84 pixels tall. His long, wild,
-nearly black-brown hair is all jagged spikes swept back from his face: three or four spiky bangs
+**The Dark Knight**, a Tank, is a hard-eyed young knight about 94 pixels tall. His long, wild,
+dark auburn hair is all jagged spikes swept back from his face: three or four spiky bangs
 fall over his brow between his eyes, spikes stick out at his sides behind the ears, and the
 longest fall past his nape onto his upper back and flare out. His face is set and tough: narrow
-red-brown eyes under heavy brows angled down to his nose, and a strong jaw. He wears blackened
-plate with dull silver edges, a long open oxblood coat with a high collar and split tails, and
+ruby eyes under heavy brows angled down to his nose, and a strong jaw. He wears blackened
+plate with bright silver edges, a long open scarlet coat with a high collar and split tails, and
 carries an oversized black greatsword with a pale edge, a saw-toothed back and a crimson rune that
 blazes when he fights. His swings leave white-hot arcs that fade through crimson, and his skills
 burn crimson with a violet edge (`heroes/chibi/darkKnight/`):
@@ -395,7 +399,7 @@ burn crimson with a violet edge (`heroes/chibi/darkKnight/`):
 | `cast` | 8 | A roar, the blade thrown high, an aura burst over a rune circle |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the coat flicked forward; on one knee leaning on the planted blade, panting; a stagger, onto his knees and onto his back; the blade twirled overhead, then rested on his shoulder with a smirk |
 
-**The Guardian**, a Tank, is a paladin about 82 pixels tall, sturdy but lighter than the Dark
+**The Guardian**, a Tank, is a paladin about 84 pixels tall, sturdy but lighter than the Dark
 Knight, kind but steely: golden hair swept back and tied low with a blue ribbon under a slim silver
 circlet with a blue gem, polished silver plate with a blue enamel panel edged in gold, rounded
 pauldrons, a short blue tabard and a violet-navy cape lined in crimson. She carries a long arming
@@ -417,8 +421,8 @@ is gold and white with a pale blue edge (`heroes/chibi/guardian/`):
 | `cast` | 8 | The sword's flat struck on the shield's rim with a ring of light, then raised high, rays off its point |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the shield arm flung wide; on one knee behind the shield planted on its point; a stagger and a fall onto her back, the shield flat beside her; the sword wheeled round and raised beside her head with a glint and a smile |
 
-**The Sage**, a Mage and the party's healer, is an old, wise mage about 80 pixels tall (92 to the
-orb of his staff at rest): weathered skin, kind but stern blue-grey eyes under bushy white brows, a white
+**The Sage**, a Mage and the party's healer, is a wise elder about 88 pixels tall including the
+orb of his staff at rest: weathered skin, kind but stern blue-grey eyes under bushy white brows, a white
 mane to his shoulders, a full white beard to the middle of his chest that sways as he moves, a
 full-length deep blue robe with wide sleeves and gold trim, a gold-embroidered stole, a hood lying
 down behind his neck, and a staff taller than he is: gnarled dark wood bound in silver, a glowing
@@ -439,7 +443,7 @@ Meteor fiery orange (`heroes/chibi/sage/`):
 | `cast` | 8 | A quick twirl of the staff in a teal arc, then planted with the orb flaring and a teal circle under him |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the beard and robe flicked forward; on one knee leaning on the staff, a hand to his chest; a crumple onto his back, the beard spilling over his chest; the staff raised high, the orb blazing, chin up and a warm smile |
 
-**The Spellblade**, a Mage, is a slim, quick young mage about 80 pixels tall with a soft, fair
+**The Spellblade**, a Mage, is a slim, quick young mage about 86 pixels tall with a soft, fair
 face: long, straight silver-white hair to the middle of her back, two long locks framing her face
 and a small gold crescent pin in her side-swept fringe, a fitted violet robe-coat with a high
 gold-edged collar, cut away at the front and falling to the knee behind, over a pale lavender
@@ -462,10 +466,10 @@ are gold runes, violet lightning and green-gold healing light (`heroes/chibi/spe
 | `cast` | 8 | The wand twirled in an arc of light and flung up high in a flourish, a quick spell circle and sparkles spiralling up |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the coat and cape flicked forward; on one knee by the planted sword, the wand hand on her chest; a stagger and a crumple onto her back, the hair fanned out over the floor; the sword held out high to her right, a hand on her hip and a wink |
 
-**The Arbalest**, a Ranger, is a compact, sturdy crossbowman about 84 pixels tall with a tanned,
-weathered face, sharp grey-green eyes, short ginger hair swept back and a short ginger beard, brass
+**The Arbalest**, a Ranger, is a compact, sturdy crossbowman about 89 pixels tall with a tanned,
+weathered face, sharp teal eyes, short ginger hair swept back and a short ginger beard, brass
 goggles with amber lenses pushed up on his forehead, a weathered brown leather coat belted over a
-slate-blue padded jerkin, a steel pauldron on his leading shoulder and a bandolier of bolts across
+teal padded jerkin, a steel pauldron on his leading shoulder and a bandolier of bolts across
 his chest. His heavy crossbow has a walnut stock with brass bands, a steel prod, a cocking lever he
 racks after every shot, and bolts with orange fletching. His shots flash amber with a white core
 and leave pale gold trails (`heroes/chibi/arbalest/`, with his gear and effects in `gear.ts` and
@@ -485,8 +489,8 @@ and leave pale gold trails (`heroes/chibi/arbalest/`, with his gear and effects 
 | `cast` | 8 | The crossbow slung on his back, a bandage bound round his forearm in warm motes, then shouldered again |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the crossbow's nose flung up; on one knee, the crossbow across his thigh; a fall onto his back, the crossbow skidding away; the crossbow propped on his shoulder, goggles pulled down, a grin |
 
-**The Bowmaster**, a Ranger, is a slim, light-footed archer about 80 pixels tall, calm and
-keen-eyed: a forest-green hood worn up over dark brown hair (it falls back in her victory and her
+**The Bowmaster**, a Ranger, is a slim, light-footed archer about 85 pixels tall, calm and
+keen-eyed: an emerald hood worn up over dark brown hair (it falls back in her victory and her
 fall), a short hooded cape to her elbows, a dark leather jerkin laced up the front over cream
 sleeves, bracers and a shooting glove, tan trousers and tall boots. She holds a recurve longbow of
 dark reddish wood with horn tips in her left hand and draws it to her chin with her right, its
@@ -508,7 +512,7 @@ her back. Her effects are a verdant green-gold, her ultimate's dark arrow violet
 | `cast` | 8 | A light backflip, the bow kept out to her side, landing in a crouch |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the bow flung out; on one knee, the bow planted on its tip; a fall onto her back on her spread cape, the hood sliding back; the arrow twirled and slid into the quiver, the hood pushed back, a smile and a wink |
 
-**The Dragoon**, a Duelist, is a lean, long-legged young lancer about 84 pixels tall to the top of
+**The Dragoon**, a Duelist, is a lean, long-legged young lancer about 91 pixels tall to the top of
 his hair, with narrow amber eyes, a cocky half-smile and a small ring in his right ear, in light
 dragon-styled armour of dark indigo steel with pale lilac edges. He goes bareheaded, his hair cut
 like a punk lancer's: bleached straw blonde, paler and cooler than the Guardian's gold, the sides
@@ -540,8 +544,8 @@ and a white-hot core (`heroes/chibi/dragoon/`):
 | `cast` | 8 | The lance spun once round his hips and planted upright, a flare of violet rays |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the lance jerked up and back; on one knee leaning on the planted lance; a fall, the lance clattering down and the cape spilling; the lance twirled in a violet wheel and planted, a hip cocked and a grin |
 
-**The Blademaster**, a Duelist, is a slim, quick young duelist about 80 pixels tall with pale skin,
-sharp crimson eyes and a confident smirk, a short, messy dark-brown bob with an upright lock on her
+**The Blademaster**, a Duelist, is a slim, quick young duelist about 92 pixels tall with pale skin,
+sharp crimson eyes and a confident smirk, a short, messy burgundy bob with an upright lock on her
 crown that springs as she moves, held back by a small clip shaped like crossed blades, a fitted
 black coat with a high collar, crimson cuffs and swallowtails lined in crimson, a wine-black vest, a
 crimson sash and black boots to the knee. She fights with two curved sabres of dark steel with a
@@ -562,11 +566,11 @@ whirlwind (`heroes/chibi/blademaster/`):
 | `cast` | 8 | The blades crossed under her chin, a crimson flare climbing her body from a sigil on the floor |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, both blades flung out; on one knee, one sabre planted ahead, the other held back ready; a fall onto her back, both sabres clattering down; both blades twirled, then crossed behind her back with a smirk and a wink |
 
-**The Flame Warden**, the third Duelist, is a lean, quick young swordsman about 84 pixels tall with
-tanned skin, sharp amber-orange eyes that glow faintly, and black hair in spikes swept back from his
+**The Flame Warden**, the third Duelist, is a lean, quick young swordsman about 98 pixels tall with
+tanned skin, sharp amber-orange eyes that glow faintly, and blue-black hair in spikes swept back from his
 face whose ends flick up like flames, warming to a red-orange sheen in his skills. He wears a long
 black coat with a high collar and coat-tails to the calves, lined in ember orange that flashes when
-it streams, a short black hooded cape with the hood down, a crimson shirt under a dark leather
+it streams, a short scarlet hooded cape with the hood down, a crimson shirt under a dark leather
 strap, a blackened-iron pauldron and gauntlet on his sword arm, and armoured boots. His single-edged
 longsword is dark steel whose edge glows with heat from orange to white-hot. His fire is orange with
 a gold edge and a white-hot heart, his blasts ringed in pale violet shock, his buff a gold starburst
@@ -587,7 +591,7 @@ a gold edge and a white-hot heart, his blasts ringed in pale violet shock, his b
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the coat tails flicked forward; on one knee, leaning on the planted sword, its fire burnt low; a fall on his side, the coat spread over the floor; the sword flicked to shake its flames off, then rested on his shoulder with a grin |
 
 **The Firebeast** is the form he takes: an upright, hunched and hulking beast on the same biped rig
-but bigger (about 108 pixels tall), charred obsidian hide and plates cracked with glowing magma
+but bigger (about 113 pixels tall), charred obsidian hide and plates cracked with glowing magma
 seams, a great mane of living flame round its head and shoulders, white-gold eyes ringed in the
 Warden's amber, a fanged muzzle whose maw glows red, long dark claws with white-hot points like his
 blade's glow, digitigrade legs, a thick tail with a mane of flame along its end, and a scrap of his
@@ -604,15 +608,16 @@ claw chain, `ult` and `cast`; the rest exist as every chibi's must:
 | `special`, `q`, `e`, `r` | 6, 8, 8, 8 | A roar breathing a gout of fire; a pounce in fiery afterimages; both fists hammered into the floor; a flexing roar in a gold starburst |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, its fire flaring; down on one knee, its fire burning low; a collapse into embers and smoke; a roar at the sky in a burst of flame |
 
-A chibi hero's frames (339 to 375, a third of them per view) are painted in the background as a
-dungeon loads, a frame at a time in slices of about 12 milliseconds, so the page never stalls (a
-frame takes 4 to 8 milliseconds on average in Node). Each frame is cropped to what is painted and the crops
-are shelf-packed into one atlas per view (`atlas.ts`), 700 to 1,300 pixels on a side. Your own
-hero comes first, then the rest of the party, then the forms they take (the Firebeast), then the
-clan's monsters. Side on comes first; the views toward and away from you follow once the rest of
-the party and the monsters have their frames; until then the hero is drawn side on whichever way
-they face, and before their side view is painted, as a plain figure. A form is painted only in
-the nine clips the game can show of it (`FORM_CLIPS` in `game/chibiState.ts`: no skills, flinch,
+The battle stance from the title screen appears immediately while the browser paints the
+animations in slices of about 12 milliseconds. Each hero gets a side view with one pose per
+three frames of every clip, starting with your hero.
+Each pose holds its place in the clip until the painter fills in the missing frames. It reuses
+the sampled poses when packing the full atlas. The party's full side views come first, then
+forms and monsters, then the front and back views. The game uses the side view when a hero
+faces toward or away from you until those views are ready.
+
+Each frame is cropped to the painted figure and effects, then shelf-packed into one atlas per
+view (`atlas.ts`). A form is painted only in the nine clips the game can show of it (`FORM_CLIPS` in `game/chibiState.ts`: no skills, flinch,
 kneel or fall), 70 frames a view rather than 113.
 
 To add a chibi hero, give it a folder like `heroes/chibi/darkKnight/`:
@@ -674,9 +679,9 @@ To add a chibi hero, give it a folder like `heroes/chibi/darkKnight/`:
   and height.
 
 Then register it in `CHIBI_HEROES` (`heroes/chibi/index.ts`) under its sprite id: `hero-` and the
-hero's name in kebab case, such as `hero-dragoon` (`heroArt.ts`). Every hero must have one: a hero
-is drawn as their own chibi, shows once their side view is painted, and has their lobby and title
-portrait painted from it.
+hero's name in kebab case, such as `hero-dragoon` (`heroArt.ts`). Every hero needs a registered
+design. Its first side-view battle frame doubles as the lobby and title portrait and the initial
+stance in the dungeon.
 
 A form a hero takes, the Flame Warden's Firebeast, is a chibi hero of its own with the same sixteen
 clips, registered under its sprite id (`hero-firebeast`; `FORM_ART` in `heroForms.ts`). When the

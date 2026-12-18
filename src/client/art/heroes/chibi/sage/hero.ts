@@ -48,18 +48,17 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
  * toward and away from the viewer room either side for the staff's twirl. All are tall enough for
  * the Meteor's sigil over the staff thrust at the sky and the pillar of light over him, and deep
  * enough below the ground point for the rings that roll out over the floor toward the viewer. He
- * stands about 80 px tall (2 tiles in game, at the Dark Knight's scale); his staff's orb rises
- * above him, to about 92 px at rest, which is what `height` measures.
+ * stands about 88 px tall including the tip of the staff.
  */
 export const SAGE_HERO: ChibiHero = chibiHero(
   SAGE,
   { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 200, h: 184, ax: 66, ay: 148 },
-    front: { w: 128, h: 190, ax: 66, ay: 152 },
-    back: { w: 128, h: 184, ax: 62, ay: 148 },
+    side: { w: 206, h: 200, ax: 72, ay: 153 },
+    front: { w: 144, h: 204, ax: 72, ay: 156 },
+    back: { w: 144, h: 196, ax: 72, ay: 150 },
   },
-  2.1 / 84,
-  92,
+  2.3 / 88,
+  88,
 );

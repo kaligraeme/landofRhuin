@@ -1,8 +1,8 @@
 /**
  * The Flame Warden, as a chibi: a lean, quick young swordsman with tanned skin and sharp
- * amber-orange eyes, black hair in spikes swept back from his face whose ends flick up like
+ * amber-orange eyes, blue-black hair in spikes swept back from his face whose ends flick up like
  * flames (a few strands left over his forehead), a long black coat with a high collar and
- * coat-tails to the calves, lined in ember orange, a short black hooded cape over his shoulders
+ * coat-tails to the calves, lined in ember orange, a short scarlet hooded cape over his shoulders
  * (the hood down), a crimson shirt crossed by a dark leather strap, a blackened-iron pauldron and
  * gauntlet on his sword arm, dark trousers and armoured boots, and a single-edged longsword of dark
  * steel whose edge glows with heat from orange to white-hot, with a plain black guard and grip.
@@ -24,7 +24,7 @@ import { at3, type Build, type Limb, lerp3, type V3 } from '../rig.js';
 // Tanned.
 const SKIN = mat4('#f4c79c', '#dc9e70', '#b8784e', '#844c32', '#4e2416', 0.14);
 // Black hair with a cool sheen: the light tone over the clumps, the highlight streaking their lit sides.
-const HAIR = mat4('#767a96', '#383848', '#1d1c24', '#0e0d12', '#060508', -0.02);
+const HAIR = mat4('#a5c8ff', '#515d9e', '#272955', '#18132f', '#0c0919', -0.02);
 /**
  * The same hair lit by his fire in his skills, `k` 0 to 1: only the highlight streaks along the lit
  * top edge of each clump warm to a red-orange ember sheen, the clumps themselves staying cool black;
@@ -37,29 +37,29 @@ function hairLit(k: number, full = false): Mat {
 }
 // The long black coat: its base tone over most of it, the light tone only on lit folds.
 // A cool grey-violet catches its lit edges and folds, so it reads against a dark floor from behind.
-const COAT = { ...mat4('#837f9c', '#4a4650', '#2c2a32', '#18161c', '#0c0b0f', -0.04), gain: 0.62 };
+const COAT = { ...mat4('#998bc4', '#524976', '#302a50', '#1a1433', '#0d0a21', -0.04), gain: 0.62 };
 const COAT_SEAM = mat4('#2c2a32', '#222028', '#18161c', '#121016', '#0c0b0f');
 // The ember-orange lining, which flashes when the coat streams.
 const LINING = mat4('#ffc878', '#ff9a3c', '#d0601e', '#7a2e0c', '#3c1406', 0.05);
 // The coat's hem, smouldering: the lining's ember turned out along its edge.
 const HEM = mat4('#ffd08a', '#ffa040', '#e06a1e', '#8a3410', '#3c1406', 0.1);
 // The short hooded cape: a black a shade warmer than the coat, lined in deep crimson.
-const CAPE = { ...mat4('#857c98', '#4a4250', '#2a252c', '#17141a', '#0b090d', -0.04), gain: 0.62 };
+const CAPE = { ...mat4('#ff9866', '#f04730', '#b32136', '#601437', '#280d28', -0.04), gain: 0.62 };
 const CAPE_IN = mat4('#a0302a', '#741a18', '#4a0e0e', '#2c0808', '#160404');
 // The inside of the coat's high collar: a deep crimson, darker than the cape's lining.
 const COLLAR_IN = mat4('#7a2220', '#4e1212', '#320a0c', '#1e0608', '#0e0204');
 // The cape's hem: a crimson band, the shirt's colour, that sets it apart from the coat under it.
 const CAPE_TRIM = mat4('#ff7a64', '#d8382c', '#9a1a18', '#5a0c0c', '#2a0404', 0.05);
 // The crimson shirt.
-const SHIRT = { ...mat4('#ff8a74', '#e84a3c', '#b0221e', '#64100e', '#320606', 0.05), gain: 0.7 };
+const SHIRT = { ...mat4('#ffc77b', '#ff6934', '#e52822', '#971139', '#400d27', 0.05), gain: 0.7 };
 // Dark leather: the strap across his shirt and the belt.
 const LEATHER = mat4('#7a5444', '#54382c', '#36241c', '#20140f', '#0e0806', -0.05);
 const BELT_EDGE = flat(hex('#170e0a'));
 // Blackened iron, with dull steel edges.
-const IRON = { ...mat4('#8a8894', '#5a5864', '#3a3842', '#222029', '#0e0d12', -0.3), clear: 1.2 };
+const IRON = { ...mat4('#aabbea', '#666e9b', '#414667', '#20203d', '#100f21', -0.3), clear: 1.2 };
 const IRON_EDGE = mat4('#c4c0cc', '#96929e', '#6c6876', '#46434e', '#16151a', 0.05);
 // A small ember stone on his gauntlet and in the sword's pommel.
-const EMBER = mat4('#fff0b0', '#ffb43c', '#e8601e', '#8a2a08', '#3c1004', 0.1);
+const EMBER = mat4('#fffccb', '#ffce3a', '#ff681b', '#b01b1b', '#510e28', 0.1);
 const TROUSERS = mat4('#5a5058', '#3c343c', '#272128', '#161216', '#08070a', -0.06);
 const BOOT = mat4('#4e464e', '#342e36', '#221e24', '#141116', '#070609', -0.04);
 const SOLE = mat4('#2a2428', '#1e191d', '#141114', '#0c0a0c', '#060506');
@@ -146,10 +146,10 @@ const FACE_WARDEN: FaceStyle = {
   // game size; the lash flicks up at the outer corner.
   eyes: {
     ...FACE_SHARP.eyes,
-    full: { rows: ['.KKKKK', 'KIDDiW', '.IDDIK', '..lll.'], ax: 2, ay: 1 },
-    mid: { rows: ['.KKKK', 'IDDiK', 'IDDIK', '.ll..'], ax: 2, ay: 1 },
-    narrow: { rows: ['KKKK', 'DDiK', 'DDK.'], ax: 1, ay: 1 },
-    wide: { rows: ['.KKKKK', 'KIDDiW', 'KIDDIW', '.KKKK.'], ax: 2, ay: 1 },
+    full: { rows: ['..KKKKK', 'KKDDDDK', 'WWhDDIW', '.WIIIiW', '..liil.'], ax: 3, ay: 2 },
+    mid: { rows: ['.KKKK', 'KKDDK', 'WhDIK', 'WIIiW', '.liil'], ax: 2, ay: 2 },
+    narrow: { rows: ['.KKK', 'KhDK', 'WDIK', '.ii.'], ax: 1, ay: 2 },
+    wide: { rows: ['.KKKKKK', 'KWhDDDK', 'WWhDDIW', '.WIIIiW', '.lKKKl.'], ax: 3, ay: 2 },
   },
   brows: {
     full: { rows: ['...BBB', 'BBBB..'], ax: 2, ay: 1 },
@@ -279,7 +279,7 @@ const COLLAR: HeadPiece = {
 /**
  * The short hooded cape over his shoulders: to the chest at the front, over the upper arms, to the
  * shoulder blades behind, with a broad crimson hem: a crimson under-layer a little longer than the
- * black cape shows below its own trim (it is sorted just under the black panel it belongs to).
+ * scarlet cape shows below its own trim (it is sorted just under the black panel it belongs to).
  */
 const CAPE_PANELS = [
   { from: -34, to: 34, len: 2.6, jag: 0.6 },
@@ -303,6 +303,7 @@ const FLAME_WARDEN: ChibiDesign = {
   id: 'hero-flame-warden',
   build: BUILD,
   head: {
+    scale: 1.38,
     skin: SKIN,
     hair: HAIR,
     skull: { c: [0, 0.5, 0], r: [9.2, 9.6, 10] },
