@@ -12,13 +12,13 @@ import { SKILL_MOVES } from './moves-skills.js';
 import { STATE_MOVES } from './moves-states.js';
 
 /**
- * His clip timing (frame counts match his moves files). His basic attack strikes every 0.4 s, the
- * quickest of the Duelists, so each slash plays out in about that, wind-up included (the third
- * coils for two frames, but only the first waits on the server). His weapon
- * skills: `special` Blazing Crescent, `q` Flashfire, `e` Inferno Burst, `r` Kindle, `ult` Firebeast
- * (the game plays it in the first half of the form's 0.8 s emergence, whatever its seconds);
- * `cast` his role skills and the Elixir. None has a server wind-up, so wind-up frames take 0.06 s
- * each.
+ * His clip timing (frame counts match his moves files). His combo strikes every 0.65 s, less with
+ * haste, so every hit plays out within 0.44 s, wind-up included: one wind-up frame, two for the
+ * finisher's hop, then the blow. The five hits: `atk1` Ember Slash, `atk2` Searing Cut, `atk3` Flare
+ * Thrust, `atk4` Ring of Fire, `atk5` Pyre Drop. His weapon skills: `special` Blazing Crescent, `q`
+ * Flashfire, `e` Inferno Burst, `r` Kindle, `ult` Firebeast (the game plays it in the first half of
+ * the form's 0.8 s emergence, whatever its seconds); `cast` his role skills and the Elixir. None has
+ * a server wind-up, so wind-up frames take 0.06 s each.
  */
 const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.6, windup: 0 },
@@ -26,9 +26,9 @@ const TIMING: PerClip<ClipTiming> = {
   move: { frames: 8, seconds: 0.52, windup: 0 },
   atk1: { frames: 7, seconds: 0.3, windup: 1 },
   atk2: { frames: 7, seconds: 0.3, windup: 1 },
-  atk3: { frames: 9, seconds: 0.34, windup: 1 },
-  atk4: { frames: 7, seconds: 0.3, windup: 1 },
-  atk5: { frames: 9, seconds: 0.34, windup: 1 },
+  atk3: { frames: 7, seconds: 0.32, windup: 1 },
+  atk4: { frames: 9, seconds: 0.36, windup: 1 },
+  atk5: { frames: 9, seconds: 0.32, windup: 2 },
   special: { frames: 7, seconds: 0.42, windup: 1 },
   q: { frames: 8, seconds: 0.42, windup: 1 },
   e: { frames: 9, seconds: 0.6, windup: 1 },
@@ -42,12 +42,13 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of him for the Blazing Crescent as it leaves the blade and
- * Inferno Burst's fireball and shock ring, and behind for the coat tails, the trail of fire and
- * afterimages of Flashfire; toward and away from the viewer he stands centred, with room either
- * side for the ring of fire round his spin. All are tall enough for the pillar of fire that takes
- * him (about 130 px up) and deep enough below the ground point for what rolls out toward the
- * viewer. The game crops every frame to what is painted, so the spare room costs nothing there.
+ * Frames: side on there is room ahead of him for Flare Thrust's jet of flame, the Blazing Crescent
+ * as it leaves the blade and Inferno Burst's fireball and shock ring, and behind for the coat tails,
+ * the trail of fire and afterimages of Flashfire; toward and away from the viewer he stands centred,
+ * with room either side for the ring of fire round his spin. All are tall enough for the pillar of
+ * fire that takes him (about 130 px up) and deep enough below the ground point for what comes out
+ * toward the viewer. The game crops every frame to what is painted, so the spare room costs nothing
+ * there.
  * He stands about 98 px tall, 2.1 tiles in game.
  */
 const FRAMES: Record<ChibiView, FrameBox> = {
@@ -59,12 +60,14 @@ const FRAMES: Record<ChibiView, FrameBox> = {
 const CLIPS: PerClip<readonly ChibiPose[]> = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
 
 /**
- * How hot his fire lights his hair, frame by frame, in his weapon skills (see FLAME_WARDEN_LIT: 0
- * cool, 1 and 2 the highlights warming, 3 the light tone too): it warms over the wind-up into the
- * first active frame and cools over the last two, so the frames that hand back to the battle
- * stance already show his own black hair. Every other clip is cool throughout.
+ * How hot his fire lights his hair, frame by frame, in his weapon skills and the fires of his combo's
+ * finisher (see FLAME_WARDEN_LIT: 0 cool, 1 and 2 the highlights warming, 3 the light tone too): it
+ * warms into the first active frames (the finisher's as its fires burst) and cools over the last
+ * two, so the frames that hand back to the battle stance already show his own black hair. Every
+ * other clip is cool throughout.
  */
 const HEAT: Partial<Record<ChibiClip, readonly number[]>> = {
+  atk5: [0, 0, 1, 2, 2, 1, 0, 0, 0],
   special: [1, 2, 2, 2, 1, 0, 0],
   q: [1, 2, 2, 2, 2, 1, 0, 0],
   e: [1, 2, 2, 2, 2, 2, 1, 0, 0],

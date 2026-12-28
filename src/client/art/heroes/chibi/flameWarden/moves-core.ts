@@ -1,8 +1,8 @@
 /**
- * The Flame Warden's core moves: stances, running and the three-hit combo of his basic attack,
- * Ember Slash. Poses use the chibi pose format (rig.ts, ChibiPose): side-plane points, hands from
- * the base of the neck, the sword's angle (0 up, 90 forward), its plane's `roll` and `yaw` and the
- * cloth's and hair's `wind`/`lift`/`phase`. His fire is painted by fire.ts through `fx.extra`.
+ * The Flame Warden's core moves: stances, running and the five named hits of his combo. Poses use
+ * the chibi pose format (rig.ts, ChibiPose): side-plane points, hands from the base of the neck, the
+ * sword's angle (0 up, 90 forward), its plane's `roll` and `yaw` and the cloth's and hair's
+ * `wind`/`lift`/`phase`. His fire is painted by fire.ts through `fx.extra`.
  *
  *   idle    8  at ease, weight on his back foot, the sword hanging point down at his right side,
  *              his left fist on his hip, a smirk: a slow breath, a blink, embers rising off the
@@ -11,22 +11,28 @@
  *              him on his right, its edge glowing, the left hand open ahead of him; bouncing on the
  *              balls of his feet, hair and coat a frame behind
  *   move    8  a sprint, leaning hard, the blade trailing low behind him, the coat streaming
- *   atk1    7  (1 wind-up) a rising slash from low behind him up across his front, a blazing arc
- *   atk2    7  (1 wind-up) a downward diagonal cut from high over his right shoulder to low in front
- *   atk3    9  (1 wind-up) the wide, heavy one: coiled to his right, a full turn the other way with
- *              the blade held out level inside a ring of fire, finishing in a forehand sweep that
- *              bursts into flame
+ *   atk1    7  (1 wind-up) Ember Slash: a rising slash from low behind him up across his front, a
+ *              blazing arc
+ *   atk2    7  (1 wind-up) Searing Cut: a downward diagonal cut from high over his right shoulder to
+ *              low in front
+ *   atk3    7  (1 wind-up) Flare Thrust: the blade drawn back by the hip, then a long, low lunge, the
+ *              point driven straight ahead and a jet of flame running on past it
+ *   atk4    9  (1 wind-up) Ring of Fire: a fast full turn on bent legs, the blade held out low and
+ *              leading, that leaves a ring of standing flames burning on the floor all round
+ *   atk5    9  (2 wind-up) Pyre Drop: a short hop with the blade overhead, brought down on the floor in
+ *              front, where a fan of tall tongues of fire bursts up out of the ground
  *
- * His basic attack strikes every 0.4 s, the quickest of the Duelists, so each blow is short: an
- * anticipation, a smear frame, a hit frame and a recovery into the battle stance, the coat and hair
- * streaming hardest a frame after the blow. A cut's swoosh starts where the blade was (`trail`):
- * the frame before on the smear frame, the start of the swing on the hit frame, so the whole stroke
- * shows as one blazing arc that then fades and sheds embers and smoke. Raised sword hands go out
- * beside his head (`handF` about `[-7, -8, 13]`), clear of his face side on and from the front.
+ * The combo strikes every 0.65 s, less with haste, so each blow is short: an anticipation, the hit at
+ * once (a smear frame, a jet or a ring) and a recovery into the battle stance, the coat and hair
+ * streaming hardest a frame after the blow. Neighbours differ in line and height: up, down, straight,
+ * round, over the top. A cut's swoosh starts where the blade was (`trail`): the frame before on the
+ * smear frame, the start of the swing on the hit frame, so the whole stroke shows as one blazing arc
+ * that then fades and sheds embers and smoke. Raised sword hands go out beside his head (`handF`
+ * about `[-7, -8, 13]`), clear of his face side on and from the front.
  */
 import { add3, type ChibiPose, mix, norm3, pose, rad, solveRig, sub3, type V3, wave } from '../rig.js';
 import { FLAME_WARDEN } from './design.js';
-import { both, embers, fireArc, fireRing, flames, scrape, sweep } from './fire.js';
+import { both, embers, fireArc, fireRing, flames, floorRing, jet, pyre, scrape } from './fire.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
 
@@ -261,29 +267,62 @@ const atk2: ChibiPose[] = [
   settle(pose(A2_FOLLOW, { weapon: -140, roll: 0, yaw: -24 }), 0.88, { wind: 0.27, lift: 0.05, phase: 1 }),
 ];
 
-// atk3: the wide, heavy one. Coiled to his right, a full turn the other way on the spot in four
-// steps of 80 degrees with the blade held out level and leading inside a ring of fire, and a
-// forehand sweep across his front to finish: a deep crouch, the coat-tails flung out, a great
-// slanted band of fire round him, held a frame.
-const A3_COIL = pose(READY, { x: -2, y: 9, lean: 20, twist: 32, turn: 30, head: 0, look: -6, footF: [11, 0, 6], footB: [-11, 0, 5.6], handF: [-7, 15, 12], weapon: -126, roll: 0, yaw: -30, handB: [9, 7, 1], wind: 0.3, lift: 0.1, sway: 0.3, face: 'grit', fx: { rune: 1, extra: flames(1, 10) } });
-/** The turn: `turn` degrees round, the blade out level to his right and leading, the ring burning behind it. */
-const spin = (turn: number, phase: number): ChibiPose =>
-  pose(READY, { x: 1, y: 5, lean: 8, twist: 0, turn, head: 1, look: 10, footF: [9, -1, 6], footB: [-9, 0, 6], handF: [5, 11, 12], weapon: 90, roll: 0, yaw: 86, handB: [-2, 11, 11], wind: 0.6, flare: 1, lift: 0.2, sway: 0.4, phase, face: 'shout', fx: { rune: 1, extra: both(fireRing(turn + 176, turn + 86, 38, 50), flames(0.9, phase * 10)) } });
-const A3_SWEEP = pose(READY, { x: 8, y: 11, lean: 30, twist: -18, turn: -360, head: -4, look: -2, footF: [18, 0, 6.4], footB: [-14, 0, 6], handF: [15, 10, -3], weapon: 94, roll: 0, yaw: -50, handB: [-3, 9, 13], wind: 1.1, flare: 1, lift: 0.3, phase: 0.6, face: 'shout', fx: { impact: 1.4, rune: 1, dust: 1 } });
-/** The sweep's band of fire, from behind him on his right round his front to his left (`alpha` its strength). */
-const blaze = (alpha: number, seed: number, from = -130): ChibiPose['fx'] => ({ extra: both(sweep(from, -412, { height: 30, radius: 54, thick: 0.78, dip: 26, bank: 12, alpha, seed }), flames(1.2 * alpha, seed)) });
+// atk3, Flare Thrust: the blade drawn back level by the hip, then a long, deep lunge that drives the
+// point straight ahead at the arm's full stretch, a jet of flame running on past it. The blade is
+// yawed a little across the body and the torso tilted off it, so the thrust shows beside the figure
+// from the front and behind.
+const A3_DRAW = pose(READY, { x: -5, y: 9, lean: 8, twist: 36, head: 2, look: -14, footF: [9, 0, 5.4], footB: [-13, 0, 5.4], handF: [-10, 11, 10], weapon: -268, roll: 0, yaw: -14, handB: [13, 5, 1], wind: 0.25, lift: 0.1, sway: 0.2, phase: 0.1, face: 'grit', fx: { rune: 1, extra: flames(1, 10) } });
+const A3_LUNGE = pose(READY, { x: 7, y: 13, lean: 30, twist: -36, tilt: 11, head: -13, look: 14, footF: [26, 0, 6], footB: [-15, 0, 9], handF: [21, 6, 0], weapon: 94, roll: 0, yaw: -25, handB: [-13, 7, 12], wind: 0.9, lift: 0.1, phase: 0.25, face: 'shout', fx: { rune: 1, dust: 0.8, speed: 0.5, extra: both(jet(1, 0, 1), flames(0.8, 11)) } });
 
 const atk3: ChibiPose[] = [
-  A3_COIL,
-  spin(-50, 0.15),
-  spin(-130, 0.25),
-  spin(-210, 0.35),
-  spin(-290, 0.45),
-  pose(A3_SWEEP, { fx: { ...A3_SWEEP.fx, ...blaze(1, 13) } }),
-  pose(A3_SWEEP, { y: 11.5, lean: 31, twist: -22, handF: [14, 11, -5], yaw: -62, wind: 1, lift: 0.4, phase: 0.72, face: 'grit', fx: { rune: 1, dust: 0.6, ...blaze(0.7, 14, -220) } }),
-  pose(A3_SWEEP, { y: 9, lean: 22, twist: -14, handF: [12, 12, 2], weapon: 110, yaw: -40, wind: 0.6, flare: 0.5, lift: 0.4, phase: 0.9, face: 'smirk', fx: { rune: 0.6, extra: both(flames(0.6, 15), embers(0.9, 15, [36, 24, -10], 30, 12)) } }),
-  settle(pose(A3_SWEEP, { weapon: -160, yaw: -24, roll: 0 }), 0.8, { turn: -360, wind: 0.27, flare: 0, lift: 0.1, phase: 1.05 }),
+  fromReady(A3_DRAW, 0.75, { weapon: -262 }),
+  A3_LUNGE,
+  pose(A3_LUNGE, { x: 9, wind: 1.05, lift: 0.25, phase: 0.4, fx: { rune: 1, dust: 0.4, extra: both(jet(1.12, 0.12, 2), flames(0.8, 12)) } }),
+  pose(A3_LUNGE, { x: 9, y: 12.5, lean: 29, wind: 0.95, lift: 0.4, phase: 0.55, face: 'grit', fx: { rune: 0.9, extra: both(jet(1.15, 0.55, 3), flames(0.7, 13)) } }),
+  pose(A3_LUNGE, { x: 8, y: 11.5, lean: 25, twist: -26, head: -7, look: 8, footF: [25, 0, 6], handF: [17, 7, 4], weapon: 98, wind: 0.7, lift: 0.4, phase: 0.7, face: 'smirk', fx: { rune: 0.7, extra: both(jet(1.2, 0.95, 4), flames(0.6, 14)) } }),
+  settle(pose(A3_LUNGE, { weapon: -166, yaw: -20 }), 0.5, { wind: 0.4, lift: 0.3, phase: 0.85, face: 'smirk' }),
+  settle(pose(A3_LUNGE, { weapon: -146, yaw: -24 }), 0.88, { wind: 0.27, lift: 0.05, phase: 1 }),
+];
+
+// atk4, Ring of Fire: coiled to the right, then a fast full turn the other way, down on bent legs
+// with the blade held out low and leading. The fire it draws on the floor closes into a ring of
+// standing flames, held two frames, then burns down.
+const A4_COIL = pose(READY, { x: -1, y: 11, lean: 22, twist: 36, turn: 24, head: 2, look: -10, footF: [9, 0, 7], footB: [-9, 0, 7], handF: [-7, 16, 13], weapon: -112, roll: 0, yaw: -36, handB: [8, 9, 0], wind: 0.3, lift: 0.1, sway: 0.3, face: 'grit', fx: { rune: 1, extra: flames(1, 15) } });
+/** The turn: `turn` degrees round, the blade out low on the right and leading, the fire it has drawn behind it. */
+const spin = (turn: number, phase: number, seed: number): ChibiPose =>
+  pose(READY, { x: 0, y: 12, lean: 12, twist: -6, turn, head: -2, look: 8, footF: [8, 0, 8], footB: [-9, 0, 9], handF: [4, 18, 17], weapon: 104, roll: 0, yaw: 84, handB: [-3, 8, 17], wind: 0.6, flare: 1, lift: 0.25, sway: 0.4, phase, face: 'shout', fx: { rune: 1, extra: both(floorRing(110, turn + 77, 1, 0.06, 56, seed), fireRing(turn + 187, turn + 77, 7, 46), flames(0.9, seed)) } });
+const A4_END = pose(READY, { x: 1, y: 12, lean: 16, twist: -24, turn: -360, head: -4, look: 2, footF: [12, 0, 8], footB: [-11, 0, 9], handF: [9, 16, 12], weapon: 100, roll: 0, yaw: 34, handB: [-5, 9, 16], wind: 0.7, flare: 0.8, lift: 0.4, sway: -0.3, phase: 0.55, face: 'shout', fx: { rune: 1, dust: 0.6 } });
+
+const atk4: ChibiPose[] = [
+  A4_COIL,
+  spin(-80, 0.15, 16),
+  spin(-185, 0.28, 17),
+  spin(-290, 0.4, 18),
+  pose(A4_END, { fx: { ...A4_END.fx, extra: both(floorRing(0, 360, 1.1, 0.08, 56, 19), flames(0.9, 19)) } }),
+  pose(A4_END, { y: 11.5, twist: -28, handF: [8, 16, 11], yaw: 24, wind: 0.6, lift: 0.6, phase: 0.7, face: 'grit', fx: { rune: 0.9, extra: both(floorRing(0, 360, 1, 0.35, 58, 20), flames(0.8, 20)) } }),
+  pose(A4_END, { y: 10, lean: 14, twist: -14, handF: [6, 16, 11], weapon: 112, yaw: 30, wind: 0.45, flare: 0.4, lift: 0.5, phase: 0.85, face: 'smirk', fx: { rune: 0.6, extra: both(floorRing(0, 360, 0.6, 0.75, 59, 21), flames(0.6, 21)) } }),
+  settle(pose(A4_END, { weapon: -176, yaw: 0 }), 0.6, { turn: -360, wind: 0.35, flare: 0.1, lift: 0.3, phase: 0.95, face: 'smirk' }),
+  settle(pose(A4_END, { weapon: -146, yaw: -24 }), 0.9, { turn: -360, wind: 0.27, flare: 0, lift: 0.1, phase: 1.05 }),
+];
+
+// atk5, Pyre Drop: the finisher. A short hop with the sword swung up overhead, both hands on the grip
+// as it comes straight down, the point biting the floor and fire bursting up out of the ground in
+// front.
+const A5_RISE = pose(READY, { x: -1, y: -2, lean: 2, twist: 14, head: -6, look: -4, footF: [9, -3, 5], footB: [-12, -6, 5], handF: [-8, 2, 14], handB: [9, 1, 9], weapon: -78, roll: 8, yaw: -12, wind: 0.1, lift: -0.3, phase: 0.1, face: 'grit', fx: { rune: 0.8, dust: 0.8, extra: flames(0.8, 22) } });
+const A5_TOP = pose(A5_RISE, { x: 3, y: -13, lean: -6, twist: 4, head: -2, footF: [14, -23, 5], footB: [-9, -17, 5], handF: [0, -12, 14], handB: [10, -4, 13], weapon: -22, roll: -6, yaw: 0, wind: 0.15, lift: 0.4, phase: 0.25, face: 'shout', fx: { rune: 1, extra: flames(1.1, 23) } });
+const A5_DROP = pose(A5_RISE, { x: 7, y: 14, lean: 31, twist: 0, head: -12, look: 0, footF: [18, 0, 6.5], footB: [-13, 0, 6.5], handF: [13, 16, 2], handB: undefined, weapon: 108, roll: -8, yaw: 0, wind: 0.5, lift: 0.3, phase: 0.4, face: 'shout', fx: { rune: 1, dust: 1 } });
+
+const atk5: ChibiPose[] = [
+  A5_RISE,
+  A5_TOP,
+  smear(A5_TOP, pose(A5_DROP, { fx: { ...A5_DROP.fx, extra: pyre(0.55, 0, 0, 1) } }), 0.7, 1, 24),
+  smear(A5_TOP, pose(A5_DROP, { y: 14.5, wind: 0.6, lift: 0.4, phase: 0.52, fx: { rune: 1, dust: 0.6, extra: pyre(1, 0.04, 0, 2) } }), 0.5, 0.4, 25),
+  pose(A5_DROP, { y: 14, wind: 0.65, lift: 0.45, phase: 0.64, face: 'grit', fx: { rune: 1, extra: both(pyre(1.05, 0.3, 3, 3), flames(0.8, 26)) } }),
+  pose(A5_DROP, { y: 13, lean: 29, wind: 0.55, lift: 0.4, phase: 0.76, face: 'grit', fx: { rune: 0.8, extra: both(pyre(0.75, 0.7, 10, 4), flames(0.7, 27)) } }),
+  pose(A5_DROP, { y: 11, lean: 25, twist: 6, head: -7, handF: [12, 14, 5], handB: [4, 12, 9], weapon: 122, wind: 0.45, lift: 0.3, phase: 0.86, face: 'smirk', fx: { rune: 0.6, extra: both(embers(0.9, 28, [54, 20, 0], 34, 14), flames(0.6, 28)) } }),
+  settle(pose(A5_DROP, { handB: [4, 12, 9], weapon: -164, yaw: -18 }), 0.6, { wind: 0.35, lift: 0.25, phase: 0.94, face: 'smirk' }),
+  settle(pose(A5_DROP, { handB: [4, 12, 9], weapon: -146, yaw: -24 }), 0.9, { wind: 0.27, lift: 0.05, phase: 1.03 }),
 ];
 
 /** The core clips' poses, by clip. */
-export const CORE_MOVES = { idle, battle, move, atk1, atk2, atk3, atk4: atk1, atk5: atk3 };
+export const CORE_MOVES = { idle, battle, move, atk1, atk2, atk3, atk4, atk5 };
