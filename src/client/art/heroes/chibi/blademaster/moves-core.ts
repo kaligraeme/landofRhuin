@@ -1,6 +1,6 @@
 /**
- * The Blademaster's core moves: stances, running and the three-hit combo of her basic attack, and
- * the helpers and effects her other moves files share. Poses use the chibi pose format (rig.ts,
+ * The Blademaster's core moves: stances and running, and the helpers and effects the other moves
+ * files share (moves-combo.ts has the basic attack's combo). Poses use the chibi pose format (rig.ts,
  * ChibiPose): side-plane points, hands from the base of the neck, the right sabre's angle (0 up,
  * 90 forward), its plane's `roll` and `yaw`, the left sabre's own angles (`weaponB`, `rollB`,
  * `yawB`, mirrored, so the same numbers in both hands make a symmetrical pose) and the cloth's and
@@ -16,30 +16,17 @@
  *              her feet, hair and coat a frame behind
  *   move    8  a fast, low sprint, both sabres trailing back from her hips like wings, the coat-tails
  *              streaming flat and the upright lock springing
- *   atk1    7  (1 wind-up) Twin Slash I: the right sabre wound up high behind her right shoulder and
- *              ripped down across her body, a crimson arc, a splash of crimson sparks
- *   atk2    7  (1 wind-up) Twin Slash II: the off-hand's answer, the other way: the left sabre drawn
- *              down and back past her hip, then ripped up in a rising reverse diagonal to high in
- *              front as she rises onto her toes, her body twisting through and the coat swinging
- *              the opposite way from atk1
- *   atk3    9  (2 wind-up) Twin Slash III: coiled, a full turn with both sabres held out level
- *              (a ring of crimson round her), both flung wide, then swept flat across in front of
- *              her at her waist, the arms crossing: two crimson sweeps crossing ahead of her, a
- *              burst of sparks, dust (the crimson X is Executioner's alone)
  *
- * Each blow has an anticipation, a smear frame, a hit frame and a recovery into the battle stance,
- * the coat and hair streaming hardest a frame after the blow and floating up as she stops. A cut
- * leaves a swoosh that starts where the sabre was (`trail`, `trailB`): the frame before on the
+ * A cut leaves a swoosh that starts where the sabre was (`trail`, `trailB`): the frame before on the
  * smear frame, the start of the swing on the hit frame, so the whole stroke shows as one arc that
  * then fades. Raised sword hands go beside her head and out to that side (`handF` about
  * `[-7, -8, 13]`), clear of her face side on and from the front.
  *
  * Her effects: her cuts leave arcs of her own (`cut`, through `smear` and `smearB`: wider than
- * her reach, hot crimson with a pale pink rim and a white-hot line, opaque at the blade), level
- * sweeps for flat cuts (`sweepArc`), crimson splashes of sparks where they land (`splash`), a
- * crimson X where both blades cross (`crossMark`) and a shock rolling along the floor (`quake`);
- * her spins raise a violet-blue whirlwind of broad bands (`vortex`) with her blade tips' trails
- * (`tipTrails`) inside it.
+ * her reach, hot crimson with a pale pink rim and a white-hot line, opaque at the blade), crimson
+ * splashes of sparks where they land (`splash`), a crimson X where both blades cross (`crossMark`)
+ * and a shock rolling along the floor (`quake`); the spins of her skills raise a violet-blue
+ * whirlwind of broad bands (`vortex`) with her blade tips' trails (`tipTrails`) inside it.
  */
 import type { RGB, Vec } from '../../paint.js';
 import { glowLine } from '../fx.js';
@@ -139,13 +126,13 @@ export const WIND = { deep: [70, 62, 178] as RGB, core: [154, 150, 255] as RGB, 
 export const BLOOD: RGB = [120, 12, 30];
 
 /** Is a screen point on the face (a circle round the head's middle), where effects over her must not go? */
-const onFace = (x: FxContext, p: Vec): boolean => {
+export const onFace = (x: FxContext, p: Vec): boolean => {
   const h = x.proj(add3(x.rig.head.o, x.rig.head.u, -1.5));
   return Math.hypot(p[0] - h[0], (p[1] - h[1]) * 1.1) < 11;
 };
 
 /** Her cuts' colours: the pale pink rim, the white-hot line along the cutting edge, the hot crimson body. */
-const CUT = { rim: [255, 184, 200] as RGB, hot: [255, 244, 246] as RGB, core: [255, 90, 110] as RGB };
+export const CUT = { rim: [255, 184, 200] as RGB, hot: [255, 244, 246] as RGB, core: [255, 90, 110] as RGB };
 
 /** How far past the blade her cuts throw their arc: her arcs are this much wider than her reach. */
 const CUT_SCALE = 1.3;
@@ -376,46 +363,6 @@ export const quake =
       c.glow(X, Y + 1, BLOOD, a * 0.8, behind);
       if (i % 9 === 0) c.glow(X, Y - 3 - Math.round(hash(i, 191) * 4 * (1 - k)), i % 2 ? aura.core : aura.edge, a * 0.9, behind);
     }
-  };
-
-/**
- * A level sweep of crimson round her, as a blade swung flat leaves it: a band `thick` pixels deep
- * at `height`, `radius` out, from `from` (its faint, thin tail) to `to` (its head, at the blade),
- * in degrees round her in the frame `turn` uses (0 ahead, 90 her right, as fx `ring` takes them).
- * Its upper edge is a pale pink rim over a white-hot line, then the hot crimson body and a deep
- * crimson underside, opaque toward its head and fading along its tail. The half behind her passes
- * behind her; it never covers her face.
- */
-export const sweepArc =
-  (from: number, to: number, k = 1, height = 30, radius = 44, thick = 5): Extra =>
-  (x) => {
-    const { c, rig } = x;
-    const turn = rig.pose.turn ?? 0;
-    const g: V3 = [rig.pelvis.o[0], height, rig.pelvis.o[2]];
-    const zc = x.depth(g);
-    const deep = mixRGB(CUT.core, BLOOD, 0.45);
-    const px = new Map<number, [RGB, number, boolean]>();
-    const steps = Math.ceil((Math.abs(to - from) / 180) * Math.PI * radius * 1.6);
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const a = rad(lerp(from, to, t) - turn);
-      const p3: V3 = [g[0] + Math.cos(a) * radius, height, g[2] + Math.sin(a) * radius];
-      const behind = x.depth(p3) < zc;
-      const p = x.proj(p3);
-      const al = k * (0.12 + 0.88 * Math.pow(t, 1.3));
-      const w = thick * Math.min(1, 0.2 + t * 1.3);
-      const X = Math.round(p[0]);
-      const y0 = Math.round(p[1] - w / 2);
-      const y1 = Math.max(y0 + 1, Math.round(p[1] + w / 2));
-      for (let y = y0; y <= y1; y++) {
-        if (!behind && onFace(x, [X, y])) continue;
-        const col = y === y0 && t > 0.3 ? CUT.rim : y === y0 + 1 && t > 0.4 ? CUT.hot : y === y1 ? deep : CUT.core;
-        const key = y * 4096 + X;
-        const was = px.get(key);
-        if (!was || was[1] < al) px.set(key, [col, al, behind]);
-      }
-    }
-    for (const [key, [col, a, behind]] of px) c.glow(key % 4096, Math.floor(key / 4096), col, Math.min(1, a), behind);
   };
 
 /** A blend of two colours. */
@@ -715,68 +662,5 @@ const move = Array.from({ length: 8 }, (_, i): ChibiPose => {
   };
 });
 
-// ── The combo ────────────────────────────────────────────────────────────────────────────────
-
-// atk1: the right sabre from high behind her right shoulder, ripped down across her body to low
-// in front on her left; the left sabre swings back low for balance.
-const A1_COCK = pose(READY, { x: -2, y: 5, lean: -2, twist: -28, head: -1, look: 2, footF: [10, -1, 5.4], footB: [-11, 0, 5], handF: [-7, -8, 13], weapon: -40, roll: 42, yaw: -6, handB: [8, 10, 7], weaponB: 80, rollB: 10, yawB: 20, wind: 0.25, lift: 0.2, sway: 0.3, phase: 0.1, face: 'grit', fx: { rune: 0.6, runeB: 0.2 } });
-const A1_SWING = pose(READY, { x: 3, y: 5, lean: 12, twist: -4, head: 2, look: -2, footF: [14, 0, 5.6], handF: [12, 3, 8], weapon: 70, roll: 52, yaw: -6, handB: [3, 12, 9], weaponB: 150, rollB: 10, yawB: 10, wind: 0.45, phase: 0.25, face: 'shout', fx: { rune: 0.9 } });
-const A1_HIT = pose(READY, { x: 6, y: 8, lean: 24, twist: 14, head: 1, look: -4, footF: [16, 0, 5.8], footB: [-12, 0, 5], handF: [15, 14, -2], weapon: 118, roll: 40, yaw: 0, handB: [-3, 11, 11], weaponB: 210, rollB: 10, yawB: 0, wind: 0.8, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 0.7, dust: 0.5, rune: 1, extra: splash(0) } });
-const A1_FOLLOW = pose(A1_HIT, { y: 9, lean: 26, twist: 18, head: 2, handF: [14, 15, -3], weapon: 128, wind: 0.85, lift: 0.1, phase: 0.55, face: 'grit', fx: { dust: 0.3, rune: 0.6, extra: splash(0.6) } });
-
-const atk1: ChibiPose[] = [
-  A1_COCK,
-  smear(A1_COCK, A1_SWING, 0.7),
-  smear(A1_COCK, A1_HIT, 0.6),
-  smear(A1_COCK, A1_FOLLOW, 0.5, 0.4),
-  pose(A1_FOLLOW, { y: 8, lean: 22, twist: 12, head: 1, handF: [13, 14, -1], weapon: 120, wind: 0.6, lift: 0.3, phase: 0.7, face: 'stern', fx: { rune: 0.4, extra: splash(1) } }),
-  settle(A1_FOLLOW, 0.55, { wind: 0.35, lift: 0.25, phase: 0.85, face: 'smirk' }),
-  settle(A1_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, face: 'smirk' }),
-];
-
-// atk2: the off-hand's answering cut, the other way: the left sabre drawn down and back past her
-// left hip, her left shoulder turned back, then ripped up through the foe in a rising reverse
-// diagonal to high in front as she rises onto her toes, her body twisting through the other way
-// from atk1's and the coat-tails swinging the opposite way; the right sabre draws back.
-const A2_COCK = pose(READY, { x: -1, y: 10, lean: 20, twist: -22, head: 2, look: -4, footF: [12, 0, 5.6], footB: [-12, 0, 5.2], handF: [9, 6, 9], weapon: 50, roll: 20, yaw: 10, handB: [-7, 19, 10], weaponB: 228, rollB: -18, yawB: 6, wind: 0.25, lift: 0.1, sway: 0.4, phase: 0.1, face: 'grit', fx: { runeB: 0.6, rune: 0.2 } });
-const A2_SWING = pose(READY, { x: 2, y: 8, lean: 16, twist: -4, head: 1, look: -2, footF: [14, 0, 5.6], handF: [5, 10, 10], weapon: 120, roll: 10, yaw: 10, handB: [7, 17, 10], weaponB: 150, rollB: -26, yawB: 0, wind: 0.45, lift: 0.3, sway: 0.1, phase: 0.25, face: 'shout', fx: { runeB: 0.9 } });
-const A2_HIT = pose(READY, { x: 6, y: 4, lean: 8, twist: 22, head: -3, look: -2, footF: [16, -1, 5.8], footB: [-11, -2, 5], handF: [-4, 12, 11], weapon: 200, roll: 10, yaw: 0, handB: [16, 5, 7], weaponB: 40, rollB: -34, yawB: 0, wind: 0.6, lift: 0.7, sway: -0.4, phase: 0.4, face: 'shout', fx: { impactB: 0.7, dust: 0.5, runeB: 1, extra: splash(0, 'off', 3) } });
-const A2_FOLLOW = pose(A2_HIT, { y: 4.5, lean: 6, twist: 26, head: -4, handB: [14, 1, 6], weaponB: 22, wind: 0.55, lift: 0.6, sway: -0.5, phase: 0.55, face: 'grit', fx: { dust: 0.3, runeB: 0.6, extra: splash(0.6, 'off', 3) } });
-
-const atk2: ChibiPose[] = [
-  A2_COCK,
-  smearB(A2_COCK, A2_SWING, 0.7),
-  smearB(A2_COCK, A2_HIT, 0.6),
-  smearB(A2_COCK, A2_FOLLOW, 0.5, 0.4),
-  pose(A2_FOLLOW, { y: 6, lean: 12, twist: 16, head: -1, handB: [12, 4, 3], weaponB: 36, wind: 0.4, lift: 0.4, sway: -0.3, phase: 0.7, face: 'stern', fx: { runeB: 0.4, extra: splash(1, 'off', 3) } }),
-  settle(A2_FOLLOW, 0.55, { wind: 0.35, lift: 0.25, phase: 0.85, face: 'smirk' }),
-  settle(A2_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, face: 'smirk' }),
-];
-
-// atk3: coiled to her left with both blades drawn back, a full turn with both held out level (a
-// ring of crimson round her), then both raised high and spread and cut down crossing in an X.
-const A3_COIL = pose(READY, { x: -2, y: 9, lean: 14, twist: -30, turn: -20, head: 4, look: 6, footF: [11, 0, 6], footB: [-12, 0, 5.6], handF: [8, 12, -2], weapon: 110, roll: 0, yaw: -60, handB: [-2, 12, 11], weaponB: 120, rollB: 0, yawB: 50, wind: 0.3, sway: 0.3, face: 'grit', fx: { rune: 0.6, runeB: 0.6 } });
-const A3_COIL2 = pose(A3_COIL, { y: 10, lean: 16, twist: -36, turn: -34, head: 5, handF: [7, 13, -3], wind: 0.35, lift: 0.2, phase: 0.1, fx: { rune: 0.9, runeB: 0.9, aura: 0.3 } });
-/** Spinning with both arms flung out, the blades level out to either side. */
-const a3Spin = (turn: number, phase: number, ring: [number, number]): ChibiPose =>
-  pose(READY, { x: 0, y: 4, lean: 6, twist: 0, turn, head: 0, look: -10, footF: [8, -2, 5], footB: [-8, 0, 5], handF: [4, 6, 15], weapon: 90, roll: 0, yaw: 82, handB: [4, 6, 15], weaponB: 90, rollB: 0, yawB: 82, wind: 0.6, flare: 1, lift: 0.3, phase, face: 'shout', fx: { ring: { from: ring[0], to: ring[1], height: 34 }, rune: 1, runeB: 1 } });
-/** Out of the spin, both arms flung wide, the blades level out to either side at her waist. */
-const A3_OPEN = pose(READY, { x: 2, y: 7, lean: 10, twist: 0, turn: 360, head: 0, look: -2, footF: [12, 0, 6], footB: [-11, 0, 5.4], handF: [3, 12, 15], weapon: 90, roll: 0, yaw: 84, handB: [3, 13, 15], weaponB: 90, rollB: 0, yawB: 84, wind: 0.5, flare: 0.8, lift: 0.3, phase: 0.6, face: 'shout', fx: { rune: 1, runeB: 1, aura: 0.3 } });
-/** Both blades swept flat across in front of her at her waist, the arms crossing: two crimson sweeps crossing ahead of her. */
-const A3_HIT = pose(READY, { x: 6, y: 9, lean: 20, twist: 0, turn: 360, head: 2, look: -2, footF: [16, 0, 6], footB: [-12, 0, 5.4], handF: [12, 12, -5], weapon: 90, roll: 6, yaw: -58, handB: [12, 14, -5], weaponB: 92, rollB: 6, yawB: -58, wind: 0.9, flare: 0.5, lift: -0.1, phase: 0.75, face: 'shout', fx: { rune: 1, runeB: 1, dust: 1, impact: 1, impactAt: [26, 30, 0], extra: both(sweepArc(100, -48, 1, 30, 54, 6), sweepArc(-100, 48, 1, 34, 54, 6), splash(0, [26, 30, 0], 5)) } });
-const A3_HOLD = pose(A3_HIT, { y: 10, lean: 22, handF: [12, 13, -6], yaw: -64, handB: [12, 15, -6], yawB: -64, wind: 0.7, lift: 0.2, phase: 0.9, face: 'grit', fx: { rune: 0.7, runeB: 0.7, dust: 0.6, extra: both(sweepArc(80, -58, 0.55, 30, 56, 5), sweepArc(-80, 58, 0.55, 34, 56, 5), splash(0.7, [26, 30, 0], 5)) } });
-
-const atk3: ChibiPose[] = [
-  A3_COIL,
-  A3_COIL2,
-  a3Spin(110, 0.25, [-40, 200]),
-  a3Spin(250, 0.4, [80, 340]),
-  pose(A3_OPEN, { fx: { ...A3_OPEN.fx, ring: { from: 250, to: 440, height: 34 } } }),
-  A3_HIT,
-  A3_HOLD,
-  settle(A3_HOLD, 0.5, { turn: 360, wind: 0.35, lift: 0.25, phase: 1, face: 'stern', fx: { extra: both(sweepArc(60, -64, 0.2, 30, 58, 4), sweepArc(-60, 64, 0.2, 34, 58, 4)) } }),
-  settle(A3_HOLD, 0.85, { turn: 360, wind: 0.24, lift: 0.05, phase: 1.1, face: 'smirk' }),
-];
-
-/** The core clips' poses, by clip. */
-export const CORE_MOVES = { idle, battle, move, atk1, atk2, atk3, atk4: atk1, atk5: atk3 };
+/** The stances' and the run's poses, by clip. */
+export const CORE_MOVES = { idle, battle, move };
