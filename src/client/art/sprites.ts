@@ -138,13 +138,15 @@ function loadCreature(key: string, id: CreatureId): Sprite {
 
 /**
  * A chibi (a hero or a form) by its sprite id: its metrics come from its frames, and it is ready
- * to draw once its side view is painted. Only `clips` are painted (every clip for a hero).
+ * to draw once its side view is painted. Only the clips in
+ * `only` are painted (every clip it has, for a hero).
  */
-function loadChibi(id: string, clips: readonly ChibiClip[] = CHIBI_CLIPS, finishParty?: Iterator<void>[]): Sprite {
+function loadChibi(id: string, only?: readonly ChibiClip[], finishParty?: Iterator<void>[]): Sprite {
   const hit = sprites.get(id);
   if (hit) return hit;
   const hero = CHIBI_HEROES[id];
   if (!hero) throw new Error(`No chibi hero ${id}`);
+  const clips = only ?? hero.clips;
   const box = hero.frame.side;
   const def: CreatureArt = { url: '', w: Math.round(hero.height * 0.7), h: hero.height, ax: box.ax, ay: box.ay, height: hero.height * hero.scale };
   const sprite: Sprite = { id, def, img: new Image(), white: null, ready: false, anim: null, chibi: null };
@@ -256,15 +258,16 @@ type Crop = ReturnType<typeof chibiCrop>;
  * on comes first (the hero animates as soon as that is done); the views toward and away from the
  * viewer are queued again behind every other sprite, so the rest of the party and the monsters
  * animate sooner. Each view's crops are shelf-packed into one atlas. A clip left out (one a form
- * never shows) gets the idle frames, so every clip still has frames to draw.
+ * never shows, or the long combo's of a hero with three hits) gets the idle frames, so every clip still has frames to draw.
  */
 function* chibiSteps(sprite: Sprite, hero: ChibiHero, clips: readonly ChibiClip[], views: readonly ChibiView[], samples?: Map<ChibiClip, Crop[]>, stride = 1): Generator<void> {
   const anim: ChibiAnim = sprite.chibi ?? { hero, views: {} };
   for (const view of views) {
     const crops: (Crop & { clip: ChibiClip; hold: number })[] = [];
     for (const clip of CHIBI_CLIPS) {
-      if (!clips.includes(clip)) continue;
-      const { frames, windup } = hero.timing[clip];
+      const timing = hero.timing[clip];
+      if (!timing || !clips.includes(clip)) continue;
+      const { frames, windup } = timing;
       const saved = samples?.get(clip) ?? [];
       for (let i = 0; i < frames; i += stride) {
         const hold = Math.min(stride, frames - i);
@@ -331,7 +334,7 @@ export function spriteFor(spawn: EntitySpawn, clan: ThemeId): Sprite {
  */
 export function preloadClan(clan: ThemeId, heroes: HeroId[] = []): void {
   const finishParty: Iterator<void>[] = [];
-  for (const hero of heroes) loadChibi(heroArtId(hero), CHIBI_CLIPS, finishParty);
+  for (const hero of heroes) loadChibi(heroArtId(hero), undefined, finishParty);
   for (const steps of finishParty) queue(steps);
   for (const hero of heroes) for (const form of heroForms(hero)) formSprite(form);
   for (const mob of ['brute', 'skirmisher', 'archer', 'caster', 'elite', 'sentry'] as MobKind[]) spriteFor({ id: 0, kind: 'mob', team: 'enemy', name: '', radius: 1, mob }, clan);

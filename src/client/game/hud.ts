@@ -2,7 +2,7 @@
  * The in-dungeon interface: party list, target frame, duty objectives, minimap, hotbar with
  * cooldowns, your health and cast bar, battle log, banners and the results screen.
  */
-import { AGGRO_STICK, AGGRO_TANK_STICK } from '../../shared/constants.js';
+import { AGGRO_STICK, AGGRO_TANK_STICK, COMBO_HOLD } from '../../shared/constants.js';
 import { FORMS, HEROES, HOTBAR_KEYS, ROLES, SKILLS, WEAPONS, type RoleId } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { T_FLOOR, T_GATE } from '../../shared/map.js';
@@ -50,8 +50,17 @@ interface SlotEl {
   cd: HTMLElement;
   cdt: HTMLElement;
   id: string;
-  /** What the slot shows now: its skill, or a form's blow in the basic attack's slot. */
+  /** What the slot shows now: its skill; in the basic attack's slot, the combo's next hit or a form's blow. */
   shown: string;
+}
+
+/** The combo ladder on the basic attack's slot, for a weapon whose basic attack is a combo. */
+interface ComboEl {
+  hits: string[];
+  /** A pip per hit: `done` for those landed, `next` for the one the next swing is. */
+  pips: HTMLElement[];
+  /** Runs down until the place in the combo is lost. */
+  hold: HTMLElement;
 }
 
 function statusChips(list: EntitySnap['s'], max = 10): HTMLElement[] {
@@ -93,6 +102,7 @@ export class Hud {
   private miniImg: HTMLCanvasElement | null = null;
   private miniVersion = -1;
   private slots: SlotEl[] = [];
+  private combo: ComboEl | null = null;
   private hpLbl = h('span');
   private hpVal = h('span');
   private hpFill = h('div', { class: 'fill' });
@@ -154,7 +164,16 @@ export class Hud {
       withTooltip(el, () => skillTooltip(slot.shown));
       this.slots.push(slot);
       hotbar.appendChild(el);
-      if (i === 0) el.classList.add('basic');
+      if (i === 0) {
+        el.classList.add('basic');
+        const basic = WEAPONS[world.meEntity()?.spawn.weapon ?? '']?.basic;
+        if (basic?.combo) {
+          const pips = basic.hits.map(() => h('i'));
+          const hold = h('div', { class: 'combo-hold' });
+          this.combo = { hits: basic.hits, pips, hold };
+          el.append(h('div', { class: 'combo-pips' }, pips), hold);
+        }
+      }
       if (i === 5 || i === 7) hotbar.appendChild(h('div', { class: 'slot-sep' }));
     });
     const me = world.meEntity();
@@ -368,10 +387,17 @@ export class Hud {
       this.formEnds = null;
       this.formTotal = 0;
     }
+    // A combo's slot shows the hit the next swing is, with a pip for each one landed on the way to
+    // it, over a line that runs down until the place in the combo is lost.
+    const step = this.combo && mine && !form ? mine.chain : 0;
+    if (this.combo) {
+      this.combo.pips.forEach((pip, i) => (pip.className = i < step ? 'done' : i === step ? 'next' : ''));
+      this.combo.hold.style.width = `${Math.min(1, Math.max(0, ((mine?.hold ?? now) - now) / COMBO_HOLD)) * 100}%`;
+    }
     for (const slot of this.slots) {
       const def = SKILLS[slot.id];
       if (!def || !mine) continue;
-      const shown = form && def.slot === 'basic' ? (form.basic.hits[0] as string) : slot.id;
+      const shown = def.slot !== 'basic' ? slot.id : form ? (form.basic.hits[0] as string) : (this.combo?.hits[step] ?? slot.id);
       if (shown !== slot.shown) {
         slot.shown = shown;
         slot.img.src = skillIcon(shown);

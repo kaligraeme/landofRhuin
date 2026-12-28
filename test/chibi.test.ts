@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHIBI_CLIPS, CHIBI_HEROES, CHIBI_VIEWS, type ChibiClip, type ChibiHero, type ChibiView } from '../src/client/art/heroes/chibi/index.js';
+import { CHIBI_HEROES, CHIBI_VIEWS, type ChibiClip, type ChibiHero, type ChibiView } from '../src/client/art/heroes/chibi/index.js';
 import { cropRaster, opaqueBounds } from '../src/client/art/atlas.js';
 import { paintChibi } from '../src/client/art/heroes/chibi/painter.js';
 import { type ChibiPose, solveRig } from '../src/client/art/heroes/chibi/rig.js';
@@ -47,20 +47,20 @@ function solidIn(r: Raster, x0: number, x1: number, y0: number, y1: number): boo
 }
 
 /** A frame of a hero without its effects: the figure alone. */
-const figure = (hero: ChibiHero, clip: ChibiClip, i: number, view: ChibiView): Raster => paintChibi(hero.design, { ...(hero.poses[clip][i] as ChibiPose), fx: undefined }, view, hero.frame[view]);
+const figure = (hero: ChibiHero, clip: ChibiClip, i: number, view: ChibiView): Raster => paintChibi(hero.design, { ...(hero.poses[clip]![i] as ChibiPose), fx: undefined }, view, hero.frame[view]);
 
 /** Checks that a hero's planted foot is on the ground and its boots are painted on the ground line, and that the figure fits its frame. */
 function expectStanding(hero: ChibiHero, clip: ChibiClip): void {
   const d = hero.design;
   for (const view of CHIBI_VIEWS) {
     const box = hero.frame[view];
-    for (let i = 0; i < hero.timing[clip].frames; i++) {
+    for (let i = 0; i < hero.timing[clip]!.frames; i++) {
       const r = figure(hero, clip, i, view);
       const b = bounds(r);
       // A foot is planted on the ground, and its boot is painted on the ground line under it: at
       // the anchor's row, or a few pixels below it for a foot nearer the viewer (the camera looks
       // down a little).
-      const rig = solveRig(d.build, hero.poses[clip][i] as ChibiPose, d.weapon.grip2, d.weapon.haft);
+      const rig = solveRig(d.build, hero.poses[clip]![i] as ChibiPose, d.weapon.grip2, d.weapon.haft);
       const lowest = Math.min(rig.legR.end[1], rig.legL.end[1]) - d.build.ankle;
       expect(Math.abs(lowest), `${hero.id} ${clip} ${i}: lowest foot ${lowest.toFixed(1)} above the ground`).toBeLessThan(1.2);
       expect(solidIn(r, box.ax - 16, box.ax + 18, box.ay - 1, box.ay + 6), `${hero.id} ${clip} ${i} ${view}: boots on the ground`).toBe(true);
@@ -83,8 +83,8 @@ describe.each(HEROES.map((h) => [h.id, h] as const))('chibi hero %s', (_id, hero
   });
 
   it('has a pose for every frame its timing promises', () => {
-    for (const clip of CHIBI_CLIPS) {
-      const t = hero.timing[clip];
+    for (const clip of hero.clips) {
+      const t = hero.timing[clip]!;
       expect(hero.poses[clip]?.length, clip).toBe(t.frames);
       expect(t.windup).toBeLessThan(t.frames);
       expect(t.seconds).toBeGreaterThan(0);
@@ -94,8 +94,8 @@ describe.each(HEROES.map((h) => [h.id, h] as const))('chibi hero %s', (_id, hero
   it('paints every frame of every clip in every view, the same pixels every time', () => {
     for (const view of CHIBI_VIEWS) {
       const box = hero.frame[view];
-      for (const clip of CHIBI_CLIPS) {
-        for (let i = 0; i < hero.timing[clip].frames; i++) {
+      for (const clip of hero.clips) {
+        for (let i = 0; i < hero.timing[clip]!.frames; i++) {
           const a = hero.paint(clip, i, view);
           expect(a.w).toBe(box.w);
           expect(a.h).toBe(box.h);
@@ -114,8 +114,8 @@ describe.each(HEROES.map((h) => [h.id, h] as const))('chibi hero %s', (_id, hero
   it('keeps even the leaps, swings and effects inside the frame', () => {
     for (const view of CHIBI_VIEWS) {
       const box = hero.frame[view];
-      for (const clip of CHIBI_CLIPS) {
-        for (let i = 0; i < hero.timing[clip].frames; i++) {
+      for (const clip of hero.clips) {
+        for (let i = 0; i < hero.timing[clip]!.frames; i++) {
           const b = bounds(hero.paint(clip, i, view));
           // Nothing touches an edge, effects included: anything there would have been cut off.
           expect(b.x0, `${clip} ${i} ${view} left`).toBeGreaterThan(0);
@@ -130,8 +130,8 @@ describe.each(HEROES.map((h) => [h.id, h] as const))('chibi hero %s', (_id, hero
   it('paints a clean figure: no stray pixels, hardly a pinhole', () => {
     let holes = 0;
     for (const view of CHIBI_VIEWS) {
-      for (const clip of CHIBI_CLIPS) {
-        for (let i = 0; i < hero.timing[clip].frames; i += 2) {
+      for (const clip of hero.clips) {
+        for (let i = 0; i < hero.timing[clip]!.frames; i += 2) {
           const r = figure(hero, clip, i, view);
           const op = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < r.w && y < r.h && (r.data[(y * r.w + x) * 4 + 3] as number) > 0;
           for (let y = 0; y < r.h; y++) {
@@ -151,8 +151,8 @@ describe.each(HEROES.map((h) => [h.id, h] as const))('chibi hero %s', (_id, hero
 
   it('changes pose from frame to frame (no clip is a still)', () => {
     for (const view of CHIBI_VIEWS) {
-      for (const clip of CHIBI_CLIPS) {
-        const sums = Array.from({ length: hero.timing[clip].frames }, (_, i) => sum(hero.paint(clip, i, view)));
+      for (const clip of hero.clips) {
+        const sums = Array.from({ length: hero.timing[clip]!.frames }, (_, i) => sum(hero.paint(clip, i, view)));
         // No frame repeats the one before it, and most of the clip's frames are distinct.
         for (let i = 1; i < sums.length; i++) expect(sums[i], `${view} ${clip} ${i}`).not.toBe(sums[i - 1]);
         expect(new Set(sums).size, `${view} ${clip}`).toBeGreaterThan(Math.min(3, sums.length - 1));
@@ -184,7 +184,7 @@ describe.each(HEROES.map((h) => [h.id, h] as const))('chibi hero %s', (_id, hero
     // fails if one comes to take about twice as long.
     const machine = machineFrames();
     for (const view of CHIBI_VIEWS) {
-      const work = CHIBI_CLIPS.flatMap((clip) => Array.from({ length: hero.timing[clip].frames }, (_, i) => () => hero.paint(clip, i, view)));
+      const work = hero.clips.flatMap((clip) => Array.from({ length: hero.timing[clip]!.frames }, (_, i) => () => hero.paint(clip, i, view)));
       const t = timeAgainst(work, machine);
       expect(t.ratio, `${view}: ${t.ratio.toFixed(2)} times the plain work (${t.ms.toFixed(2)} ms a frame against its ${t.refMs.toFixed(2)} ms)`).toBeLessThan(10);
     }

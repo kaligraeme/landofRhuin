@@ -27,7 +27,7 @@ import { STATUSES } from '../../shared/content/statuses.js';
 import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, findPath, lineOfSight, moveCircle, segmentClear } from '../../shared/map.js';
 import { AGGRO } from '../sim/aggro.js';
-import { basicChain, dodge, enemiesIn, formOf, getStatus, isMonsterImmune, skillBlocker, skillShape, speedOf, useSkill } from '../sim/combat.js';
+import { basicChain, chainStep, dodge, enemiesIn, formOf, getStatus, isMonsterImmune, skillBlocker, skillShape, speedOf, useSkill } from '../sim/combat.js';
 import type { Instance } from '../sim/instance.js';
 import type { Monster, Player, Telegraph } from '../sim/types.js';
 
@@ -210,13 +210,15 @@ function inBasicReach(ctx: Ctx, t: Monster): boolean {
   const { p, inst } = ctx;
   const basic = basicChain(p);
   if (!basic) return false;
-  const d = skillDef(basic.hits[p.chain % basic.hits.length] as string).delivery;
+  const d = skillDef(basic.hits[chainStep(inst, p)] as string).delivery;
   const edge = dist(p, t) - t.radius;
   switch (d.kind) {
     case 'arc':
       return edge <= d.radius + p.radius;
     case 'thrust':
       return edge <= d.length;
+    case 'self':
+      return edge <= d.radius;
     case 'projectile':
       return edge <= d.range * 0.9 && lineOfSight(inst.map, p, t);
     default:

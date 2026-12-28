@@ -3,7 +3,7 @@
  * moves-states.ts) put together with her clip timing, frame boxes and scale. Registered in
  * ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import { GUARDIAN } from './design.js';
 import { CORE_MOVES } from './moves-core.js';
@@ -18,13 +18,15 @@ import { STATE_MOVES } from './moves-states.js';
  * shows from 3.0 s, when the server's lands. Luminaire's three wind-up frames stretch over the
  * server's 0.6 s wind-up, so the light bursts out as the blow lands.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.7, windup: 0 },
   battle: { frames: 8, seconds: 0.9, windup: 0 },
   move: { frames: 8, seconds: 0.6, windup: 0 },
   atk1: { frames: 7, seconds: 0.38, windup: 1 },
   atk2: { frames: 7, seconds: 0.38, windup: 1 },
   atk3: { frames: 9, seconds: 0.62, windup: 2 },
+  atk4: { frames: 7, seconds: 0.38, windup: 1 },
+  atk5: { frames: 9, seconds: 0.62, windup: 2 },
   special: { frames: 6, seconds: 1.9, windup: 1 },
   q: { frames: 8, seconds: 0.45, windup: 1 },
   e: { frames: 10, seconds: 1, windup: 1 },

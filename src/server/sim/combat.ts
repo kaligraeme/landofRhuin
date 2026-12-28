@@ -3,8 +3,8 @@
  * user's aim point as an arc, thrust, area around the user, ground circle, projectile, dash or
  * leap, and applies its effects to whatever it strikes.
  */
-import { CHAIN_RESET, CRIT_CHANCE, CRIT_MULT, PARTY_EFFECT_RADIUS, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK, ROLL_DISTANCE } from '../../shared/constants.js';
-import { FORMS, skillDef, WEAPONS, type Effect, type FormDef, type SkillDef } from '../../shared/content/classes.js';
+import { CHAIN_RESET, COMBO_HOLD, CRIT_CHANCE, CRIT_MULT, PARTY_EFFECT_RADIUS, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK, ROLL_DISTANCE } from '../../shared/constants.js';
+import { FORMS, skillDef, WEAPONS, type BasicAttack, type Effect, type FormDef, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES, statusDef } from '../../shared/content/statuses.js';
 import { angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, lineOfSight, moveCircle, nearestFree } from '../../shared/map.js';
@@ -333,28 +333,37 @@ export function finishCast(inst: Instance, p: Player): void {
 }
 
 /** The basic attack chain the player swings: their form's while transformed, else their weapon's. */
-export function basicChain(p: Player): { interval: number; hits: string[] } | null {
+export function basicChain(p: Player): BasicAttack | null {
   return formOf(p)?.basic ?? WEAPONS[p.weapon]?.basic ?? null;
+}
+
+/** Which hit of their basic attack chain the player swings next: the first once their place has run out. */
+export function chainStep(inst: Instance, p: Player): number {
+  const n = basicChain(p)?.hits.length ?? 1;
+  return inst.now > p.chainResetAt ? 0 : p.chain % n;
 }
 
 /**
  * Swings the next hit of the basic attack chain toward the player's aim. A form's chain keeps its
  * own rhythm whatever haste says (the Firebeast's claws are balanced on it); a weapon's hurries.
+ * A chain moves on with every swing; a combo only when the swing lands on a foe, and it is held for
+ * COMBO_HOLD seconds after the last that did, whatever else the player does meanwhile.
  */
 export function basicAttack(inst: Instance, p: Player): void {
   const basic = basicChain(p);
   if (!basic) return;
   const form = formOf(p);
-  if (inst.now > p.chainResetAt) p.chain = 0;
-  const hit = p.chain % basic.hits.length;
+  const hit = chainStep(inst, p);
   const id = basic.hits[hit] as string;
-  p.chain = (p.chain + 1) % basic.hits.length;
   const interval = form ? basic.interval - ON_TIME : basic.interval * hasteMult(p);
+  p.chain = hit;
   p.basicReadyAt = inst.now + interval;
-  p.chainResetAt = inst.now + interval + CHAIN_RESET;
   p.facing = angleTo(p, p.aim);
   inst.emit({ e: 'act', i: p.id, k: 'atk', c: hit, ...(form ? { s: id } : {}) });
-  executeSkill(inst, p, skillDef(id), p.aim);
+  const landed = executeSkill(inst, p, skillDef(id), p.aim);
+  if (basic.combo && !landed) return;
+  p.chain = (hit + 1) % basic.hits.length;
+  p.chainResetAt = inst.now + (basic.combo ? COMBO_HOLD : interval + CHAIN_RESET);
 }
 
 /** Starts a dodge roll in direction (dx, dy). */
@@ -381,7 +390,11 @@ export function dodge(inst: Instance, p: Player, dx: number, dy: number): string
   return null;
 }
 
-export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): void {
+/**
+ * Pays for a skill and lets it go toward `aim`. Returns whether it dealt damage there and then
+ * (projectiles and delayed blasts have yet to land).
+ */
+export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
   p.mp -= skill.mp;
   if (skill.hpCost) {
     // Blood for power: the cost never kills.
@@ -398,6 +411,7 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
   p.facing = dir;
   const d = skill.delivery;
   const start = { x: p.x, y: p.y };
+  let dealt = 0;
 
   switch (d.kind) {
     case 'arc':
@@ -408,7 +422,7 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
       const hits = enemiesIn(inst, shape).filter((m) => d.kind !== 'self' || !d.sight || lineOfSight(inst.map, p, m));
       const fxKind = d.kind === 'arc' ? 'arc' : d.kind === 'thrust' ? 'thrust' : 'burst';
       inst.emit({ e: 'fx', k: fxKind, s: p.id, x: p.x, y: p.y, d: dir, r: d.kind === 'arc' ? d.radius + p.radius : d.kind === 'self' ? d.radius : d.length, a: d.kind === 'arc' ? d.angle : d.kind === 'thrust' ? d.width : 0, hue: skill.hue });
-      applyEffects(inst, p, skill, hits, p, d.kind === 'self' ? alliesIn(inst, shape) : [p], aim);
+      dealt = applyEffects(inst, p, skill, hits, p, d.kind === 'self' ? alliesIn(inst, shape) : [p], aim);
       break;
     }
     case 'ground': {
@@ -453,7 +467,7 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
       const shape: Shape = { kind: 'line', x: start.x, y: start.y, dir, length: length + 0.5, width: d.width };
       inst.movePlayer(p, to.x, to.y);
       inst.emit({ e: 'fx', k: 'dash', s: p.id, x: start.x, y: start.y, hue: skill.hue });
-      applyEffects(inst, p, skill, enemiesIn(inst, shape), start, [p], aim);
+      dealt = applyEffects(inst, p, skill, enemiesIn(inst, shape), start, [p], aim);
       break;
     }
     case 'leap': {
@@ -463,24 +477,27 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
       const shape: Shape = { kind: 'circle', x: at.x, y: at.y, radius: d.radius };
       inst.emit({ e: 'fx', k: 'dash', s: p.id, x: start.x, y: start.y, hue: skill.hue });
       inst.emit({ e: 'fx', k: 'impact', x: at.x, y: at.y, r: d.radius, hue: skill.hue });
-      applyEffects(inst, p, skill, enemiesIn(inst, shape), at, [p], aim);
+      dealt = applyEffects(inst, p, skill, enemiesIn(inst, shape), at, [p], aim);
       break;
     }
     case 'none':
       applyEffects(inst, p, skill, [], p, [p], aim);
       break;
   }
+  return dealt > 0;
 }
 
 /**
  * Applies a skill's effects. `hits` are the enemies it struck, `origin` is where knockbacks push
- * from, and `area` is the allies inside its area (for "area" heals and statuses).
+ * from, and `area` is the allies inside its area (for "area" heals and statuses). Returns the
+ * damage dealt.
  */
-export function applyEffects(inst: Instance, p: Player, skill: SkillDef, hits: Monster[], origin: Vec, area: Player[], aim: Vec): void {
+export function applyEffects(inst: Instance, p: Player, skill: SkillDef, hits: Monster[], origin: Vec, area: Player[], aim: Vec): number {
   const buffs = skill.effects.some((e) => (e.kind === 'status' || e.kind === 'barrier') && (e.to === 'self' || e.to === 'party'));
   const dealt = { total: 0 };
   for (const effect of skill.effects) applyEffect(inst, p, skill, effect, hits, origin, area, aim, dealt);
   if (buffs && skill.slot !== 'basic') inst.emit({ e: 'fx', k: 'buff', t: p.id, hue: skill.hue });
+  return dealt.total;
 }
 
 /** A burning blade (Kindle) sets every foe it strikes alight. */

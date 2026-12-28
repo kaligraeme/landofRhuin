@@ -9,7 +9,7 @@
  * sides alike, a stall in one round is outvoted by the others, and a real slowdown of the work
  * (or of the engine, against a reference that does not use it) still shows as a larger ratio.
  */
-import { CHIBI_CLIPS, CHIBI_HEROES, CHIBI_VIEWS } from '../src/client/art/heroes/chibi/index.js';
+import { CHIBI_HEROES, CHIBI_VIEWS } from '../src/client/art/heroes/chibi/index.js';
 
 /** A frame to paint: called once a time it is timed. */
 export type Paint = () => unknown;
@@ -72,8 +72,8 @@ export function darkKnightFrames(stride = 3): Paint[] {
   const out: Paint[] = [];
   let i = 0;
   for (const view of CHIBI_VIEWS) {
-    for (const clip of CHIBI_CLIPS) {
-      for (let f = 0; f < hero.timing[clip].frames; f++) if (i++ % stride === 0) out.push(() => hero.paint(clip, f, view));
+    for (const clip of hero.clips) {
+      for (let f = 0; f < hero.timing[clip]!.frames; f++) if (i++ % stride === 0) out.push(() => hero.paint(clip, f, view));
     }
   }
   return out;

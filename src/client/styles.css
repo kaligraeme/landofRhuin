@@ -617,6 +617,49 @@ select {
   height: 34px;
 }
 
+/* A five-hit combo, hit by hit, across both columns of the skill list. */
+.combo-row {
+  grid-column: 1 / -1;
+  padding: 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.combo-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.combo-step {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: help;
+}
+
+.combo-step img {
+  width: 34px;
+  height: 34px;
+}
+
+.combo-row .skind {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.combo-step .potency {
+  font-weight: 700;
+  color: var(--gold, #ecd391);
+}
+
 .skill-row .sname {
   font-weight: 600;
   font-size: 12.5px;
@@ -1441,6 +1484,50 @@ select {
 
 .slot.basic {
   box-shadow: 0 0 0 1px rgba(236, 211, 145, 0.6);
+}
+
+/* A combo on the basic attack's slot: a pip per hit, and how long the place in it is still held. */
+.combo-pips {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.combo-pips i {
+  width: 7px;
+  height: 5px;
+  border-radius: 1px;
+  background: rgba(8, 10, 18, 0.8);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
+}
+
+.combo-pips i.done {
+  background: #ffc83d;
+}
+
+.combo-pips i.next {
+  background: #fff;
+}
+
+.combo-hold {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 0;
+  border-radius: 0 0 7px 7px;
+  background: #ffc83d;
+  pointer-events: none;
+}
+
+.slot.form-basic .combo-pips,
+.slot.form-basic .combo-hold {
+  display: none;
 }
 
 .me-bar .lbl {

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { CHIBI_CLIPS, CHIBI_HEROES, CHIBI_VIEWS } from '../src/client/art/heroes/chibi/index.js';
+import { CHIBI_HEROES, CHIBI_VIEWS } from '../src/client/art/heroes/chibi/index.js';
 import { heroPortrait, heroSprite, preloadClan, type ChibiSheet } from '../src/client/art/sprites.js';
 
 afterEach(() => {
@@ -40,8 +40,8 @@ it('reuses the lobby stance and samples both heroes before completing either sid
   expect(early).toBeDefined();
   expect(early).not.toBe(stance);
   expect(early).not.toBe(full.side);
-  for (const clip of CHIBI_CLIPS) {
-    const n = knight.timing[clip].frames;
+  for (const clip of knight.clips) {
+    const n = knight.timing[clip]!.frames;
     expect(early!.frames[clip]).toHaveLength(n);
     expect(new Set(early!.frames[clip]).size).toBeLessThan(n);
     for (const view of CHIBI_VIEWS) {

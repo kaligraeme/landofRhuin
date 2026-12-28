@@ -3,7 +3,7 @@
  * moves-skills.ts, moves-states.ts) put together with his clip timing, frame boxes and scale.
  * Registered in ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import { DRAGOON } from './design.js';
 import { CORE_MOVES } from './moves-core.js';
@@ -16,13 +16,15 @@ import { STATE_MOVES } from './moves-states.js';
  * Strike, `q` Piercing Thrust, `e` Vault Strike, `r` Whirling Lance, `ult` Skewer; `cast` his
  * role skills and the Elixir. None has a server wind-up, so wind-up frames take 0.06 s each.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.8, windup: 0 },
   battle: { frames: 8, seconds: 0.8, windup: 0 },
   move: { frames: 8, seconds: 0.56, windup: 0 },
   atk1: { frames: 7, seconds: 0.34, windup: 1 },
   atk2: { frames: 7, seconds: 0.34, windup: 1 },
   atk3: { frames: 9, seconds: 0.38, windup: 2 },
+  atk4: { frames: 7, seconds: 0.34, windup: 1 },
+  atk5: { frames: 9, seconds: 0.38, windup: 2 },
   special: { frames: 7, seconds: 0.42, windup: 1 },
   q: { frames: 8, seconds: 0.45, windup: 2 },
   e: { frames: 11, seconds: 0.75, windup: 1 },

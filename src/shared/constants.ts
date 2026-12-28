@@ -16,6 +16,13 @@ export const SKILL_LOCK = 0.25;
 export const SLIDECAST_WINDOW = 0.15;
 /** The basic attack chain restarts after this long without attacking. */
 export const CHAIN_RESET = 1.2;
+/**
+ * The Tanks' and Duelists' combos: the potency of the first hit, and how much more each hit after it
+ * has. A combo climbs only on hits that land, and is lost this many seconds after the last one.
+ */
+export const COMBO_START = 150;
+export const COMBO_STEP = 50;
+export const COMBO_HOLD = 3;
 /** Dodge roll: distance, duration, and stamina cost. */
 export const ROLL_DISTANCE = 4.5;
 export const ROLL_TIME = 0.3;

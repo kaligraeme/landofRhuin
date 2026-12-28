@@ -3,7 +3,7 @@
  * (moves-core.ts, moves-skills.ts, moves-states.ts) put together with his clip timing, frame boxes
  * and scale. Registered in ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming, FrameBox } from '../index.js';
+import type { ChibiClip, ChibiHero, ClipTiming, FrameBox, PerClip } from '../index.js';
 import { chibiHero, paintChibi } from '../painter.js';
 import type { ChibiPose, ChibiView } from '../rig.js';
 import { FLAME_WARDEN, FLAME_WARDEN_LIT } from './design.js';
@@ -20,13 +20,15 @@ import { STATE_MOVES } from './moves-states.js';
  * `cast` his role skills and the Elixir. None has a server wind-up, so wind-up frames take 0.06 s
  * each.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.6, windup: 0 },
   battle: { frames: 8, seconds: 0.75, windup: 0 },
   move: { frames: 8, seconds: 0.52, windup: 0 },
   atk1: { frames: 7, seconds: 0.3, windup: 1 },
   atk2: { frames: 7, seconds: 0.3, windup: 1 },
   atk3: { frames: 9, seconds: 0.34, windup: 1 },
+  atk4: { frames: 7, seconds: 0.3, windup: 1 },
+  atk5: { frames: 9, seconds: 0.34, windup: 1 },
   special: { frames: 7, seconds: 0.42, windup: 1 },
   q: { frames: 8, seconds: 0.42, windup: 1 },
   e: { frames: 9, seconds: 0.6, windup: 1 },
@@ -54,7 +56,7 @@ const FRAMES: Record<ChibiView, FrameBox> = {
   back: { w: 240, h: 224, ax: 120, ay: 164 },
 };
 
-const CLIPS: Record<ChibiClip, readonly ChibiPose[]> = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
+const CLIPS: PerClip<readonly ChibiPose[]> = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
 
 /**
  * How hot his fire lights his hair, frame by frame, in his weapon skills (see FLAME_WARDEN_LIT: 0
@@ -92,6 +94,7 @@ export const FLAME_WARDEN_HERO: ChibiHero = {
   ...HERO,
   paint: (clip, i, view) => {
     const poses = CLIPS[clip];
+    if (!poses?.length) throw new Error(`${FLAME_WARDEN.id} has no clip ${clip}`);
     const f = Math.max(0, Math.min(i, poses.length - 1));
     const design = FLAME_WARDEN_LIT[HEAT[clip]?.[f] ?? 0] ?? FLAME_WARDEN;
     return paintChibi(design, forView(poses[f] as ChibiPose, clip, view), view, FRAMES[view]);

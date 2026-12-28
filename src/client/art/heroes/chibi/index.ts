@@ -1,7 +1,8 @@
 /**
  * Chibi heroes: big-headed pixel heroes painted frame by frame from a 3D rig, seen side on (a
  * three-quarter view facing right), toward the viewer and away from them, with a full set of
- * clips: stances, a three-hit combo, a clip per weapon skill, guarding, flinching, kneeling at low
+ * clips: stances, a clip per hit of the combo (five for the Tanks and the Duelists, three for the
+ * rest), a clip per weapon skill, guarding, flinching, kneeling at low
  * health, falling when knocked out and a victory flourish.
  *
  * This file is the contract between the painter (which fills in `CHIBI_HEROES`) and the game
@@ -28,6 +29,7 @@ import type { Raster } from '../paint.js';
 import { ARBALEST_HERO } from './arbalest/hero.js';
 import { BLADEMASTER_HERO } from './blademaster/hero.js';
 import { BOWMASTER_HERO } from './bowmaster/hero.js';
+import type { ChibiClip, PerClip } from './clips.js';
 import { DARK_KNIGHT_HERO } from './darkKnight/hero.js';
 import type { ChibiDesign } from './design.js';
 import { DRAGOON_HERO } from './dragoon/hero.js';
@@ -38,34 +40,10 @@ import type { ChibiPose, ChibiView } from './rig.js';
 import { SAGE_HERO } from './sage/hero.js';
 import { SPELLBLADE_HERO } from './spellblade/hero.js';
 
+export { CHIBI_CLIPS, COMBO_CLIPS, LONG_COMBO_CLIPS, SLOT_CLIPS, type ChibiClip, type PerClip } from './clips.js';
 export type { ChibiView } from './rig.js';
 
 export const CHIBI_VIEWS: readonly ChibiView[] = ['side', 'front', 'back'];
-
-/**
- * Every chibi hero has all of these clips. The weapon skills' clips are named after the hotbar
- * slot of the skill that plays them (see SLOT_CLIPS), so every hero shares one list whatever its
- * weapon's skills are called.
- */
-export const CHIBI_CLIPS = [
-  'idle',
-  'battle',
-  'move',
-  'atk1',
-  'atk2',
-  'atk3',
-  'special',
-  'q',
-  'e',
-  'r',
-  'ult',
-  'cast',
-  'hurt',
-  'kneel',
-  'ko',
-  'victory',
-] as const;
-export type ChibiClip = (typeof CHIBI_CLIPS)[number];
 
 /**
  * How long a clip takes. How it plays is fixed by the game for each clip (game/chibiState.ts):
@@ -103,23 +81,15 @@ export interface ChibiHero {
    * side on against it.
    */
   height: number;
-  timing: Record<ChibiClip, ClipTiming>;
+  /** The clips it has, in the order of CHIBI_CLIPS. */
+  clips: readonly ChibiClip[];
+  timing: PerClip<ClipTiming>;
   /** Paints one frame. Pure: the same arguments always give the same pixels. */
   paint(clip: ChibiClip, frame: number, view: ChibiView): Raster;
   /** Its design and its poses clip by clip, for tools and tests (to paint a frame without its effects, say); the game only calls `paint`. */
   design: ChibiDesign;
-  poses: Record<ChibiClip, readonly ChibiPose[]>;
+  poses: PerClip<readonly ChibiPose[]>;
 }
-
-/**
- * The weapon skills' clips, named after their hotbar slots (SkillDef.slot in classes.ts): every
- * weapon has one skill in each, so a skill plays the clip of its slot. Role skills and items (the
- * Elixir) play `cast`.
- */
-export const SLOT_CLIPS: readonly ChibiClip[] = ['special', 'q', 'e', 'r', 'ult'];
-
-/** The basic attack's hits in order (the act event's chain index picks one). */
-export const COMBO_CLIPS: readonly ChibiClip[] = ['atk1', 'atk2', 'atk3'];
 
 /**
  * Every hero, and every form a hero takes, by sprite id (`hero-` and the name in kebab case: see

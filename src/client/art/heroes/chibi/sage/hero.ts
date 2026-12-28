@@ -3,7 +3,7 @@
  * moves-states.ts) put together with his clip timing, frame boxes and scale. Registered in
  * ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import { SAGE } from './design.js';
 import { CORE_MOVES } from './moves-core.js';
@@ -22,7 +22,7 @@ import { STATE_MOVES } from './moves-states.js';
  * The others have no server wind-up, so their wind-up frames take 0.06 s each. He is old: his
  * stances loop slowly.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 2.2, windup: 0 },
   battle: { frames: 8, seconds: 1.2, windup: 0 },
   move: { frames: 8, seconds: 0.64, windup: 0 },

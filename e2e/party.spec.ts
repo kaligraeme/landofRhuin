@@ -135,7 +135,7 @@ test('a party with an AI Flame Warden clears the first room', async ({ browser }
   await expect(page.locator('.hero-card')).toHaveText([/^Dragoon · Lance/, /^Blademaster · Twin Blades/, /^Flame Warden · Ember Blade/]);
   await page.locator('.hero-card[data-hero="flameWarden"]').click();
   await expect(page.locator('.hero-card.selected')).toContainText('Flame Warden · Ember Blade');
-  await expect(page.locator('.skill-list .sname')).toContainText(['Ember Slash chain', 'Blazing Crescent', 'Flashfire', 'Inferno Burst', 'Kindle', 'Firebeast', 'Firebeast Claw chain', 'Bloodrush', 'Second Wind']);
+  await expect(page.locator('.skill-list .sname')).toContainText(['Ember Slash', 'Searing Cut', 'Flare Thrust', 'Ring of Fire', 'Pyre Drop', 'Blazing Crescent', 'Flashfire', 'Inferno Burst', 'Kindle', 'Firebeast', 'Firebeast Claw chain', 'Bloodrush', 'Second Wind']);
   await expect(page.locator('.hero-card[data-hero="flameWarden"] img')).toHaveAttribute('src', /^data:image\/png/);
 
   // Cara plays the Ranger; the server sends the AI Duelist as the Flame Warden.

@@ -3,7 +3,7 @@
  * moves-states.ts) put together with her clip timing, frame boxes and scale. Registered in
  * ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import { SPELLBLADE } from './design.js';
 import { CORE_MOVES } from './moves-core.js';
@@ -16,7 +16,7 @@ import { STATE_MOVES } from './moves-states.js';
  * wind-up frames stretch over the server's half-second wind-up); `cast` her role skills (Arcane
  * Blink, Mana Font) and the Elixir.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.8, windup: 0 },
   battle: { frames: 8, seconds: 0.9, windup: 0 },
   move: { frames: 8, seconds: 0.55, windup: 0 },

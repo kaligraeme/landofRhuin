@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { SKILLS, WEAPONS } from '../src/shared/content/classes.js';
-import type { ChibiClip, ClipTiming } from '../src/client/art/heroes/chibi/index.js';
-import { CHIBI_CLIPS, CHIBI_HEROES, SLOT_CLIPS } from '../src/client/art/heroes/chibi/index.js';
+import { HEROES, SKILLS, WEAPONS, weaponFor, type HeroId } from '../src/shared/content/classes.js';
+import type { ChibiClip, ClipTiming, PerClip } from '../src/client/art/heroes/chibi/index.js';
+import { CHIBI_CLIPS, CHIBI_HEROES, COMBO_CLIPS, SLOT_CLIPS } from '../src/client/art/heroes/chibi/index.js';
+import { heroArtId } from '../src/client/art/heroArt.js';
 import { actClip, actFrame, chibiClip, FORM_CLIPS, FORM_COLLAPSE, formShow, shownClip, type ChibiInput, type FormShowInput } from '../src/client/game/chibiState.js';
 
 /**
  * A fixed timing table, so the tests do not move when the painter retimes its clips. The flinch
  * takes longer than any hero's does today, so its window is seen to follow the clip's own time.
  */
-const T: Record<ChibiClip, ClipTiming> = {
+const T: PerClip<ClipTiming> = {
   idle: { frames: 6, seconds: 1.6, windup: 0 },
   battle: { frames: 6, seconds: 0.9, windup: 0 },
   move: { frames: 8, seconds: 0.6, windup: 0 },
   atk1: { frames: 7, seconds: 0.35, windup: 1 },
   atk2: { frames: 7, seconds: 0.35, windup: 1 },
   atk3: { frames: 9, seconds: 0.7, windup: 2 },
+  atk4: { frames: 8, seconds: 0.4, windup: 1 },
+  atk5: { frames: 10, seconds: 0.5, windup: 2 },
   special: { frames: 4, seconds: 1, windup: 0 },
   q: { frames: 8, seconds: 0.45, windup: 1 },
   e: { frames: 10, seconds: 0.55, windup: 1 },
@@ -102,9 +105,25 @@ describe('chibi attacks and skills', () => {
     expect(actClip({ k: 'atk', c: 0 })).toBe('atk1');
     expect(actClip({ k: 'atk', c: 1 })).toBe('atk2');
     expect(actClip({ k: 'atk', c: 2 })).toBe('atk3');
-    expect(actClip({ k: 'atk', c: 4 })).toBe('atk2');
+    expect(actClip({ k: 'atk', c: 3 })).toBe('atk4');
+    expect(actClip({ k: 'atk', c: 4 })).toBe('atk5');
+    expect(actClip({ k: 'atk', c: 5 })).toBe('atk1');
     expect(actClip({ k: 'atk' })).toBe('atk1');
     expect(clipAt({ act: { at: NOW, k: 'atk', d: 0, c: 2 } })).toBe('atk3');
+    expect(clipAt({ act: { at: NOW, k: 'atk', d: 0, c: 4 } })).toBe('atk5');
+    // A hero (or a form) whose combo has three hits has no clip for a fifth: the first stands in.
+    const { atk4: _4, atk5: _5, ...three } = T;
+    expect(clipAt({ timing: three, act: { at: NOW, k: 'atk', d: 0, c: 4 } })).toBe('atk1');
+  });
+
+  it('has a clip for every hit of every hero’s combo, played out before the next swing', () => {
+    for (const hero of Object.keys(HEROES) as HeroId[]) {
+      const { basic } = WEAPONS[weaponFor(hero)]!;
+      const art = CHIBI_HEROES[heroArtId(hero)]!;
+      const attacks = art.clips.filter((c) => COMBO_CLIPS.includes(c));
+      expect(attacks, hero).toEqual(COMBO_CLIPS.slice(0, basic.hits.length));
+      for (const clip of attacks) expect(art.timing[clip]!.seconds, `${hero} ${clip}`).toBeLessThanOrEqual(basic.interval);
+    }
   });
 
   it("plays each weapon skill its hotbar slot's clip, and role skills and items a cast", () => {
@@ -253,16 +272,16 @@ describe('chibi clip priority', () => {
   it("works with the painter's own timing for every clip", () => {
     const hero = CHIBI_HEROES['hero-dark-knight'];
     expect(hero).toBeDefined();
-    for (const clip of CHIBI_CLIPS) {
-      const t = hero!.timing[clip];
+    for (const clip of hero!.clips) {
+      const t = hero!.timing[clip]!;
       expect(t.frames).toBeGreaterThan(0);
       expect(t.windup).toBeLessThanOrEqual(t.frames);
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       for (let t = 0; t < 3; t += 0.05) {
         const pick = chibiClip({ ...input({ now: NOW + t, act: { at: NOW, k: 'atk', d: 0, c: i } }), timing: hero!.timing });
         expect(pick.frame).toBeGreaterThanOrEqual(0);
-        expect(pick.frame).toBeLessThan(hero!.timing[pick.clip].frames);
+        expect(pick.frame).toBeLessThan(hero!.timing[pick.clip]!.frames);
       }
     }
   });
@@ -270,7 +289,8 @@ describe('chibi clip priority', () => {
 
 describe('a hero who takes a form (the Flame Warden’s Firebeast)', () => {
   /** The Firebeast's own clip timing: different frame counts, so frames are seen to come from it. */
-  const F: Record<ChibiClip, ClipTiming> = { ...T, ult: { frames: 10, seconds: 0.8, windup: 1 }, cast: { frames: 6, seconds: 0.5, windup: 0 } };
+  const { atk4: _4, atk5: _5, ...three } = T;
+  const F: PerClip<ClipTiming> = { ...three, ult: { frames: 10, seconds: 0.8, windup: 1 }, cast: { frames: 6, seconds: 0.5, windup: 0 } };
   const START = NOW - 0.01;
   const shows = (over: Partial<FormShowInput>) => formShow({ now: NOW, seen: { id: 'firebeast', at: START, endedAt: null }, act: null, down: false, hero: T, form: F, emerge: 0.8, ...over });
 

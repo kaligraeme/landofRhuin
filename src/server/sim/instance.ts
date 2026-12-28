@@ -13,7 +13,7 @@ import type { DutyState, EntitySnap, EntitySpawn, GameEvent, GateInfo, InstanceS
 import { Rng } from '../../shared/rng.js';
 import { updateBot } from '../ai/botAI.js';
 import { generateDungeon, insideRoom, type DungeonPlan, type GatePlan, type RoomPlan } from '../dungeonGen.js';
-import { applyDamage, applyHeal, applyStatus, basicAttack, clearStatuses, counterBurst, dodge, finishCast, formEnded, getStatus, isStunned, speedOf, useSkill } from './combat.js';
+import { applyDamage, applyHeal, applyStatus, basicAttack, basicChain, chainStep, clearStatuses, counterBurst, dodge, finishCast, formEnded, getStatus, isStunned, speedOf, useSkill } from './combat.js';
 import { stepProjectiles } from './projectiles.js';
 import { updateMonster } from './monsterAI.js';
 import { aggroTable, fadeAggro } from './aggro.js';
@@ -929,7 +929,9 @@ export class Instance {
   meSnap(p: Player): MeSnap {
     const cds: Record<string, number> = {};
     for (const [id, at] of p.cooldowns) if (at > this.now) cds[id] = r2(at);
-    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain: p.chain, lock: r2(p.lockUntil) };
+    const chain = chainStep(this, p);
+    const held = chain > 0 && basicChain(p)?.combo;
+    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), lock: r2(p.lockUntil) };
   }
 
   /** Drops events without sending them (used by headless simulations). */

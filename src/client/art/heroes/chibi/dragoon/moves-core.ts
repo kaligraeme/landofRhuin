@@ -564,4 +564,4 @@ const atk3: ChibiPose[] = [
 ];
 
 /** The core clips' poses, by clip. */
-export const CORE_MOVES = { idle, battle, move, atk1, atk2, atk3 };
+export const CORE_MOVES = { idle, battle, move, atk1, atk2, atk3, atk4: atk1, atk5: atk3 };

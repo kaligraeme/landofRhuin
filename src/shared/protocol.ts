@@ -150,8 +150,10 @@ export interface MeSnap {
   cds: Record<string, number>;
   stamina: number;
   maxStamina: number;
-  /** Basic attack chain position (0-2). */
+  /** Which hit of the basic attack chain comes next, from 0. */
   chain: number;
+  /** Mid-combo: when the place in it is lost (server time) unless another hit lands first. */
+  hold?: number;
   lock: number;
 }
 

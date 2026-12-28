@@ -3,7 +3,7 @@
  * moves-states.ts) put together with his clip timing, frame boxes and scale. Registered in
  * ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import { DARK_KNIGHT } from './design.js';
 import { CORE_MOVES } from './moves-core.js';
@@ -14,13 +14,15 @@ import { STATE_MOVES } from './moves-states.js';
  * His clip timing (frame counts match his moves files). His weapon skills: `special` Parry, `q`
  * Stalwart Charge, `e` Eclipse, `r` Drain, `ult` Ruination; `cast` his role skills.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.6, windup: 0 },
   battle: { frames: 8, seconds: 0.9, windup: 0 },
   move: { frames: 8, seconds: 0.6, windup: 0 },
   atk1: { frames: 7, seconds: 0.36, windup: 1 },
   atk2: { frames: 7, seconds: 0.36, windup: 1 },
   atk3: { frames: 9, seconds: 0.62, windup: 2 },
+  atk4: { frames: 7, seconds: 0.36, windup: 1 },
+  atk5: { frames: 9, seconds: 0.62, windup: 2 },
   special: { frames: 5, seconds: 1, windup: 1 },
   q: { frames: 8, seconds: 0.45, windup: 1 },
   e: { frames: 10, seconds: 0.55, windup: 1 },

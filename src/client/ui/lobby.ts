@@ -207,9 +207,23 @@ export class LobbyView {
       const ids = weapon ? [weapon.basic.hits[0] as string, ...weapon.skills, ...role.roleSkills] : [];
       const chainName = (sid: string): string => `${SKILLS[sid]?.name.replace(/ I$/, '') ?? sid} chain`;
       const row = (sid: string, name: string, kind: string): HTMLElement => withTooltip(h('div', { class: 'skill-row' }, h('img', { src: skillIcon(sid), alt: '' }), h('div', null, h('div', { class: 'sname' }, name), h('div', { class: 'skind' }, kind))), () => skillTooltip(sid));
+      // The Tanks' and Duelists' combo is laid out hit by hit: each is a skill of its own.
+      const potency = (sid: string): number => SKILLS[sid]?.effects.reduce((n, e) => n + (e.kind === 'damage' ? e.potency : 0), 0) ?? 0;
+      const comboRow = (hits: string[]): HTMLElement =>
+        h(
+          'div',
+          { class: 'combo-row' },
+          h('div', { class: 'skind' }, 'Basic attack · hold LMB · land each hit to reach the next'),
+          h(
+            'div',
+            { class: 'combo-steps' },
+            hits.map((sid) => withTooltip(h('div', { class: 'combo-step', 'data-skill': sid }, h('img', { src: skillIcon(sid), alt: '' }), h('span', { class: 'sname' }, SKILLS[sid]?.name ?? sid), h('span', { class: 'potency' }, String(potency(sid)))), () => skillTooltip(sid))),
+          ),
+        );
       clear(
         this.skillsEl,
         ids.flatMap((sid, i) => {
+          if (i === 0 && weapon?.basic.combo) return [comboRow(weapon.basic.hits)];
           const key = HOTBAR_KEYS[i] ?? '';
           const kind = i === 0 ? 'Basic attack · hold LMB' : i < 6 ? `${HEROES[state.you.hero].name} · ${key}` : `Role skill · ${key}`;
           const rows = [row(sid, i === 0 ? chainName(sid) : (SKILLS[sid]?.name ?? sid), kind)];

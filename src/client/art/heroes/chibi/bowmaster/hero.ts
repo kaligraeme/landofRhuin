@@ -3,7 +3,7 @@
  * moves-states.ts) put together with her clip timing, frame boxes and scale. Registered in
  * ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiClip, ChibiHero, ClipTiming, PerClip } from '../index.js';
 import type { ChibiDesign } from '../design.js';
 import { chibiHero, paintChibi } from '../painter.js';
 import type { ChibiPose } from '../rig.js';
@@ -19,7 +19,7 @@ import { STATE_MOVES } from './moves-states.js';
  * Elixir. The basic attack has no server wind-up, so each Quick Arrow is loosed after a single
  * wind-up frame (0.06 s), close behind the game's own arrow.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.8, windup: 0 },
   battle: { frames: 8, seconds: 0.9, windup: 0 },
   move: { frames: 8, seconds: 0.55, windup: 0 },
@@ -38,7 +38,7 @@ const TIMING: Record<ChibiClip, ClipTiming> = {
   victory: { frames: 8, seconds: 1.6, windup: 0 },
 };
 
-const MOVES = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
+const MOVES: PerClip<readonly ChibiPose[]> = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
 
 /**
  * Clips painted with a variant of her design: the bow raised over her head for Volley, the snare
@@ -73,7 +73,9 @@ const BASE = chibiHero(BOWMASTER, MOVES, TIMING, FRAMES, 2 / 85, 85);
 export const BOWMASTER_HERO: ChibiHero = {
   ...BASE,
   paint: (clip, i, view) => {
-    const k = Math.max(0, Math.min(i, MOVES[clip].length - 1));
-    return paintChibi(FRAME_VARIANTS[clip]?.[k] ?? VARIANTS[clip] ?? BOWMASTER, MOVES[clip][k] as ChibiPose, view, FRAMES[view]);
+    const poses = MOVES[clip];
+    if (!poses?.length) throw new Error(`${BOWMASTER.id} has no clip ${clip}`);
+    const k = Math.max(0, Math.min(i, poses.length - 1));
+    return paintChibi(FRAME_VARIANTS[clip]?.[k] ?? VARIANTS[clip] ?? BOWMASTER, poses[k] as ChibiPose, view, FRAMES[view]);
   },
 };

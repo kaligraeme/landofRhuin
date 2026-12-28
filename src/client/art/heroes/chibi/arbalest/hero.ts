@@ -3,7 +3,7 @@
  * (moves-core.ts, moves-skills.ts, moves-states.ts, with his effects in effects.ts) put together
  * with his clip timing, frame boxes and scale. Registered in ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import { ARBALEST } from './design.js';
 import { CORE_MOVES } from './moves-core.js';
@@ -16,7 +16,7 @@ import { STATE_MOVES } from './moves-states.js';
  * `special` Piercing Bolt, `q` Explosive Bolt, `e` Tumble Shot, `r` Scattershot, `ult` Siege
  * Barrage; `cast` his role skills (Vault, Field Dressing) and the Elixir.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.8, windup: 0 },
   battle: { frames: 8, seconds: 1.2, windup: 0 },
   move: { frames: 8, seconds: 0.6, windup: 0 },

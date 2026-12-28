@@ -4,7 +4,7 @@
  * Flame Warden takes for his ultimate, not a hero of its own: the game draws it under the sprite
  * id `hero-firebeast` while the form lasts. Registered in ../index.ts.
  */
-import type { ChibiClip, ChibiHero, ClipTiming } from '../index.js';
+import type { ChibiClip, ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import type { ChibiPose, FxContext } from '../rig.js';
 import { FIRE_HOT, FIREBEAST, FLAME_TONES } from './design.js';
@@ -20,7 +20,7 @@ import { STATE_MOVES } from './moves-states.js';
  * the game plays them in its own time (game/chibiState.ts `formShow`: half of the form's emerge,
  * 0.4 s, and FORM_COLLAPSE, 0.45 s), which their `seconds` match.
  */
-const TIMING: Record<ChibiClip, ClipTiming> = {
+const TIMING: PerClip<ClipTiming> = {
   idle: { frames: 8, seconds: 1.4, windup: 0 },
   battle: { frames: 8, seconds: 0.8, windup: 0 },
   move: { frames: 8, seconds: 0.6, windup: 0 },
@@ -55,9 +55,9 @@ function lit(poses: readonly ChibiPose[]): ChibiPose[] {
   });
 }
 
-const MOVES: Record<ChibiClip, readonly ChibiPose[]> = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
-const POSES = {} as Record<ChibiClip, readonly ChibiPose[]>;
-for (const clip of Object.keys(TIMING) as ChibiClip[]) POSES[clip] = lit(MOVES[clip]);
+const MOVES: PerClip<readonly ChibiPose[]> = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
+const POSES = {} as PerClip<readonly ChibiPose[]>;
+for (const [clip, poses] of Object.entries(MOVES) as [ChibiClip, readonly ChibiPose[]][]) POSES[clip] = lit(poses);
 
 /**
  * Frames, each fitted round everything any of its clips paints with at least five pixels to spare

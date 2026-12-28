@@ -13,7 +13,8 @@
  * viewer than they are stays in front of them.
  */
 import { Canvas, INK, type Raster, type Vec } from '../paint.js';
-import type { ChibiClip, ChibiHero, ClipTiming, FrameBox } from './index.js';
+import { CHIBI_CLIPS, type ChibiClip, type PerClip } from './clips.js';
+import type { ChibiHero, ClipTiming, FrameBox } from './index.js';
 import { type ChibiDesign, type DrawItem, type Held, OFFHAND_TAG, type PieceContext, WEAPON_TAG } from './design.js';
 import { paintFx } from './fx.js';
 import { hairItems, paintHead } from './head.js';
@@ -340,7 +341,7 @@ function paintHand(ctx: PieceContext, d: ChibiDesign, arm: Limb, far: boolean): 
  * pixel) and how tall it stands (frame pixels, hair to soles). Every clip must have as many poses
  * as its timing has frames.
  */
-export function chibiHero(d: ChibiDesign, clips: Record<ChibiClip, readonly ChibiPose[]>, timing: Record<ChibiClip, ClipTiming>, frame: Record<ChibiView, FrameBox>, scale: number, height: number): ChibiHero {
+export function chibiHero(d: ChibiDesign, clips: PerClip<readonly ChibiPose[]>, timing: PerClip<ClipTiming>, frame: Record<ChibiView, FrameBox>, scale: number, height: number): ChibiHero {
   for (const [clip, t] of Object.entries(timing) as [ChibiClip, ClipTiming][]) {
     const n = clips[clip]?.length ?? 0;
     if (n !== t.frames) throw new Error(`${d.id}: ${clip} has ${n} poses for ${t.frames} frames`);
@@ -350,9 +351,14 @@ export function chibiHero(d: ChibiDesign, clips: Record<ChibiClip, readonly Chib
     frame,
     scale,
     height,
+    clips: CHIBI_CLIPS.filter((clip) => timing[clip]),
     timing,
     design: d,
     poses: clips,
-    paint: (clip, i, view) => paintChibi(d, clips[clip][Math.max(0, Math.min(i, clips[clip].length - 1))] as ChibiPose, view, frame[view]),
+    paint: (clip, i, view) => {
+      const poses = clips[clip];
+      if (!poses?.length) throw new Error(`${d.id} has no clip ${clip}`);
+      return paintChibi(d, poses[Math.max(0, Math.min(i, poses.length - 1))] as ChibiPose, view, frame[view]);
+    },
   };
 }

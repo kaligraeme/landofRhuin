@@ -55,17 +55,43 @@ describe('content', () => {
     expect(ROLES.tank.roleSkills).toContain('rallyingBulwark');
   });
 
-  it('every weapon has a three-hit chain and five skills, and every reference resolves', () => {
+  it('every weapon has a basic attack chain and five skills, and every reference resolves', () => {
     for (const role of Object.values(ROLES)) {
+      // The Tanks and the Duelists fight with five-hit combos; the Mages and the Rangers keep three-hit chains.
+      const close = role.id === 'tank' || role.id === 'melee';
       for (const w of role.heroes.map(weaponFor)) {
         const weapon = WEAPONS[w]!;
-        expect(weapon.basic.hits).toHaveLength(3);
+        expect(weapon.basic.hits).toHaveLength(close ? 5 : 3);
+        expect(!!weapon.basic.combo).toBe(close);
         expect(weapon.skills).toHaveLength(5);
         expect(weapon.skills.map((id) => SKILLS[id]!.slot)).toEqual(['special', 'q', 'e', 'r', 'ult']);
         expect(hotbarFor(role.id, w)).toHaveLength(10);
       }
     }
     for (const s of Object.values(SKILLS)) for (const e of s.effects) if (e.kind === 'status') expect(STATUSES[e.status], `${s.id} -> ${e.status}`).toBeDefined();
+  });
+
+  it('builds each combo from five skills of their own, from 150 potency up by 50 a hit', () => {
+    const names = (w: string) => WEAPONS[w]!.basic.hits.map((id) => SKILLS[id]!.name);
+    expect(names('tank_greatsword')).toEqual(['Heavy Slash', 'Spinning Slash', 'Kick-Slash', 'Cross Slash', 'Guillotine']);
+    expect(names('sword_shield')).toEqual(['Oath Slash', 'Rising Edge', 'Shield Bash', 'Halo Sweep', 'Dawnfall']);
+    expect(names('spear')).toEqual(['Lance Thrust', 'Rising Talon', 'Haft Sweep', 'Fang Flurry', 'Wyrmfall']);
+    expect(names('twin_blades')).toEqual(['Sabre Slash', 'Backhand Slash', 'Scissor Slash', 'Cyclone Slash', 'Twin Moons']);
+    expect(names('flame_sword')).toEqual(['Ember Slash', 'Searing Cut', 'Flare Thrust', 'Ring of Fire', 'Pyre Drop']);
+    const all = Object.values(SKILLS).map((s) => s.name);
+    for (const w of Object.values(WEAPONS).filter((x) => x.basic.combo)) {
+      const hits = w.basic.hits.map((id) => SKILLS[id]!);
+      expect(hits.map((s) => s.effects.find((e) => e.kind === 'damage')?.potency), w.name).toEqual([150, 200, 250, 300, 350]);
+      // The tooltip says what each hit is, and what landing it leads to.
+      hits.forEach((s, i) => {
+        expect(s.description).toContain(`Combo hit ${i + 1} of 5: potency ${150 + i * 50} `);
+        expect(s.description).toContain(hits[(i + 1) % 5]!.name);
+        // No name is used twice, and no icon looks like another on the same hotbar.
+        expect(all.filter((n) => n === s.name)).toHaveLength(1);
+      });
+      const glyphs = [...hits, ...w.skills.map((id) => SKILLS[id]!), ...ROLES[w.role].roleSkills.map((id) => SKILLS[id]!)].map((s) => s.glyph);
+      expect(new Set(glyphs).size, w.name).toBe(glyphs.length);
+    }
   });
 });
 
@@ -84,20 +110,87 @@ describe('action combat', () => {
     expect(melee.stats.damage).toBe(hit);
   });
 
-  it('holding attack runs the three-hit chain at the weapon’s pace', () => {
+  it('holding attack climbs the five-hit combo at the weapon’s pace, each hit stronger, then starts over', () => {
     const { inst, melee, dummy } = setup();
     melee.x = dummy.x - 2;
     melee.y = dummy.y;
     melee.aim = { x: dummy.x, y: dummy.y };
     melee.attacking = true;
-    const hits: string[] = [];
-    for (let i = 0; i < 60; i++) {
+    const hits: { n: string; at: number; potency: number }[] = [];
+    for (let i = 0; i < 6 * 20; i++) {
       inst.tick();
-      for (const ev of inst.drainEvents()) if (ev.e === 'dmg' && ev.s === melee.id && ev.n) hits.push(ev.n);
+      for (const ev of inst.drainEvents()) {
+        if (ev.e === 'dmg' && ev.s === melee.id && ev.n) hits.push({ n: ev.n, at: inst.now, potency: ev.v / (ev.c ? 1.5 : 1) / (ROLES.melee.power / 100) });
+      }
     }
-    // 3 seconds at 0.8s per swing.
-    expect(hits.length).toBeGreaterThanOrEqual(3);
-    expect(hits.slice(0, 3)).toEqual(['Twin Slash I', 'Twin Slash II', 'Twin Slash III']);
+    expect(hits.map((x) => x.n).slice(0, 6)).toEqual(['Sabre Slash', 'Backhand Slash', 'Scissor Slash', 'Cyclone Slash', 'Twin Moons', 'Sabre Slash']);
+    [150, 200, 250, 300, 350, 150].forEach((p, i) => {
+      expect(hits[i]!.potency, hits[i]!.n).toBeGreaterThan(p * 0.94);
+      expect(hits[i]!.potency, hits[i]!.n).toBeLessThan(p * 1.06);
+      if (i) expect(hits[i]!.at - hits[i - 1]!.at).toBeCloseTo(WEAPONS.twin_blades!.basic.interval, 1);
+    });
+  });
+
+  it('moves a combo on only when a hit lands: a miss keeps its place, and three seconds without a hit lose it', () => {
+    const { inst, melee, dummy } = setup();
+    // Alone with the dummy: nothing else for a swing to land on.
+    for (const id of [...inst.monsters.keys()]) if (id !== dummy.id) inst.monsters.delete(id);
+    melee.x = dummy.x - 2;
+    melee.y = dummy.y;
+    const toward = { x: dummy.x, y: dummy.y };
+    const away = { x: melee.x - 5, y: melee.y };
+    /** Swings once at `aim` and says which hit it was. */
+    const swing = (aim: { x: number; y: number }): number | undefined => {
+      melee.aim = aim;
+      melee.basicReadyAt = 0;
+      inst.drainEvents();
+      basicAttack(inst, melee);
+      return inst.drainEvents().flatMap((ev) => (ev.e === 'act' && ev.i === melee.id ? [ev.c] : []))[0];
+    };
+    const mine = () => inst.meSnap(melee)!;
+    expect(mine().hold).toBeUndefined();
+    // The first swing misses, twice: still the first hit.
+    expect([swing(away), swing(away), swing(toward)]).toEqual([0, 0, 0]);
+    // It landed: the second comes next, and stays next through any number of misses.
+    expect(mine()).toMatchObject({ chain: 1, hold: expect.closeTo(inst.now + 3, 1) });
+    expect([swing(away), swing(away), swing(toward)]).toEqual([1, 1, 1]);
+    // A miss does not extend the time the place is held.
+    const landed = inst.now;
+    inst.now += 2;
+    expect(swing(away)).toBe(2);
+    expect(mine().hold).toBeCloseTo(landed + 3, 1);
+    inst.now += 0.9;
+    expect(mine().chain).toBe(2);
+    inst.now += 0.2;
+    expect(mine()).toMatchObject({ chain: 0 });
+    expect(mine().hold).toBeUndefined();
+    expect(swing(toward)).toBe(0);
+    // Foes no blow can hurt do not move it on either.
+    applyStatus(inst, dummy, 'evasion', 5, dummy.id);
+    expect([swing(toward), swing(toward)]).toEqual([1, 1]);
+  });
+
+  it('keeps a combo’s place through other skills and a dodge roll', () => {
+    const { inst, melee, dummy } = setup();
+    melee.x = dummy.x - 2;
+    melee.y = dummy.y;
+    melee.aim = { x: dummy.x, y: dummy.y };
+    basicAttack(inst, melee);
+    basicAttack(inst, melee);
+    expect(melee.chain).toBe(2);
+    expect(useSkill(inst, melee, 'risingSlash', melee.aim)).toBeNull();
+    run(inst, 0.5);
+    expect(dodge(inst, melee, 0, 1)).toBeNull();
+    run(inst, 0.5);
+    expect(inst.meSnap(melee)!.chain).toBe(2);
+  });
+
+  it('three-hit chains move on with every swing, landed or not', () => {
+    const { inst, ranger, dummy } = setup();
+    ranger.aim = { x: dummy.x, y: dummy.y };
+    inst.drainEvents();
+    for (let i = 0; i < 4; i++) basicAttack(inst, ranger);
+    expect(inst.drainEvents().flatMap((ev) => (ev.e === 'act' && ev.i === ranger.id ? [ev.c] : []))).toEqual([0, 1, 2, 0]);
   });
 
   it('projectiles fly to the target, and walls stop them', () => {
@@ -413,14 +506,14 @@ describe('animation events', () => {
     const acts = () => inst.drainEvents().filter((ev): ev is Extract<GameEvent, { e: 'act' }> => ev.e === 'act' && ev.i === tank.id);
     tank.aim = { x: dummy.x, y: dummy.y };
     inst.drainEvents();
-    // The greatsword's three-hit combo, then round again.
+    // The greatsword's five-hit combo, then round again.
     const hits: (number | undefined)[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       basicAttack(inst, tank);
       hits.push(...acts().map((a) => a.c));
       inst.now += 0.5;
     }
-    expect(hits).toEqual([0, 1, 2, 0]);
+    expect(hits).toEqual([0, 1, 2, 3, 4, 0]);
     // A pause long enough to drop the combo starts it over.
     basicAttack(inst, tank);
     inst.now += 5;

@@ -55,7 +55,7 @@ const transform = (inst: Instance, warden: Player, dummy: Monster): void => {
   expect(formOf(warden)?.name).toBe('Firebeast');
 };
 
-const reach = (d: Delivery): number => (d.kind === 'arc' ? d.radius : d.kind === 'thrust' ? d.length : 0);
+const reach = (d: Delivery): number => (d.kind === 'arc' ? d.radius : d.kind === 'thrust' ? d.length : d.kind === 'self' ? d.radius : 0);
 
 describe('the Flame Warden’s kit', () => {
   it('is the third Duelist: an Ember Blade with the quickest, shortest cuts and five fire skills', () => {
@@ -65,17 +65,14 @@ describe('the Flame Warden’s kit', () => {
     expect(blade).toMatchObject({ name: 'Ember Blade', role: 'melee', ranged: false });
     expect(hotbarFor('melee', 'flame_sword')).toEqual(['flame_sword.basic1', 'blazingCrescent', 'flashfire', 'infernoBurst', 'kindle', 'firebeast', 'bloodrush', 'secondWind', 'elixir', 'dodge']);
 
-    // Ember Slash I, II, III: short arcs, the third wider, swung faster than any other Duelist's.
+    // Five short blows, swung faster than any other Duelist's: two cuts, a thrust, a ring and a wide drop.
     const hits = blade.basic.hits.map((id) => SKILLS[id]!);
-    expect(hits.map((s) => s.name)).toEqual(['Ember Slash I', 'Ember Slash II', 'Ember Slash III']);
-    for (const s of hits) {
-      expect(s.delivery.kind).toBe('arc');
-      expect(reach(s.delivery)).toBeGreaterThanOrEqual(2.4);
-      expect(reach(s.delivery)).toBeLessThanOrEqual(2.8);
+    expect(hits.map((x) => [x.name, x.delivery.kind])).toEqual([['Ember Slash', 'arc'], ['Searing Cut', 'arc'], ['Flare Thrust', 'thrust'], ['Ring of Fire', 'self'], ['Pyre Drop', 'arc']]);
+    for (const x of hits) {
+      expect(reach(x.delivery)).toBeGreaterThanOrEqual(2.4);
+      expect(reach(x.delivery)).toBeLessThanOrEqual(2.9);
     }
-    const [first, , third] = hits.map((s) => s.delivery as Extract<Delivery, { kind: 'arc' }>);
-    expect(third!.angle).toBeGreaterThan(first!.angle);
-    expect(blade.basic.interval).toBeCloseTo(0.4);
+    expect(blade.basic.interval).toBeCloseTo(0.65);
     const others = ROLES.melee.heroes.filter((h) => h !== 'flameWarden').map((h) => WEAPONS[weaponFor(h)]!);
     for (const w of others) {
       expect(blade.basic.interval, w.name).toBeLessThan(w.basic.interval);
@@ -139,10 +136,11 @@ describe('the Flame Warden’s kit', () => {
 
   it('Kindle quickens the Ember Blade and sets every foe it strikes alight', () => {
     const { inst, warden, dummy } = setup();
+    const cuts = new Set(WEAPONS.flame_sword!.basic.hits.map((id) => SKILLS[id]!.name));
     const swings = (): number => {
       let n = 0;
       warden.attacking = true;
-      run(inst, 4, (ev) => ev.e === 'dmg' && ev.s === warden.id && ev.n?.startsWith('Ember Slash') && n++);
+      run(inst, 6, (ev) => ev.e === 'dmg' && ev.s === warden.id && ev.t === dummy.id && cuts.has(ev.n ?? '') && n++);
       warden.attacking = false;
       run(inst, 1.5);
       return n;
@@ -213,7 +211,7 @@ describe('the Firebeast', () => {
   it('claws at potency 1000 every 0.45 seconds, whatever Kindle says, and Bloodrush still raises them', () => {
     const { inst, warden, dummy } = setup();
     // Beyond the Ember Blade's reach, inside the claws'.
-    warden.x = dummy.x - dummy.radius - warden.radius - 2.9;
+    warden.x = dummy.x - dummy.radius - warden.radius - 2.95;
     warden.y = dummy.y;
     warden.aim = { x: dummy.x, y: dummy.y };
     const ember = WEAPONS.flame_sword!.basic.hits.map((id) => SKILLS[id]!.delivery).map(reach);

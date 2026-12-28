@@ -8,7 +8,7 @@
  * victory play once and hold their last frame; the combo, the skills and the flinch play once.
  */
 import { SKILLS } from '../../shared/content/classes.js';
-import { COMBO_CLIPS, SLOT_CLIPS, type ChibiClip, type ClipTiming } from '../art/heroes/chibi/index.js';
+import { COMBO_CLIPS, SLOT_CLIPS, type ChibiClip, type ClipTiming, type PerClip } from '../art/heroes/chibi/index.js';
 
 /** Below this share of their health a hero drops to one knee. */
 export const KNEEL_BELOW = 0.25;
@@ -25,7 +25,7 @@ export interface ChibiAct {
 }
 
 export interface ChibiInput {
-  timing: Readonly<Record<ChibiClip, ClipTiming>>;
+  timing: Readonly<PerClip<ClipTiming>>;
   /** The client clock (seconds); every other time is on the same clock. */
   now: number;
   /** The entity id: staggers the loops so a party does not breathe in step. */
@@ -109,8 +109,10 @@ export function chibiClip(input: ChibiInput): ChibiPick {
   const { timing: T, now } = input;
   if (input.down) return { clip: 'ko', frame: held(T.ko, input.downAt === null ? null : now - input.downAt) };
   if (input.act) {
-    const clip = actClip(input.act);
-    const frame = actFrame(T[clip], now - input.act.at, input.act.d);
+    const named = actClip(input.act);
+    // A hit past the end of a hero's own combo (none has one today) shows the first.
+    const clip = T[named] ? named : 'atk1';
+    const frame = actFrame(T[clip] ?? T.atk1, now - input.act.at, input.act.d);
     if (frame !== null) return { clip, frame };
   }
   if (input.rolling || input.moving) return { clip: 'move', frame: stride(T.move, input.phase) };
@@ -144,8 +146,8 @@ export interface FormShowInput {
   act: ChibiAct | null;
   down: boolean;
   /** The hero's clip timing, and the form's (null until the form's chibi is painted). */
-  hero: Readonly<Record<ChibiClip, ClipTiming>>;
-  form: Readonly<Record<ChibiClip, ClipTiming>> | null;
+  hero: Readonly<PerClip<ClipTiming>>;
+  form: Readonly<PerClip<ClipTiming>> | null;
   /**
    * Seconds the form takes to take shape (FormDef.emerge): flames engulf the hero in the first
    * half (the hero's `ult`), the form emerges in the second (the form's `ult`).
@@ -200,9 +202,10 @@ export function formShow(input: FormShowInput): FormShow {
 /**
  * The clips a form ever shows (see `formShow`): it stands, runs and strikes with its own combo,
  * emerges in its `ult`, collapses in its `cast` and cheers a cleared dungeon, but takes no skills
- * and never flinches, kneels or falls, so the game paints only these (sprites.ts).
+ * and never flinches, kneels or falls, so the game paints only these (sprites.ts). A form's combo
+ * has three hits.
  */
-export const FORM_CLIPS: readonly ChibiClip[] = ['idle', 'battle', 'move', ...COMBO_CLIPS, 'ult', 'cast', 'victory'];
+export const FORM_CLIPS: readonly ChibiClip[] = ['idle', 'battle', 'move', 'atk1', 'atk2', 'atk3', 'ult', 'cast', 'victory'];
 
 /**
  * The clip and frame a hero shows, given how their form shows now (`formShow`, or null for a hero

@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { CHIBI_CLIPS, CHIBI_HEROES, CHIBI_VIEWS, type ChibiClip } from '../src/client/art/heroes/chibi/index.js';
+import { CHIBI_HEROES, CHIBI_VIEWS, type ChibiClip } from '../src/client/art/heroes/chibi/index.js';
 import type { Raster } from '../src/client/art/heroes/paint.js';
 
 const FLOOR = [34, 31, 28];
@@ -57,12 +57,13 @@ if (!hero) throw new Error(`${heroId} is not a chibi hero (see CHIBI_HEROES)`);
 const out = option('out', join(tmpdir(), 'chibi-sheets'));
 const scale = Number(option('scale', '3'));
 const named = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !all[i - 1]?.startsWith('--'));
-const clips = named.length ? (named as ChibiClip[]) : [...CHIBI_CLIPS];
+const clips = named.length ? (named as ChibiClip[]) : hero.clips;
 mkdirSync(out, { recursive: true });
 
 for (const clip of clips) {
-  if (!hero.timing[clip]) throw new Error(`no clip ${clip}: the clips are ${CHIBI_CLIPS.join(', ')}`);
-  const rows = CHIBI_VIEWS.map((view) => Array.from({ length: hero.timing[clip].frames }, (_, i) => ({ r: hero.paint(clip, i, view), box: hero.frame[view] })));
+  const timing = hero.timing[clip];
+  if (!timing) throw new Error(`no clip ${clip}: the clips are ${hero.clips.join(', ')}`);
+  const rows = CHIBI_VIEWS.map((view) => Array.from({ length: timing.frames }, (_, i) => ({ r: hero.paint(clip, i, view), box: hero.frame[view] })));
   // One window for every frame, placed by the ground point: as far as any frame reaches from it.
   let left = 0;
   let right = 0;
@@ -106,5 +107,5 @@ for (const clip of clips) {
   );
   const path = join(out, `${heroId}-${clip}.png`);
   writePng(path, W, H, rgb);
-  console.log(`${clip}: ${hero.timing[clip].frames} frames -> ${path}`);
+  console.log(`${clip}: ${timing.frames} frames -> ${path}`);
 }

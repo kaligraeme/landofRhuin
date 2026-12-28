@@ -13,7 +13,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { CHIBI_CLIPS, CHIBI_HEROES, CHIBI_VIEWS, type ChibiHero } from '../src/client/art/heroes/chibi/index.js';
+import { CHIBI_HEROES, CHIBI_VIEWS, type ChibiHero } from '../src/client/art/heroes/chibi/index.js';
 import type { Raster } from '../src/client/art/heroes/paint.js';
 
 const FILE = new URL('./chibi-frames.json', import.meta.url);
@@ -44,9 +44,9 @@ function checksum(r: Raster): string {
 /** Every frame of a hero, painted and summed, keyed as in the file. */
 function paintAll(hero: ChibiHero): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const clip of CHIBI_CLIPS) {
+  for (const clip of hero.clips) {
     for (const view of CHIBI_VIEWS) {
-      out[`${clip}/${view}`] = Array.from({ length: hero.timing[clip].frames }, (_, i) => checksum(hero.paint(clip, i, view))).join(' ');
+      out[`${clip}/${view}`] = Array.from({ length: hero.timing[clip]!.frames }, (_, i) => checksum(hero.paint(clip, i, view))).join(' ');
     }
   }
   return out;
