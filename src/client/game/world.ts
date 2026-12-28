@@ -33,7 +33,7 @@ export interface Act {
   d: number;
   /** The skill used. */
   s?: string;
-  /** Which hit of the basic attack's combo (0-2). */
+  /** Which hit of the basic attack's combo, from 0. */
   c?: number;
 }
 

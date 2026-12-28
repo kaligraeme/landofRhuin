@@ -259,7 +259,8 @@ const sparse = (o: Outline): Outline => {
 };
 
 /** The kite shield's outline: about 48 px tall and 25 wide, a long tapering point below. */
-const KITE: Outline = sparse(sparse(heaterOutline({ w: 12.5, top: 15, bottom: -31, waist: 0.22, arch: 1.6, belly: 1.35 })));
+const KITE_SHAPE = { w: 12.5, top: 15, bottom: -31, waist: 0.22, arch: 1.6, belly: 1.35 };
+const KITE: Outline = sparse(sparse(heaterOutline(KITE_SHAPE)));
 /**
  * A thin gold line inset inside the rim: a ring, the space between two smaller copies of the
  * outline (one point list running round the outer copy and then the inner, so the emblem's
@@ -470,4 +471,4 @@ const GUARDIAN: ChibiDesign = {
   aura: { core: hex('#ffbe3a'), edge: hex('#e8962c'), hot: hex('#ffffff') },
 };
 
-export { GUARDIAN, KITE };
+export { GUARDIAN, KITE, KITE_SHAPE };

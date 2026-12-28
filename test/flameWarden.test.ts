@@ -12,6 +12,7 @@ import { TAKE_BACK } from '../src/server/ai/botAI.js';
 import type { Monster, Player } from '../src/server/sim/types.js';
 import { FORMS, HEROES, hotbarFor, ROLES, SKILLS, WEAPONS, weaponFor, type Delivery } from '../src/shared/content/classes.js';
 import type { AbilityDef } from '../src/shared/content/monsters.js';
+import { PLAYER_RADIUS } from '../src/shared/constants.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
 import type { GameEvent } from '../src/shared/protocol.js';
 
@@ -55,7 +56,8 @@ const transform = (inst: Instance, warden: Player, dummy: Monster): void => {
   expect(formOf(warden)?.name).toBe('Firebeast');
 };
 
-const reach = (d: Delivery): number => (d.kind === 'arc' ? d.radius : d.kind === 'thrust' ? d.length : d.kind === 'self' ? d.radius : 0);
+/** How far from the hero's centre a blow reaches; an arc's radius starts at the hero's edge. */
+const reach = (d: Delivery): number => (d.kind === 'arc' ? d.radius + PLAYER_RADIUS : d.kind === 'thrust' ? d.length : d.kind === 'self' ? d.radius : 0);
 
 describe('the Flame Warden’s kit', () => {
   it('is the third Duelist: an Ember Blade with the quickest, shortest cuts and five fire skills', () => {
@@ -69,8 +71,8 @@ describe('the Flame Warden’s kit', () => {
     const hits = blade.basic.hits.map((id) => SKILLS[id]!);
     expect(hits.map((x) => [x.name, x.delivery.kind])).toEqual([['Ember Slash', 'arc'], ['Searing Cut', 'arc'], ['Flare Thrust', 'thrust'], ['Ring of Fire', 'self'], ['Pyre Drop', 'arc']]);
     for (const x of hits) {
-      expect(reach(x.delivery)).toBeGreaterThanOrEqual(2.4);
-      expect(reach(x.delivery)).toBeLessThanOrEqual(2.9);
+      expect(reach(x.delivery)).toBeGreaterThanOrEqual(2.8);
+      expect(reach(x.delivery)).toBeLessThanOrEqual(3.2);
     }
     expect(blade.basic.interval).toBeCloseTo(0.65);
     const others = ROLES.melee.heroes.filter((h) => h !== 'flameWarden').map((h) => WEAPONS[weaponFor(h)]!);
@@ -215,7 +217,7 @@ describe('the Firebeast', () => {
     warden.y = dummy.y;
     warden.aim = { x: dummy.x, y: dummy.y };
     const ember = WEAPONS.flame_sword!.basic.hits.map((id) => SKILLS[id]!.delivery).map(reach);
-    expect(Math.max(...ember) + warden.radius).toBeLessThan(dummy.x - warden.x - dummy.radius);
+    expect(Math.max(...ember)).toBeLessThan(dummy.x - warden.x - dummy.radius);
     applyStatus(inst, warden, 'kindle', 30, warden.id);
     const power = ROLES.melee.power / 100;
     const claws: { at: number; name: string; v: number; crit: boolean }[] = [];

@@ -1895,6 +1895,13 @@ select {
   }
 }
 
+/* Too narrow for the log beside the hotbar: it goes above the bars instead. */
+@media (max-width: 1123px) {
+  .log {
+    bottom: 112px;
+  }
+}
+
 /* Music: a toggle and a volume slider on the title, the lobby bar and the dungeon HUD. */
 .music-control {
   display: inline-flex;

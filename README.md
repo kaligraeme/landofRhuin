@@ -109,8 +109,8 @@ The Sage's Staff is the party's healer. An AI companion filling the Mage slot is
 (unless the server is started with `--companions` naming another Mage, which comes first); the other
 AI companions play any of their role's heroes. A party without a Staff gets the *Ward of Rhuin*: 15% less damage taken and a slow heal in combat.
 
-In AI-only test runs, Duelists deal about 1,500 damage per second (the Flame Warden about 1,900),
-Rangers about 1,150, Mages about 700 and Tanks 550 (Guardian) to 700 (Dark Knight).
+In AI-only test runs, Duelists deal about 1,600 damage per second (the Flame Warden nearly 2,000),
+Rangers about 1,100, Mages about 700 and Tanks 550 (Guardian) to 750 (Dark Knight).
 
 ### Five-hit combos
 
@@ -120,19 +120,19 @@ round to the first again.
 
 | Hero | 1 · 150 | 2 · 200 | 3 · 250 | 4 · 300 | 5 · 350 | A swing every |
 | --- | --- | --- | --- | --- | --- | --- |
-| Dark Knight | Heavy Slash (sweep, 3.2) | Spinning Slash (all around, 3.6) | Kick-Slash (sweep, 3.2) | Cross Slash (wide sweep, 3.4) | Guillotine (line, 4.4) | 1.05s |
-| Guardian | Oath Slash (sweep, 2.9) | Rising Edge (sweep, 2.9) | Shield Bash (line, 3.4) | Halo Sweep (all around, 3.4) | Dawnfall (sweep, 3.2) | 1.0s |
-| Dragoon | Lance Thrust (line, 3.8) | Rising Talon (sweep, 3.6) | Haft Sweep (wide sweep, 3.6) | Fang Flurry (line, 4.4) | Wyrmfall (line, 4.8) | 0.8s |
-| Blademaster | Sabre Slash (sweep, 3.4) | Backhand Slash (sweep, 3.4) | Scissor Slash (sweep, 3.4) | Cyclone Slash (all around, 3.8) | Twin Moons (sweep, 3.7) | 0.9s |
-| Flame Warden | Ember Slash (sweep, 2.4) | Searing Cut (sweep, 2.4) | Flare Thrust (line, 2.9) | Ring of Fire (all around, 2.8) | Pyre Drop (wide sweep, 2.8) | 0.65s |
+| Dark Knight | Heavy Slash (sweep, 3.6) | Spinning Slash (all around, 3.6) | Kick-Slash (sweep, 3.6) | Cross Slash (wide sweep, 3.8) | Guillotine (line, 4.4) | 1.05s |
+| Guardian | Oath Slash (sweep, 3.3) | Rising Edge (sweep, 3.3) | Shield Bash (line, 3.4) | Halo Sweep (all around, 3.4) | Dawnfall (sweep, 3.6) | 1.05s |
+| Dragoon | Lance Thrust (line, 3.8) | Rising Talon (sweep, 4) | Haft Sweep (wide sweep, 4) | Fang Flurry (line, 4.4) | Wyrmfall (line, 4.8) | 0.8s |
+| Blademaster | Sabre Slash (sweep, 3.8) | Backhand Slash (sweep, 3.8) | Scissor Slash (sweep, 3.8) | Cyclone Slash (all around, 3.8) | Twin Moons (sweep, 4.1) | 0.9s |
+| Flame Warden | Ember Slash (sweep, 2.8) | Searing Cut (sweep, 2.8) | Flare Thrust (line, 2.9) | Ring of Fire (all around, 2.8) | Pyre Drop (wide sweep, 3.2) | 0.65s |
 
-The numbers in brackets are tiles.
+The numbers in brackets are tiles, measured from the hero's centre.
 
 - **Only a hit that lands moves the combo on.** If a swing strikes nothing, the next one is the same
   hit again, so a miss costs time but not your place.
-- **Your place is held for 3 seconds** after the last hit that landed, whatever else you do: use a
-  skill, dodge out of a telegraph, step to the next foe, then go on from where you were. After that
-  the combo starts over.
+- **Your place is held for 3 seconds** after the last combo hit that landed, whatever else you do:
+  use a skill, dodge out of a telegraph, step to the next foe, then go on from where you were. After
+  that the combo starts over.
 - **The left-click slot shows the hit that comes next**, a pip for each hit landed on the way to it,
   and a line that runs down as the 3 seconds do.
 
@@ -146,8 +146,8 @@ The Mages' and the Rangers' three-hit chains, and the Firebeast's claws, move on
 ### The Flame Warden and the Firebeast
 
 The third Duelist is a fast, aggressive glass cannon. His five-hit combo is the quickest of
-any Duelist (a blow every 0.65s) and the shortest: 2.4 to 2.9 tiles, where the Dragoon's reaches
-3.6 to 4.8 and the Blademaster's 3.4 to 3.8. He is the Duelist with the most
+any Duelist (a blow every 0.65s) and the shortest: 2.8 to 3.2 tiles, where the Dragoon's reaches
+3.8 to 4.8 and the Blademaster's 3.8 to 4.1. He is the Duelist with the most
 sustained damage, and he pays for it by standing closest to what he fights.
 
 His ultimate, **Firebeast** (F, a 90-second cooldown), engulfs him in flame: for 5 seconds he *is*
@@ -191,18 +191,24 @@ What the sims show, with AI parties in the same 128 dungeons for each Duelist (6
 a Guardian–Sage–Bowmaster party and a Dark Knight–Sage–Arbalest one):
 
 - Against a training dummy for two minutes, without his ultimate, the Flame Warden deals about
-  1,600 damage per second to the Dragoon's 1,350 and the Blademaster's 1,300; with it, about 2,250
-  to their 1,500. Against a pack of four his short reach tells: about 2,400 (4,100 with the
-  Firebeast), behind the Dragoon's 2,750 and far behind the Blademaster's sweeping 4,950.
-- Over whole dungeons he deals about 1,900 damage per second (1,917 and 1,868 in the two parties)
-  to the Dragoon's 1,450 to 1,500 and the Blademaster's 1,500 to 1,550, about a quarter more, and
-  every party clears every dungeon, his a little faster (about 12:20, against 12:50 to 14:10). The
-  Firebeast comes out about nine times a run and deals about a fifth of his damage.
-- He falls about as often as the other Duelists: 0.6 times a run (0.55 and 0.69 in the two
-  parties), against the Dragoon's 0.7 (0.45 and 1.03) and the Blademaster's 0.5 (0.39 and 0.63).
-  What kills him is what kills them: spread markers (31 of his 79 deaths), routine blows, ground
-  areas and raid-wide blasts. Seven came within three seconds of a form
-  ending, none of them a tank-buster.
+  1,750 damage per second to the Dragoon's 1,500 and the Blademaster's 1,350. Against four dummies
+  bunched together he deals about 3,900 (5,300 with the Firebeast) to the Dragoon's 3,750 and the
+  Blademaster's sweeping 5,250.
+- Over whole dungeons he deals about 1,975 damage per second (1,983 and 1,968 in the two parties)
+  to the Dragoon's 1,600 to 1,650 and the Blademaster's 1,550 to 1,600, about a quarter more, and
+  every party clears every dungeon, his a little faster (about 12:20, against 12:40 to 13:10). The
+  Firebeast comes out about eight times a run and deals about a fifth of his damage.
+- He falls 0.7 times a run (0.55 and 0.94 in the two parties), against the Dragoon's 0.4 (0.23 and
+  0.52) and the Blademaster's 0.5 (0.31 and 0.69). His party wipes 0.09 times a run with the
+  Guardian, against 0.06 and 0.05 for theirs, and 0.59 with the Dark Knight, against 0.39 and 0.33.
+- Alone against a pack of three with no Tank, he wins every time with the Firebeast ready, and falls
+  like any Duelist with it on cooldown.
+
+These were measured before the five-hit combos, with the three-hit ones the Duelists had then:
+
+- What killed him was what killed the others: spread markers (31 of his 79 deaths), routine blows,
+  ground areas and raid-wide blasts. Seven came within three seconds of a form ending, none of them
+  a tank-buster.
 - Busters used to be what killed him: about once a run, two in three of his deaths. An AI Tank
   charging to brace against a buster dragged it onto the Duelists behind the boss (0.7 to 0.8 deaths
   a run for him and the Blademaster, 0.25 for the Dragoon, whose reach keeps him further back); it
@@ -210,14 +216,14 @@ a Guardian–Sage–Bowmaster party and a Dark Knight–Sage–Arbalest one):
   them, which cost him 0.3 deaths a run (the others 0.1), many of them from a boss his claws held on
   him past the Firebeast; now they roll through it as it lands. Those two fixes took his deaths from
   1.6 a run to 0.6, the Blademaster's from 1.5 to 0.5 and the Dragoon's from 0.9 to 0.7.
-- The rest of his party pays a little for his claws in the Guardian's party: the others fall 0.9
+- The rest of his party paid a little for his claws in the Guardian's party: the others fell 0.9
   times a run with him, against 0.6 with the Dragoon and 0.4 with the Blademaster, and the party
-  wipes 0.19 times a run against 0.14 and 0.05. The extra deaths are mostly the Mage and the Tank
+  wiped 0.19 times a run against 0.14 and 0.05. The extra deaths were mostly the Mage and the Tank
   falling to routine blows (20 in 64 runs, against 6 with the Dragoon), which fits the monsters
-  the claws held coming back from the Firebeast all at once. In the Dark Knight's party he sits
+  the claws held coming back from the Firebeast all at once. In the Dark Knight's party he sat
   between the two (others 1.5 a run against 2.2 and 1.1, wipes 0.33 against 0.59 and 0.27).
-  Halving the claws' aggro brings the Guardian's party down to 0.6 and 0.08 for the same damage,
-  but does nothing for the Dark Knight's (1.6 and 0.38), so the claws keep their full aggro.
+  Halving the claws' aggro brought the Guardian's party down to 0.6 and 0.08 for the same damage,
+  but did nothing for the Dark Knight's (1.6 and 0.38), so the claws keep their full aggro.
 - These counts are noisy. The two halves of the same 64 seeds can differ twofold for deaths and
   wipes (the others in the Blademaster's Dark Knight party: 0.75 and 1.41 deaths a run), so a
   difference of less than about half is not to be trusted, and 16 seeds are far too few to tune by.
@@ -226,8 +232,6 @@ a Guardian–Sage–Bowmaster party and a Dark Knight–Sage–Arbalest one):
   follow it: the others in the Guardian's party fell 0.7 times a run at 60 seconds, 0.9 at 90 and
   0.2 at 120, and in the Dark Knight's 2.0, 1.4 and 1.6. 90 keeps him about a quarter ahead of the
   other Duelists.
-- Alone against a pack of three with no Tank, he wins every time with the Firebeast ready, and falls
-  like any Duelist with it on cooldown.
 
 ## Aggro and teamwork
 
@@ -265,8 +269,8 @@ What that means in a fight:
   fairer fight: the Blademaster beats it about half the time, other damage dealers now and then,
   and the Sage can hold out for a minute by healing.
 - A Tank lasts far longer: about 11 seconds standing still, and much longer fighting.
-- Alone against a wave of five, the Dark Knight falls in 19 to 27 seconds and the Guardian in 30
-  to 50. A Guardian who outlasts one wave falls to the next. With the Staff healer behind them,
+- Alone against a wave of five, the Dark Knight falls in 18 to 27 seconds and the Guardian mostly in
+  30 to 50. A Guardian outlasts about one wave in five alone, and falls to the next. With the Staff healer behind them,
   both clear wave after wave and usually end each one above three-quarters health.
 
 Reading aggro on screen:

@@ -14,7 +14,7 @@ import { STATE_MOVES } from './moves-states.js';
 /**
  * Her clip timing (frame counts match her moves files). The basic attack's five hits: `atk1` Sabre
  * Slash, `atk2` Backhand Slash, `atk3` Scissor Slash, `atk4` Cyclone Slash and `atk5` Twin Moons,
- * the finisher. A swing comes every 0.9 s, less with haste, so none takes longer than 0.56 s, its
+ * the finisher. A swing comes every 0.9 s, so none takes longer than 0.56 s, its
  * wind-up frames (0.06 s each) included. Her weapon skills: `special` Rising Slash, `q` Whirlwind,
  * `e` Blademaster's Lunge, `r` Executioner (its three wind-up frames stretch over the server's
  * 0.4 s wind-up), `ult` Cataclysm Blades (four wind-up frames over its 0.6 s); `cast` her role

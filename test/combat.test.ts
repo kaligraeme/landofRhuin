@@ -185,6 +185,40 @@ describe('action combat', () => {
     expect(inst.meSnap(melee)!.chain).toBe(2);
   });
 
+  it('every combo hit reaches as far as its description says, and a spinning one shows as a sweep all the way round', () => {
+    for (const w of Object.values(WEAPONS).filter((x) => x.basic.combo)) {
+      const inst = new Instance('t', seats.map((s) => (s.role === w.role ? { ...s, weapon: w.id } : s)), { seed: 7, countdown: 0 });
+      inst.tick();
+      const p = inst.players.find((x) => x.role === w.role)!;
+      inst.monsters.clear();
+      const foe = inst.spawnMob('brute', p.x, p.y, 0, 0);
+      foe.hp = foe.maxHp = 1e9;
+      w.basic.hits.forEach((id, i) => {
+        const skill = SKILLS[id]!;
+        const reach = Number(/([\d.]+) tiles/.exec(skill.description)![1]);
+        /** Swings this hit at a foe whose near edge is `gap` tiles from the hero's centre: did it land? */
+        const lands = (gap: number): boolean => {
+          foe.x = p.x + gap + foe.radius;
+          foe.y = p.y;
+          p.aim = { x: foe.x, y: foe.y };
+          p.chain = i;
+          p.chainResetAt = inst.now + 1;
+          p.basicReadyAt = 0;
+          const before = foe.hp;
+          inst.drainEvents();
+          basicAttack(inst, p);
+          return foe.hp < before;
+        };
+        expect(lands(reach - 0.02), `${skill.name} at ${reach} tiles`).toBe(true);
+        const fx = inst.drainEvents().flatMap((ev) => (ev.e === 'fx' && ev.s === p.id && (ev.k === 'arc' || ev.k === 'thrust' || ev.k === 'burst') ? [ev] : []));
+        expect(fx.map((ev) => ev.k), skill.name).toEqual([skill.delivery!.kind === 'thrust' ? 'thrust' : 'arc']);
+        expect(fx[0]!.r, skill.name).toBeCloseTo(reach, 5);
+        if (skill.delivery!.kind === 'self') expect(fx[0]!.a, skill.name).toBeCloseTo(Math.PI * 2, 5);
+        expect(lands(reach + 0.02), `${skill.name} beyond ${reach} tiles`).toBe(false);
+      });
+    }
+  });
+
   it('three-hit chains move on with every swing, landed or not', () => {
     const { inst, ranger, dummy } = setup();
     ranger.aim = { x: dummy.x, y: dummy.y };

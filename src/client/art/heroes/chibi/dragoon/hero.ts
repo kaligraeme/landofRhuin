@@ -13,7 +13,7 @@ import { STATE_MOVES } from './moves-states.js';
 
 /**
  * His clip timing (frame counts match his moves files). His basic attack is a combo of five hits,
- * one every 0.8 s (less with haste): `atk1` Lance Thrust, `atk2` Rising Talon, `atk3` Haft Sweep,
+ * one every 0.8 s: `atk1` Lance Thrust, `atk2` Rising Talon, `atk3` Haft Sweep,
  * `atk4` Fang Flurry, `atk5` Wyrmfall. Each plays out in at most 0.5 s, wind-up included, and is back
  * in the battle stance before the next. His weapon skills: `special` Sweeping Strike, `q` Piercing
  * Thrust, `e` Vault Strike, `r` Whirling Lance, `ult` Skewer; `cast` his role skills and the Elixir.

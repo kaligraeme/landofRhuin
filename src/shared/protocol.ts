@@ -217,7 +217,7 @@ export type GameEvent =
   | { e: 'death'; i: number }
   /**
    * An actor attacks (atk) or uses a skill (sk), winding up for d seconds first. Drives animation.
-   * For heroes, s is the skill used and c which hit of the basic attack's combo this is (0-2); a
+   * For heroes, s is the skill used and c which hit of the basic attack's combo this is, from 0; a
    * transformed hero's basic attack also names the form's hit in s (a Firebeast claw).
    */
   | { e: 'act'; i: number; k: 'atk' | 'sk'; d?: number; s?: string; c?: number }

@@ -204,7 +204,7 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
   // Keep every message the hotbar shows, since a later one soon replaces it, and count every blow
   // the server reports landing on Dana's Firebeast (Immune, as it arrives over the wire).
   await page.evaluate(() => {
-    const w = window as unknown as { rhuin: { game: Game }; said: string[]; immune: number };
+    const w = window as unknown as { rhuin: { game: Game }; said: string[]; immune: number; combo: Set<string> };
     const g = w.rhuin.game;
     const said: string[] = (w.said = []);
     const show = g.hud.error.bind(g.hud);
@@ -212,6 +212,15 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
       said.push(text);
       show(text);
     };
+    // What the attack slot shows on each frame outside the form: hits landed so far, the next hit's
+    // name, and whether the line for the time left is up.
+    const combo: Set<string> = (w.combo = new Set());
+    const look = (): void => {
+      const slot = document.querySelector('.hotbar .slot.basic:not(.form-basic)');
+      if (slot) combo.add(`${slot.querySelectorAll('.combo-pips i.done').length} ${slot.querySelector('img')!.alt}${(slot.querySelector('.combo-hold') as HTMLElement).offsetWidth > 0 ? ' held' : ''}`);
+      requestAnimationFrame(look);
+    };
+    look();
     w.immune = 0;
     const handle = g.onEvent.bind(g);
     g.onEvent = (ev: unknown) => {
@@ -238,6 +247,8 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
       };
     });
 
+  const combo = () => page.evaluate(() => [...(window as unknown as { combo: Set<string> }).combo]);
+
   // Follow the AI tank in and fight, skills and all, until something will strike the Firebeast: a
   // monster within reach that has turned on Dana, or the first boss in a fight beside her (its
   // marked blasts land on everyone, and the claws pull it off the tank, who leaves it be while the
@@ -249,7 +260,7 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
   let why: 'onMe' | 'boss';
   for (let tick = 0; ; tick++) {
     const s = await state();
-    if (!s.down && (s.onMe || s.boss)) {
+    if (!s.down && (s.onMe || s.boss) && (await combo()).includes('2 Flare Thrust held')) {
       why = s.onMe ? 'onMe' : 'boss';
       break;
     }
@@ -257,6 +268,14 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
     if (tick % 10 === 0) for (const k of ['q', 'e', 'r']) await page.keyboard.press(k);
     await page.waitForTimeout(50);
   }
+
+  // On the way the attack slot climbed the combo: the first hit to start with, then the next one's
+  // name and a pip more for each that landed, never a name that does not go with its pips.
+  const slots = await combo();
+  expect(slots).toContain('0 Ember Slash');
+  expect(slots).toContain('1 Searing Cut held');
+  const steps = ['0 Ember Slash', '1 Searing Cut', '2 Flare Thrust', '3 Ring of Fire', '4 Pyre Drop'];
+  expect(slots.map((s) => s.replace(' held', '')).filter((s) => !steps.includes(s))).toEqual([]);
 
   // F, then Space at once: the server has not answered yet, but the roll is refused on the spot
   // rather than predicted and snapped back.

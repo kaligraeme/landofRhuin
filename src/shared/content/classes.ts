@@ -10,7 +10,7 @@
  * own reach, the first of COMBO_START potency and each after it COMBO_STEP stronger. Only a hit
  * that lands moves the combo on, and the fifth leads back to the first.
  */
-import { COMBO_HOLD, COMBO_START, COMBO_STEP } from '../constants.js';
+import { COMBO_HOLD, COMBO_START, COMBO_STEP, PLAYER_RADIUS } from '../constants.js';
 
 export type RoleId = 'tank' | 'mage' | 'ranger' | 'melee';
 export const ROLE_ORDER: RoleId[] = ['tank', 'mage', 'ranger', 'melee'];
@@ -151,6 +151,8 @@ function def(s: SkillInput): string {
 const dmg = (potency: number): Effect => ({ kind: 'damage', potency });
 const arc = (radius: number, degrees: number): Delivery => ({ kind: 'arc', radius, angle: (degrees * Math.PI) / 180 });
 const thrust = (length: number, width: number): Delivery => ({ kind: 'thrust', length, width });
+/** A combo's arc, its reach measured from the hero's centre as a thrust's and a ring's are (an arc's radius starts at the hero's edge). */
+const sweep = (reach: number, degrees: number): Delivery => arc(reach - PLAYER_RADIUS, degrees);
 
 /** Builds a three-hit basic chain from deliveries and potencies, with an optional note for every hit's description. */
 function chain(weapon: string, name: string, glyph: string, hue: number, hits: { delivery: Delivery; potency: number; effects?: Effect[] }[], note = ''): string[] {
@@ -163,7 +165,7 @@ function chain(weapon: string, name: string, glyph: string, hue: number, hits: {
 function swingReach(d: Delivery): string {
   if (d.kind === 'self') return `every foe within ${d.radius} tiles, all the way around you`;
   if (d.kind === 'thrust') return `every foe in a line ${d.length} tiles ahead`;
-  if (d.kind === 'arc') return `every foe in ${d.angle >= Math.PI ? 'a wide sweep' : 'a sweep'} ${d.radius} tiles ahead`;
+  if (d.kind === 'arc') return `every foe in ${d.angle >= Math.PI ? 'a wide sweep' : 'a sweep'} ${Math.round((d.radius + PLAYER_RADIUS) * 100) / 100} tiles ahead`;
   throw new Error(`a combo hit cannot be a ${d.kind}: whether it lands must be known at once`);
 }
 
@@ -176,7 +178,7 @@ function combo(weapon: string, hue: number, hits: { name: string; glyph: string;
     const potency = COMBO_START + i * COMBO_STEP;
     const next = hits[(i + 1) % hits.length] as (typeof hits)[number];
     const on = i + 1 < hits.length ? `Land it and your next swing is ${next.name}` : `Land it and the combo starts over from ${next.name}`;
-    const keep = i > 0 ? ` A miss keeps your place, but ${COMBO_HOLD} seconds without landing a hit drops you back to ${(hits[0] as (typeof hits)[number]).name}.` : '';
+    const keep = i > 0 ? ` A miss keeps your place, but ${COMBO_HOLD} seconds without landing a combo hit drops you back to ${(hits[0] as (typeof hits)[number]).name}.` : '';
     return def({ id: `${weapon}.basic${i + 1}`, name: hit.name, glyph: hit.glyph, hue, slot: 'basic', delivery: hit.delivery, description: `Combo hit ${i + 1} of ${hits.length}: potency ${potency} to ${swingReach(hit.delivery)}. ${on}.${keep}`, effects: [dmg(potency), ...(hit.effects ?? [])] });
   });
 }
@@ -186,7 +188,7 @@ def({ id: 'dodge', name: 'Dodge Roll', glyph: '↷', hue: 200, slot: 'dodge', st
 def({ id: 'elixir', name: 'Elixir', glyph: '⚗︎', hue: 330, slot: 'item', cooldown: 60, description: 'Drink an elixir: restore 35% of your maximum HP.', effects: [{ kind: 'healPct', pct: 0.35, to: 'self' }] });
 
 // ── Role skills ────────────────────────────────────────────────────────────────────────────
-def({ id: 'challenge', name: 'Challenge', glyph: '!', hue: 0, slot: 'role', cooldown: 15, delivery: { kind: 'self', radius: 9 }, description: 'Roar a challenge: every enemy within 9 tiles turns on you. Potency 60.', effects: [dmg(60), { kind: 'taunt' }, { kind: 'stagger', amount: 10 }] });
+def({ id: 'challenge', name: 'Challenge', glyph: '!', hue: 0, slot: 'role', cooldown: 15, delivery: { kind: 'self', radius: 9 }, description: 'Roar a challenge: every enemy within 9 tiles turns on you. Potency 70.', effects: [dmg(70), { kind: 'taunt' }, { kind: 'stagger', amount: 10 }] });
 def({ id: 'rallyingBulwark', name: 'Rallying Bulwark', glyph: '⛨', hue: 215, slot: 'role', cooldown: 50, description: 'Rally the party: everyone within 18 tiles takes 20% less damage for 12s and gains a barrier of 8% of their max HP.', effects: [{ kind: 'status', status: 'bulwark', duration: 12, to: 'party' }, { kind: 'barrier', pct: 0.08, to: 'party' }] });
 def({ id: 'arcaneBlink', name: 'Arcane Blink', glyph: '⤳', hue: 270, slot: 'role', cooldown: 12, iframes: 0.3, description: 'Teleport 7 tiles toward your aim.', effects: [{ kind: 'move', mode: 'toward', distance: 7 }] });
 def({ id: 'manaFont', name: 'Mana Font', glyph: '◌', hue: 205, slot: 'role', cooldown: 45, description: 'Restore 3000 MP.', effects: [{ kind: 'mp', amount: 3000 }] });
@@ -197,34 +199,34 @@ def({ id: 'secondWind', name: 'Second Wind', glyph: '✚', hue: 120, slot: 'role
 
 // ── Tank: Greatsword (the Dark Knight) ─────────────────────────────────────────────────────
 const tgBasic = combo('tank_greatsword', 350, [
-  { name: 'Heavy Slash', glyph: '⟍', delivery: arc(3.2, 160) },
+  { name: 'Heavy Slash', glyph: '⟍', delivery: sweep(3.6, 160) },
   { name: 'Spinning Slash', glyph: '↻', delivery: { kind: 'self', radius: 3.6 } },
-  { name: 'Kick-Slash', glyph: '➘', delivery: arc(3.2, 120) },
-  { name: 'Cross Slash', glyph: '✕', delivery: arc(3.4, 180) },
+  { name: 'Kick-Slash', glyph: '➘', delivery: sweep(3.6, 120) },
+  { name: 'Cross Slash', glyph: '✕', delivery: sweep(3.8, 180) },
   { name: 'Guillotine', glyph: '⤓', delivery: thrust(4.4, 2.6), effects: [{ kind: 'stagger', amount: 6 }] },
 ]);
 const tgSkills: WeaponDef['skills'] = [
   def({ id: 'parry', name: 'Parry', glyph: '⟋', hue: 215, slot: 'special', cooldown: 7, description: 'Raise your blade for 1s: 75% less damage taken.', effects: [{ kind: 'status', status: 'parry', duration: 1, to: 'self' }] }),
-  def({ id: 'stalwartCharge', name: 'Stalwart Charge', glyph: '⇶', hue: 265, slot: 'q', cooldown: 10, iframes: 0.2, aggro: 3, delivery: { kind: 'dash', distance: 7, width: 2.6 }, description: 'Charge 7 tiles, crashing through every foe in your path: potency 220, a 0.5s stun and a great deal of aggro. You take 35% less damage for 5s.', effects: [dmg(220), { kind: 'stun', duration: 0.5 }, { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 15 }, { kind: 'status', status: 'stalwart', duration: 5, to: 'self' }] }),
-  def({ id: 'eclipse', name: 'Eclipse', glyph: '◐', hue: 270, slot: 'e', cooldown: 8, aggro: 1.5, delivery: { kind: 'self', radius: 4.8 }, description: 'Swing the greatsword all the way around you: potency 260 to every foe within 4.8 tiles, and they are slowed for 5s.', effects: [dmg(260), { kind: 'status', status: 'slow', duration: 5, to: 'hit' }] }),
-  def({ id: 'drain', name: 'Drain', glyph: '♆', hue: 300, slot: 'r', cooldown: 12, aggro: 1.5, delivery: { kind: 'self', radius: 5 }, description: 'Tear the life out of every foe within 5 tiles: potency 240, and you heal for 60% of the damage dealt.', effects: [dmg(240), { kind: 'drain', pct: 0.6 }] }),
-  def({ id: 'ruination', name: 'Ruination', glyph: '☄', hue: 285, slot: 'ult', cooldown: 45, hpCost: 0.5, aggro: 1.5, delivery: { kind: 'ground', radius: 6, range: 10, delay: 0.4, repeat: 4, every: 0.3 }, description: 'Ultimate. Sacrifice 50% of your maximum health to rain four massive strikes on your aim: potency 700 each to every foe within 6 tiles.', effects: [dmg(700), { kind: 'stagger', amount: 25 }] }),
+  def({ id: 'stalwartCharge', name: 'Stalwart Charge', glyph: '⇶', hue: 265, slot: 'q', cooldown: 10, iframes: 0.2, aggro: 3, delivery: { kind: 'dash', distance: 7, width: 2.6 }, description: 'Charge 7 tiles, crashing through every foe in your path: potency 260, a 0.5s stun and a great deal of aggro. You take 35% less damage for 5s.', effects: [dmg(260), { kind: 'stun', duration: 0.5 }, { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 15 }, { kind: 'status', status: 'stalwart', duration: 5, to: 'self' }] }),
+  def({ id: 'eclipse', name: 'Eclipse', glyph: '◐', hue: 270, slot: 'e', cooldown: 8, aggro: 1.5, delivery: { kind: 'self', radius: 4.8 }, description: 'Swing the greatsword all the way around you: potency 305 to every foe within 4.8 tiles, and they are slowed for 5s.', effects: [dmg(305), { kind: 'status', status: 'slow', duration: 5, to: 'hit' }] }),
+  def({ id: 'drain', name: 'Drain', glyph: '♆', hue: 300, slot: 'r', cooldown: 12, aggro: 1.5, delivery: { kind: 'self', radius: 5 }, description: 'Tear the life out of every foe within 5 tiles: potency 280, and you heal for 60% of the damage dealt.', effects: [dmg(280), { kind: 'drain', pct: 0.6 }] }),
+  def({ id: 'ruination', name: 'Ruination', glyph: '☄', hue: 285, slot: 'ult', cooldown: 45, hpCost: 0.5, aggro: 1.5, delivery: { kind: 'ground', radius: 6, range: 10, delay: 0.4, repeat: 4, every: 0.3 }, description: 'Ultimate. Sacrifice 50% of your maximum health to rain four massive strikes on your aim: potency 825 each to every foe within 6 tiles.', effects: [dmg(825), { kind: 'stagger', amount: 25 }] }),
 ];
 
 // ── Tank: Sword & Shield (the Guardian) ────────────────────────────────────────────────────
 const ssBasic = combo('sword_shield', 48, [
-  { name: 'Oath Slash', glyph: '⟍', delivery: arc(2.9, 120) },
-  { name: 'Rising Edge', glyph: '⟋', delivery: arc(2.9, 120) },
+  { name: 'Oath Slash', glyph: '⟍', delivery: sweep(3.3, 120) },
+  { name: 'Rising Edge', glyph: '⟋', delivery: sweep(3.3, 120) },
   { name: 'Shield Bash', glyph: '❖', delivery: thrust(3.4, 2.2) },
   { name: 'Halo Sweep', glyph: '◯', delivery: { kind: 'self', radius: 3.4 } },
-  { name: 'Dawnfall', glyph: '☼', delivery: arc(3.2, 160), effects: [{ kind: 'stagger', amount: 8 }] },
+  { name: 'Dawnfall', glyph: '☼', delivery: sweep(3.6, 160), effects: [{ kind: 'stagger', amount: 8 }] },
 ]);
 const ssSkills: WeaponDef['skills'] = [
   def({ id: 'aegis', name: 'Aegis', glyph: '◈', hue: 48, slot: 'special', cooldown: 8, description: 'Raise your shield for 2s: 60% less damage taken.', effects: [{ kind: 'status', status: 'aegis', duration: 2, to: 'self' }] }),
-  def({ id: 'flash', name: 'Flash', glyph: '✧', hue: 52, slot: 'q', cooldown: 10, iframes: 0.2, aggro: 3, delivery: { kind: 'dash', distance: 7, width: 2.6 }, description: 'Charge 7 tiles in a flash of light: potency 200 to every foe in your path, a 0.5s stun and a great deal of aggro. You take 35% less damage for 5s.', effects: [dmg(200), { kind: 'stun', duration: 0.5 }, { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 15 }, { kind: 'status', status: 'radiantGuard', duration: 5, to: 'self' }] }),
+  def({ id: 'flash', name: 'Flash', glyph: '✧', hue: 52, slot: 'q', cooldown: 10, iframes: 0.2, aggro: 3, delivery: { kind: 'dash', distance: 7, width: 2.6 }, description: 'Charge 7 tiles in a flash of light: potency 235 to every foe in your path, a 0.5s stun and a great deal of aggro. You take 35% less damage for 5s.', effects: [dmg(235), { kind: 'stun', duration: 0.5 }, { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 15 }, { kind: 'status', status: 'radiantGuard', duration: 5, to: 'self' }] }),
   def({ id: 'mend', name: 'Mend', glyph: '✚', hue: 55, slot: 'e', cooldown: 15, delivery: { kind: 'self', radius: 10 }, description: 'Mend your own wounds: restore 18% of your maximum health. The light draws every foe in the fight within 10 tiles to you.', effects: [{ kind: 'healPct', pct: 0.18, to: 'self' }, { kind: 'aggro', amount: 2500 }] }),
   def({ id: 'shieldsUp', name: 'Shield’s Up!', glyph: '⛉', hue: 45, slot: 'r', cooldown: 16, description: 'Brace behind your shield for 3s: it blocks all damage, then bursts, striking every foe within 5 tiles for 30% of what it absorbed.', effects: [{ kind: 'status', status: 'shieldsUp', duration: 3, to: 'self' }] }),
-  def({ id: 'luminaire', name: 'Luminaire', glyph: '☀', hue: 50, slot: 'ult', cooldown: 50, windup: 0.6, aggro: 1.5, delivery: { kind: 'self', radius: 30, sight: true }, description: 'Ultimate. Flood the whole battlefield with light: potency 1100 to every enemy in sight.', effects: [dmg(1100), { kind: 'stagger', amount: 50 }] }),
+  def({ id: 'luminaire', name: 'Luminaire', glyph: '☀', hue: 50, slot: 'ult', cooldown: 50, windup: 0.6, aggro: 1.5, delivery: { kind: 'self', radius: 30, sight: true }, description: 'Ultimate. Flood the whole battlefield with light: potency 1295 to every enemy in sight.', effects: [dmg(1295), { kind: 'stagger', amount: 50 }] }),
 ];
 
 // ── Mage: Staff (the Sage, a healer) ───────────────────────────────────────────────────────
@@ -280,8 +282,8 @@ const cbSkills: WeaponDef['skills'] = [
 // ── Duelist: Lance (the Dragoon) ───────────────────────────────────────────────────────────
 const spBasic = combo('spear', 220, [
   { name: 'Lance Thrust', glyph: '↑', delivery: thrust(3.8, 1.4) },
-  { name: 'Rising Talon', glyph: '⤴', delivery: arc(3.6, 100) },
-  { name: 'Haft Sweep', glyph: '⟲', delivery: arc(3.6, 200) },
+  { name: 'Rising Talon', glyph: '⤴', delivery: sweep(4, 100) },
+  { name: 'Haft Sweep', glyph: '⟲', delivery: sweep(4, 200) },
   { name: 'Fang Flurry', glyph: '⇶', delivery: thrust(4.4, 1.8) },
   { name: 'Wyrmfall', glyph: '⤓', delivery: thrust(4.8, 2.4) },
 ]);
@@ -295,11 +297,11 @@ const spSkills: WeaponDef['skills'] = [
 
 // ── Duelist: Twin Blades (the Blademaster) ─────────────────────────────────────────────────
 const mgBasic = combo('twin_blades', 0, [
-  { name: 'Sabre Slash', glyph: '⟍', delivery: arc(3.4, 150) },
-  { name: 'Backhand Slash', glyph: '⟋', delivery: arc(3.4, 150) },
-  { name: 'Scissor Slash', glyph: '✕', delivery: arc(3.4, 120) },
+  { name: 'Sabre Slash', glyph: '⟍', delivery: sweep(3.8, 150) },
+  { name: 'Backhand Slash', glyph: '⟋', delivery: sweep(3.8, 150) },
+  { name: 'Scissor Slash', glyph: '✕', delivery: sweep(3.8, 120) },
   { name: 'Cyclone Slash', glyph: '↻', delivery: { kind: 'self', radius: 3.8 } },
-  { name: 'Twin Moons', glyph: '☾', delivery: arc(3.7, 170) },
+  { name: 'Twin Moons', glyph: '☾', delivery: sweep(4.1, 170) },
 ]);
 const mgSkills: WeaponDef['skills'] = [
   def({ id: 'risingSlash', name: 'Rising Slash', glyph: '⤴', hue: 15, slot: 'special', cooldown: 6, delivery: arc(3.6, 120), description: 'An upward slash that launches foes: potency 280 and a short stun.', effects: [dmg(280), { kind: 'stun', duration: 0.8 }, { kind: 'stagger', amount: 15 }] }),
@@ -311,11 +313,11 @@ const mgSkills: WeaponDef['skills'] = [
 
 // ── Duelist: Ember Blade (the Flame Warden) ────────────────────────────────────────────────
 const fwBasic = combo('flame_sword', 22, [
-  { name: 'Ember Slash', glyph: '⟋', delivery: arc(2.4, 130) },
-  { name: 'Searing Cut', glyph: '⟍', delivery: arc(2.4, 130) },
+  { name: 'Ember Slash', glyph: '⟋', delivery: sweep(2.8, 130) },
+  { name: 'Searing Cut', glyph: '⟍', delivery: sweep(2.8, 130) },
   { name: 'Flare Thrust', glyph: '➟', delivery: thrust(2.9, 1.6) },
   { name: 'Ring of Fire', glyph: '◯', delivery: { kind: 'self', radius: 2.8 } },
-  { name: 'Pyre Drop', glyph: '⤓', delivery: arc(2.8, 180) },
+  { name: 'Pyre Drop', glyph: '⤓', delivery: sweep(3.2, 180) },
 ]);
 /** Burning, as the Meteor lights it: potency 60 every 3s. */
 const burning = (duration: number): Effect => ({ kind: 'status', status: 'burning', duration, to: 'hit', potency: 60 });
@@ -370,7 +372,7 @@ export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries(
   (
     [
       { id: 'tank_greatsword', role: 'tank', name: 'Greatsword', ranged: false, reach: 1, description: 'A dark knight’s greatsword: charge into the crowd, sweep it with Eclipse, drain its life to heal, and spend your own blood on Ruination.', basic: { interval: 1.05, hits: tgBasic, combo: true }, skills: tgSkills },
-      { id: 'sword_shield', role: 'tank', name: 'Sword & Shield', ranged: false, reach: 1, description: 'A paladin’s sword and shield: flash into the fight, mend your own wounds, block everything and throw it back, and flood the field with light.', basic: { interval: 1, hits: ssBasic, combo: true }, skills: ssSkills },
+      { id: 'sword_shield', role: 'tank', name: 'Sword & Shield', ranged: false, reach: 1, description: 'A paladin’s sword and shield: flash into the fight, mend your own wounds, block everything and throw it back, and flood the field with light.', basic: { interval: 1.05, hits: ssBasic, combo: true }, skills: ssSkills },
       { id: 'staff', role: 'mage', name: 'Staff', ranged: true, healer: true, reach: 9, description: 'The party’s lifeline: healing circles, a sanctuary, meteors and the power to raise the fallen.', basic: { interval: 0.55, hits: stBasic }, skills: stSkills },
       { id: 'mystic_sword', role: 'mage', name: 'Mystic Sword & Wand', ranged: false, reach: 1.2, description: 'A sword in one hand and a wand in the other: arcane slashes, lightning, wards and a healing sigil.', basic: { interval: 0.55, hits: msBasic }, skills: msSkills },
       { id: 'bow', role: 'ranger', name: 'Longbow', ranged: true, reach: 11, description: 'Long range and huge damage: charged shots, volleys, traps and a fan of arrows.', basic: { interval: 0.5, hits: bwBasic }, skills: bwSkills },
@@ -393,7 +395,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     mp: 0,
     stamina: 150,
     staminaRegen: 30,
-    power: 180,
+    power: 170,
     healPower: 200,
     defense: 0.55,
     enmity: 3,

@@ -14,7 +14,7 @@ import { STATE_MOVES } from './moves-states.js';
 /**
  * Her clip timing (frame counts match her moves files). The combo's five hits: `atk1` Oath Slash,
  * `atk2` Rising Edge, `atk3` Shield Bash, `atk4` Halo Sweep, `atk5` Dawnfall; with its wind-up none
- * takes more than 0.56 s, so each is over well before the next swing (0.9 s). Her weapon skills:
+ * takes more than 0.56 s, so each is over well before the next swing (1.05 s). Her weapon skills:
  * `special` Aegis, `q` Flash, `e` Mend, `r` Shield's Up!, `ult` Luminaire; `cast` her role skills
  * and the Elixir.
  * Aegis holds the shield up for the two seconds it lasts. Shield's Up! braces for the server's

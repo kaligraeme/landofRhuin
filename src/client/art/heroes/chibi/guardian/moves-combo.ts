@@ -31,7 +31,7 @@ import { glowLine, starburst } from '../fx.js';
 import { mixc, scanPoly } from '../raster.js';
 import { add3, type ChibiPose, clamp, type FxContext, lerp, lerp3, norm3, pose, rad, solveRig, sub3, type V3 } from '../rig.js';
 import { heaterOutline } from '../shield.js';
-import { GUARDIAN } from './design.js';
+import { GUARDIAN, KITE_SHAPE } from './design.js';
 import { READY, settle, SHIELD_CARRY } from './moves-core.js';
 import { both, type Extra, gather, onHead, SKY, tipRays } from './moves-skills.js';
 
@@ -120,7 +120,7 @@ function ray(x: FxContext, P: Vec, Q: Vec, w0: number, w1: number, k: number, un
 const beam = (x: FxContext, a: V3, b: V3, w0: number, w1: number, k: number): void => ray(x, x.proj(a), x.proj(b), w0, w1, k, x.behind(lerp3(a, b, 0.5)));
 
 /** The kite shield's outline (as design.ts cuts it), for the light it throws off. */
-const KITE = heaterOutline({ w: 12.5, top: 15, bottom: -31, waist: 0.22, arch: 1.6, belly: 1.35 });
+const KITE = heaterOutline(KITE_SHAPE);
 
 /**
  * The light a bash throws off the shield's face (`k` from 0, just struck, to 1, spent): beams
@@ -291,9 +291,9 @@ const atk2: ChibiPose[] = [
 
 // atk3: coiled behind the shield, then the whole body thrown in behind it, the shield square
 // ahead and leading, the sword held back low out of the way.
-const A3_COIL = pose(READY, { x: -4, y: 9, lean: 2, twist: -20, head: 4, look: 10, footF: [9, 0, 5.4], footB: [-12, 0, 4.8], handF: [-4, 13, 11], weapon: -100, roll: 0, yaw: -24, handB: [4, 14, 0], elbowB: [1, 0.4, 0], yawB: -25, rollB: 0, weaponB: 0, wind: 0.2, sway: -0.2, phase: 0.05, face: 'grit', fx: { runeB: 0.3, aura: 0.25 } });
+const A3_COIL = pose(READY, { x: -4, y: 9, lean: 2, twist: -20, head: 4, look: 10, footF: [9, 0, 5.4], footB: [-12, 0, 4.8], handF: [-4, 13, 11], weapon: -100, roll: 0, yaw: -24, handB: [4, 18, 0], elbowB: [1, 0.4, 0], yawB: -25, rollB: 0, weaponB: 0, wind: 0.2, sway: -0.2, phase: 0.05, face: 'grit', fx: { runeB: 0.3, aura: 0.25 } });
 /** The bash: up off the back foot, the shield's shoulder leading. */
-const A3_BASH = pose(READY, { x: 11, y: 8, lean: 26, twist: 28, head: -10, look: -10, footF: [24, 0, 5.4], footB: [-7, 0, 4.8], handF: [-6, 13, 11], weapon: -104, roll: 0, yaw: -24, handB: [7, 10, -2], elbowB: [1, 0, 1], yawB: -40, rollB: 0, weaponB: 0, wind: 1, phase: 0.25, face: 'shout' });
+const A3_BASH = pose(READY, { x: 11, y: 8, lean: 26, twist: 28, head: -10, look: -10, footF: [24, 0, 5.4], footB: [-7, 0, 4.8], handF: [-6, 13, 11], weapon: -104, roll: 0, yaw: -24, handB: [7, 15, -2], elbowB: [1, 0, 1], yawB: -40, rollB: 0, weaponB: 0, wind: 1, phase: 0.25, face: 'shout' });
 /** Drawn back up behind the shield, on the way into the battle stance. */
 const A3_BACK = pose(A3_BASH, { weapon: -70, handB: [8, 14, 12], elbowB: [0.5, -0.2, 0.4], yawB: -34, rollB: 6 });
 
