@@ -267,31 +267,32 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
   await page.mouse.down();
   const deadline = Date.now() + 120_000;
   let why: 'onMe' | 'boss';
+  let climbed = false;
   for (let tick = 0; ; tick++) {
     const s = await state();
-    if (!s.down && (s.onMe || s.boss) && (await combo()).includes('2 Flare Thrust held')) {
+    climbed ||= (await combo()).includes('2 Flare Thrust held');
+    if (climbed && !s.down && (s.onMe || s.boss)) {
+      // F, then Space at once: the server has not answered yet, but the roll is refused on the spot
+      // rather than predicted and snapped back.
+      await page.keyboard.press('f');
+      await page.keyboard.press(' ');
+      expect((await state()).rolling).toBe(false);
       why = s.onMe ? 'onMe' : 'boss';
-      break;
+      // The server refuses it within a quarter of a second of another skill, or if a blow already on
+      // its way knocks her out first: then, like any player, once more.
+      const sent = Date.now();
+      let form: string | null = null;
+      while (!form && Date.now() - sent < 1_000) ({ form } = await state());
+      if (form) {
+        expect(form).toBe('firebeast');
+        break;
+      }
     }
     expect(Date.now(), 'no monster turned on Dana and no boss came near').toBeLessThan(deadline);
     if (tick % 10 === 0) for (const k of ['q', 'e', 'r']) await page.keyboard.press(k);
     await page.waitForTimeout(50);
   }
 
-  // On the way the attack slot climbed the combo: the first hit to start with, then the next one's
-  // name and a pip more for each that landed, never a name that does not go with its pips.
-  const slots = await combo();
-  expect(slots).toContain('0 Ember Slash');
-  expect(slots).toContain('1 Searing Cut held');
-  const steps = ['0 Ember Slash', '1 Searing Cut', '2 Flare Thrust', '3 Ring of Fire', '4 Pyre Drop'];
-  expect(slots.map((s) => s.replace(' held', '')).filter((s) => !steps.includes(s))).toEqual([]);
-
-  // F, then Space at once: the server has not answered yet, but the roll is refused on the spot
-  // rather than predicted and snapped back.
-  await page.keyboard.press('f');
-  await page.keyboard.press(' ');
-  expect((await state()).rolling).toBe(false);
-  await expect.poll(async () => (await state()).form, { timeout: 3_000 }).toBe('firebeast');
   expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toContain('The Firebeast only has its claws');
 
   // The hotbar: every slot but the attack is greyed, the attack shows the claw, and a bar counts the
@@ -334,6 +335,14 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
   // The form ends: the bar goes, the hotbar answers again, and the room still falls.
   await expect(page.locator('.form-bar.show')).toHaveCount(0);
   await expect(page.locator('.hotbar .slot.form-locked')).toHaveCount(0);
+  // On the way the attack slot climbed the combo: the first hit to start with, then the next one's
+  // name and a pip more for each that landed, never a name that does not go with its pips.
+  const slots = await combo();
+  expect(slots).toContain('0 Ember Slash');
+  expect(slots).toContain('1 Searing Cut held');
+  const steps = ['0 Ember Slash', '1 Searing Cut', '2 Flare Thrust', '3 Ring of Fire', '4 Pyre Drop'];
+  expect(slots.map((s) => s.replace(' held', '')).filter((s) => !steps.includes(s))).toEqual([]);
+
   // Aiming at the nearest foe now, Dana lands whole combos: her weapon gleams, all four plates come
   // up together, and a skill goes off with its Gleam.
   const gleam = () =>

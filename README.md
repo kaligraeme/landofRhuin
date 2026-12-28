@@ -942,13 +942,16 @@ take twice as long and wipe once or twice. `test/teamwork.test.ts` checks the
 aggro balance: damage dealers with a pack on them fall in seconds, a tank lasts far longer, and a
 tank facing a big pack alone falls but wins with a healer. It also checks how AI companions take
 tank-busters: a Tank's charge never carries its buster onto the others, and a Duelist with one on
-him rolls through it and lands it on no one. `test/flameWarden.test.ts` checks the
+him rolls through it and lands it on no one. `test/gleam.test.ts` checks the Gleam: how it is gained,
+kept, spent and lost, what each of the twenty bonuses does and says, that no guard protects its user
+better with one, and that AI companions put it to use. `test/flameWarden.test.ts` checks the
 Flame Warden's kit and the Firebeast: what it refuses, its claws' potency and rhythm (and Kindle's
 flames on them), its immunity to every kind of monster damage, how it still stands in the way of
 stacks and shots, its duration and cooldown, and how the AI uses it: markers that land after the
 form, busters begun on it, and when an AI Tank takes its monsters back. The browser tests have an AI
 Flame Warden clear the first room, and a player Flame Warden take the form: the greyed hotbar, the
 claw in the attack slot, the form's bar, a roll pressed before the server has answered, and Immune.
+Then the same player lands whole combos and spends a Gleam.
 `PARTY=sword_shield,staff,bow,flame_sword npm run simulate -- 1 4` picks the party's weapons and
 prints how often each hero pulled a monster off the tank and what killed them.
 
