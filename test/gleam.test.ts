@@ -589,7 +589,7 @@ describe('AI companions', () => {
   });
 
   /** Two minutes of an AI hero on foes that never die: how many Gleams came, and what they went into. */
-  function play(weapon: string, foes: number, boss = false): { gleams: number; spent: Record<string, number> } {
+  function play(weapon: string, foes: number, boss = false): { gleams: number; spent: Record<string, number>; idle: Record<string, number> } {
     const f = fight(weapon, Array.from({ length: foes }, (_, i) => ({ x: 2 + (i % 2), y: i > 1 ? 1.5 : 0, kind: boss ? ('boss' as const) : ('brute' as const) })));
     f.p.botControlled = true;
     f.p.cooldowns.set(f.p.hotbar[5]!, 1e9);
@@ -602,29 +602,38 @@ describe('AI companions', () => {
     }
     let gleams = 0;
     const spent: Record<string, number> = {};
+    /** The longest each skill sat ready while the hero was swinging. */
+    const idle: Record<string, number> = {};
+    const ready: Record<string, number> = {};
     const tank = f.others.find((o) => o.role === 'tank')!;
     for (let i = 0; i < 120 * 20; i++) {
       // The Tank holds them all, so the Duelist is free to fight.
       for (const m of f.foes) m.enmity.set(tank.id, 1e12);
       f.inst.tick();
       f.p.hp = f.p.maxHp;
+      for (const id of WEAPONS[weapon]!.skills.slice(0, 4)) {
+        ready[id] = (f.p.cooldowns.get(id) ?? 0) <= f.inst.now && f.p.attacking ? (ready[id] ?? 0) + 0.05 : 0;
+        idle[id] = Math.max(idle[id] ?? 0, ready[id]!);
+      }
       for (const ev of f.inst.drainEvents()) {
         if (ev.e === 'fx' && ev.k === 'gleam' && ev.t === f.p.id) gleams++;
         if (ev.e === 'act' && ev.i === f.p.id && ev.g) spent[ev.s!] = (spent[ev.s!] ?? 0) + 1;
       }
     }
-    return { gleams, spent };
+    return { gleams, spent, idle };
   }
 
   it('Duelists land their combos and put most of their Gleams to use, on more than one skill', () => {
     for (const w of ['spear', 'twin_blades', 'flame_sword']) {
       for (const foes of [1, 3]) {
-        const { gleams, spent } = play(w, foes);
+        const { gleams, spent, idle } = play(w, foes);
         const used = Object.values(spent).reduce((a, b) => a + b, 0);
         expect(gleams, `${w}, ${foes} foes`).toBeGreaterThan(15);
         // The Flame Warden's quick combo brings Gleams on faster than his skills come back.
         expect(used / gleams, `${w}, ${foes} foes: ${JSON.stringify(spent)}`).toBeGreaterThan(0.6);
         expect(Object.keys(spent).length, `${w}, ${foes} foes: ${JSON.stringify(spent)}`).toBeGreaterThan(1);
+        // Nor does waiting for a better use of the next one keep a skill on the shelf.
+        for (const [id, t] of Object.entries(idle)) expect(t, `${w}, ${foes} foes: seconds ${id} sat ready`).toBeLessThan(6);
       }
     }
   });

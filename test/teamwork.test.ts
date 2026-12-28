@@ -209,6 +209,68 @@ describe('AI companions and tank-busters', () => {
     return { rolled, struck: [...struck], dead: duelist.dead };
   }
 
+  /**
+   * An AI Duelist on the far side of a tank who has a boss's buster on them, his place being behind
+   * the boss, straight through it; he is kept where he is until `left` seconds before it lands.
+   * Returns when he first swings, and whether the buster struck him.
+   */
+  function busterOnTheWay(weapon: string, seed: number, left: number): { swung: number; struck: boolean } {
+    const seats: Seat[] = [
+      { ownerId: 'h1', name: 'Tank', role: 'tank', weapon: 'tank_greatsword' },
+      { ownerId: 'h2', name: 'Mage', role: 'mage', weapon: 'staff' },
+      { ownerId: 'h3', name: 'Ranger', role: 'ranger', weapon: 'bow' },
+      { ownerId: null, name: 'Duelist', role: 'melee', weapon },
+    ];
+    const inst = new Instance('tb', seats, { seed, countdown: 0 });
+    inst.tick();
+    const [tank, mage, ranger, duelist] = inst.players as [Player, Player, Player, Player];
+    // The first boss, in the middle of its own arena, with nothing else about.
+    const { bossId, plan } = inst.rooms.find((r) => r.bossId !== null)!;
+    const boss = inst.monsters.get(bossId!)!;
+    inst.monsters.clear();
+    inst.monsters.set(boss.id, boss);
+    inst.rooms.length = 0;
+    // On foot: no skill to carry him over.
+    for (const id of duelist.hotbar) duelist.cooldowns.set(id, 1e9);
+    inst.engage(boss);
+    boss.inIntro = false;
+    const { x, y } = plan.center;
+    const hold = (): void => {
+      Object.assign(boss, { x, y, facing: 0, nextStepAt: 1e9, targetId: tank.id, power: 0, autoNext: 1e9 });
+      boss.enmity.set(tank.id, 1e12);
+      Object.assign(tank, { x: x + boss.radius + 1, y, hp: tank.maxHp });
+      Object.assign(mage, { x: x + 3, y: y + 8 });
+      Object.assign(ranger, { x: x - 3, y: y + 8 });
+    };
+    const start = inst.now;
+    hold();
+    startAbility(inst, boss, { id: 'crush', name: 'Crush', cast: 4, potency: 4800, pattern: { kind: 'tankbuster', radius: 2.5 } });
+    let swung = Infinity;
+    let struck = false;
+    for (let i = 0; i < 4.5 * 20; i++) {
+      hold();
+      if (i === 0 || start + 4 - inst.now > left) Object.assign(duelist, { x: tank.x + 4.6, y });
+      inst.tick();
+      for (const ev of inst.drainEvents()) {
+        if (ev.e === 'dmg' && ev.n === 'Crush' && ev.t === duelist.id) struck = true;
+        if (ev.e === 'act' && ev.i === duelist.id && ev.k === 'atk') swung = Math.min(swung, inst.now - start);
+      }
+    }
+    return { swung, struck };
+  }
+
+  it('a Duelist runs through a buster on the tank while there is time, and waits it out when there is not', () => {
+    for (const weapon of ['spear', 'twin_blades', 'flame_sword']) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const label = `${weapon}, seed ${seed}`;
+        const early = busterOnTheWay(weapon, seed, 4);
+        expect(early.struck, label).toBe(false);
+        expect(early.swung, `${label}: seconds to the first swing`).toBeLessThan(3);
+        for (const left of [0.5, 0.8, 1.1, 1.4]) expect(busterOnTheWay(weapon, seed, left).struck, `${label}, ${left}s left`).toBe(false);
+      }
+    }
+  });
+
   it('a Duelist with a buster on him cannot outrun it: he rolls through it as it lands, the way that keeps it off the others', () => {
     for (const weapon of ['spear', 'twin_blades', 'flame_sword']) {
       for (const seed of [1, 2, 3]) {
