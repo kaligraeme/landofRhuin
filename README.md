@@ -120,8 +120,8 @@ round to the first again.
 
 | Hero | 1 · 150 | 2 · 200 | 3 · 250 | 4 · 300 | 5 · 350 | A swing every |
 | --- | --- | --- | --- | --- | --- | --- |
-| Dark Knight | Heavy Slash (sweep, 3.2) | Spinning Slash (all around, 3.6) | Kick-Slash (sweep, 3.2) | Cross Slash (wide sweep, 3.4) | Guillotine (line, 4.4) | 1.0s |
-| Guardian | Oath Slash (sweep, 2.9) | Rising Edge (sweep, 2.9) | Shield Bash (line, 3.4) | Halo Sweep (all around, 3.4) | Dawnfall (sweep, 3.2) | 0.9s |
+| Dark Knight | Heavy Slash (sweep, 3.2) | Spinning Slash (all around, 3.6) | Kick-Slash (sweep, 3.2) | Cross Slash (wide sweep, 3.4) | Guillotine (line, 4.4) | 1.05s |
+| Guardian | Oath Slash (sweep, 2.9) | Rising Edge (sweep, 2.9) | Shield Bash (line, 3.4) | Halo Sweep (all around, 3.4) | Dawnfall (sweep, 3.2) | 1.0s |
 | Dragoon | Lance Thrust (line, 3.8) | Rising Talon (sweep, 3.6) | Haft Sweep (wide sweep, 3.6) | Fang Flurry (line, 4.4) | Wyrmfall (line, 4.8) | 0.8s |
 | Blademaster | Sabre Slash (sweep, 3.4) | Backhand Slash (sweep, 3.4) | Scissor Slash (sweep, 3.4) | Cyclone Slash (all around, 3.8) | Twin Moons (sweep, 3.7) | 0.9s |
 | Flame Warden | Ember Slash (sweep, 2.4) | Searing Cut (sweep, 2.4) | Flare Thrust (line, 2.9) | Ring of Fire (all around, 2.8) | Pyre Drop (wide sweep, 2.8) | 0.65s |

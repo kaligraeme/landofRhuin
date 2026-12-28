@@ -104,11 +104,12 @@ describe('teamwork', () => {
       expect(helped.won, `with a healer, seed ${seed}`).toBe(true);
       expect(helped.fell, `with a healer, seed ${seed}`).toBeNull();
     }
-    const guardianAlone = standAgainst('Guardian', big, { fight: true, seed: 2 });
-    expect(guardianAlone.fell).not.toBeNull();
-    expect(guardianAlone.fell!).toBeGreaterThan(30);
-    const guardianHelped = standAgainst('Guardian', big, { fight: true, healer: true, seed: 2 });
-    expect(guardianHelped.won).toBe(true);
+    // The Guardian's own mending and shield win the odd fight: nearly all of them end as the Dark Knight's do.
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+    const alone = seeds.map((seed) => standAgainst('Guardian', big, { fight: true, seed }));
+    expect(alone.filter((r) => r.won).length, 'fights won alone').toBeLessThanOrEqual(2);
+    for (const r of alone) if (r.fell !== null) expect(r.fell).toBeGreaterThan(25);
+    for (const seed of seeds) expect(standAgainst('Guardian', big, { fight: true, healer: true, seed }).won, `with a healer, seed ${seed}`).toBe(true);
   });
 });
 

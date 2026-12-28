@@ -369,8 +369,8 @@ export const FORMS: Record<string, FormDef> = {
 export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries(
   (
     [
-      { id: 'tank_greatsword', role: 'tank', name: 'Greatsword', ranged: false, reach: 1, description: 'A dark knight’s greatsword: charge into the crowd, sweep it with Eclipse, drain its life to heal, and spend your own blood on Ruination.', basic: { interval: 1, hits: tgBasic, combo: true }, skills: tgSkills },
-      { id: 'sword_shield', role: 'tank', name: 'Sword & Shield', ranged: false, reach: 1, description: 'A paladin’s sword and shield: flash into the fight, mend your own wounds, block everything and throw it back, and flood the field with light.', basic: { interval: 0.9, hits: ssBasic, combo: true }, skills: ssSkills },
+      { id: 'tank_greatsword', role: 'tank', name: 'Greatsword', ranged: false, reach: 1, description: 'A dark knight’s greatsword: charge into the crowd, sweep it with Eclipse, drain its life to heal, and spend your own blood on Ruination.', basic: { interval: 1.05, hits: tgBasic, combo: true }, skills: tgSkills },
+      { id: 'sword_shield', role: 'tank', name: 'Sword & Shield', ranged: false, reach: 1, description: 'A paladin’s sword and shield: flash into the fight, mend your own wounds, block everything and throw it back, and flood the field with light.', basic: { interval: 1, hits: ssBasic, combo: true }, skills: ssSkills },
       { id: 'staff', role: 'mage', name: 'Staff', ranged: true, healer: true, reach: 9, description: 'The party’s lifeline: healing circles, a sanctuary, meteors and the power to raise the fallen.', basic: { interval: 0.55, hits: stBasic }, skills: stSkills },
       { id: 'mystic_sword', role: 'mage', name: 'Mystic Sword & Wand', ranged: false, reach: 1.2, description: 'A sword in one hand and a wand in the other: arcane slashes, lightning, wards and a healing sigil.', basic: { interval: 0.55, hits: msBasic }, skills: msSkills },
       { id: 'bow', role: 'ranger', name: 'Longbow', ranged: true, reach: 11, description: 'Long range and huge damage: charged shots, volleys, traps and a fan of arrows.', basic: { interval: 0.5, hits: bwBasic }, skills: bwSkills },
@@ -393,7 +393,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     mp: 0,
     stamina: 150,
     staminaRegen: 30,
-    power: 200,
+    power: 180,
     healPower: 200,
     defense: 0.55,
     enmity: 3,
