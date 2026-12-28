@@ -172,8 +172,10 @@ where it goes. Every one of the four does something different with it:
 
 To pay for the bonuses, most of the Duelists' damaging skills are a little weaker without one than
 they were (Piercing Thrust 320 where it was 360, Executioner 460 where it was 520). AI companions use the Gleam
-too: they hold a skill back when the next swing is the fifth, and spend it where it does the most. The
-bonuses are the `gleam` entries in `content/classes.ts`, the rules are in `sim/combat.ts` (`gleamNow`)
+too: they hold a skill back when the next swing is the fifth, and spend it where it does the most.
+Monsters have 5% more health and damage than before it, and bosses' stagger bars are a tenth longer
+(`MONSTER_HEALTH`, `MONSTER_DAMAGE`): in the same 384 test dungeons AI parties take as long as they did
+(773 seconds against 766) and wipe less often (in 15% of runs against 24%). The bonuses are the `gleam` entries in `content/classes.ts`, the rules are in `sim/combat.ts` (`gleamNow`)
 and the times in `constants.ts` (`GLEAM_WINDOW`, `GLEAM_GRACE`).
 
 ### The Flame Warden and the Firebeast

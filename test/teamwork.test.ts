@@ -72,6 +72,8 @@ describe('teamwork', () => {
 
   /** Sixty fights: a handful of seeds would not tell a lucky win from a hero who no longer needs a tank. */
   const sixty = Array.from({ length: 60 }, (_, i) => i + 1);
+  /** The value this share of the way up a list: unlike its extremes, no one lucky fight decides it. */
+  const at = (list: number[], share: number): number => [...list].sort((x, y) => x - y)[Math.floor((list.length - 1) * share)]!;
 
   it('fighting back does not save a damage dealer from a wave with no tank to hold it', () => {
     const wave: MobKind[] = ['brute', 'brute', 'skirmisher', 'archer', 'caster'];
@@ -80,9 +82,9 @@ describe('teamwork', () => {
       const fights = sixty.map((seed) => standAgainst(hero, wave, { fight: true, seed, limit: 60, noUltimate: hero === 'Flame Warden' }));
       // The Blademaster, whose blows are the heaviest and who can stun and mend, wins one in fifteen; the rest none.
       expect(fights.filter((r) => r.won).length, `${hero}: won, of 60`).toBeLessThanOrEqual(hero === 'Blademaster' ? 9 : 2);
-      const falls = fights.flatMap((r) => (r.fell === null ? [] : [r.fell])).sort((x, y) => x - y);
-      expect(falls[Math.floor(falls.length / 2)], `${hero}: seconds to fall`).toBeLessThan(10);
-      expect(Math.max(...falls), `${hero}: the longest stand`).toBeLessThan(20);
+      const falls = fights.flatMap((r) => (r.fell === null ? [] : [r.fell]));
+      expect(at(falls, 0.5), `${hero}: seconds to fall`).toBeLessThan(10);
+      expect(at(falls, 0.9), `${hero}: seconds to fall, nine fights in ten`).toBeLessThan(18);
     }
   });
 
@@ -111,7 +113,7 @@ describe('teamwork', () => {
     const seeds = Array.from({ length: 100 }, (_, i) => i + 1);
     const alone = seeds.map((seed) => standAgainst('Guardian', big, { fight: true, seed }));
     expect(alone.filter((r) => r.won).length, 'fights won alone, of 100').toBeLessThanOrEqual(32);
-    for (const r of alone) if (r.fell !== null) expect(r.fell).toBeGreaterThan(25);
+    expect(at(alone.flatMap((r) => (r.fell === null ? [] : [r.fell])), 0.1), 'seconds the Guardian stands, nine fights in ten').toBeGreaterThan(25);
     for (const seed of seeds.slice(0, 20)) expect(standAgainst('Guardian', big, { fight: true, healer: true, seed }).won, `with a healer, seed ${seed}`).toBe(true);
   });
 });

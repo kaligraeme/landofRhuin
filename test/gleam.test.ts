@@ -128,10 +128,28 @@ describe('the Gleam’s bonuses', () => {
   });
 
   it('never make a guard or a mend protect its user any better: nobody has to wait before blocking', () => {
-    for (const id of ['parry', 'aegis', 'mend', 'shieldsUp']) {
-      const own = (s: { effects: Effect[] }): Effect[] => s.effects.filter((e) => 'to' in e && (e.to === 'self' || e.to === 'party'));
+    for (const [weapon, id] of [
+      ['tank_greatsword', 'parry'],
+      ['sword_shield', 'aegis'],
+      ['sword_shield', 'mend'],
+      ['sword_shield', 'shieldsUp'],
+    ] as const) {
+      // Whatever reaches the user: only what goes to foes or to the others may differ.
+      const own = (s: { effects: Effect[] }): Effect[] => s.effects.filter((e) => e.kind === 'drain' || ('to' in e && e.to !== 'hit' && e.to !== 'allies'));
       expect(own(SKILLS[id]!), id).not.toHaveLength(0);
       expect(own(gleamed(SKILLS[id]!)), id).toEqual(own(SKILLS[id]!));
+      // And in play: the same health, the same guards on them, and the same blow comes to as much.
+      const after = [false, true].map((gleam) => {
+        const f = fight(weapon);
+        if (gleam) landCombo(f);
+        f.p.hp = 5000;
+        expect(use(f, id).lit, id).toBe(gleam);
+        const guards = f.p.statuses.map((s) => ({ id: s.id, left: s.expires - f.inst.now, value: s.value }));
+        const hp = f.p.hp;
+        applyDamage(f.inst, f.foe, f.p, 3000);
+        return { hp, guards, struck: f.p.hp };
+      });
+      expect(after[1], id).toEqual(after[0]);
     }
   });
 
@@ -246,6 +264,27 @@ describe('gleaming', () => {
       expect(use(f, id).lit, `${skill.name} at a foe`).toBe(true);
       expect(isGleaming(f.inst, f.p), skill.name).toBe(false);
     }
+  });
+
+  it('goes into a skill for a foe that only its wider reach finds', () => {
+    for (const [weapon, id, gap] of [
+      ['tank_greatsword', 'eclipse', 6.3],
+      ['spear', 'whirlingSpear', 5.3],
+    ] as const) {
+      const f = fight(weapon);
+      landCombo(f);
+      f.foe.x = f.p.x + gap;
+      const before = f.foe.hp;
+      expect(use(f, id).lit, id).toBe(true);
+      expect(f.foe.hp, id).toBeLessThan(before);
+    }
+  });
+
+  it('goes into Blazing Crescent as it is flung, foe in line or not', () => {
+    const f = fight('flame_sword');
+    landCombo(f);
+    expect(use(f, 'blazingCrescent', { x: f.p.x - 8, y: f.p.y }).lit).toBe(true);
+    expect(isGleaming(f.inst, f.p)).toBe(false);
   });
 
   it('judges a dash by where a wall stops it, not by how far it might have gone', () => {
@@ -479,6 +518,8 @@ describe('what each Gleam does', () => {
   it('COMBO: the Lunge puts the Blademaster on the third hit, never further back, and only if it strikes', () => {
     const f = fight('twin_blades');
     landCombo(f);
+    // Late in the Gleam, when the place in the combo has lapsed.
+    f.inst.now += 3.5;
     use(f, 'reaversLunge');
     expect(f.inst.meSnap(f.p)).toMatchObject({ chain: 2, hold: expect.closeTo(f.inst.now + 3, 1) });
     // Three swings later the weapon gleams again.
