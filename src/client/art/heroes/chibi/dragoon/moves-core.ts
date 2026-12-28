@@ -1,8 +1,8 @@
 /**
- * The Dragoon's core moves: stances, running and the three-thrust combo. Poses use the chibi
- * pose format (rig.ts, ChibiPose): side-plane points, hands from the base of the neck, the
- * lance's angle (0 up, 90 forward), its plane's `roll` and `yaw`, both hands' places along the
- * haft (`grip` the right hand's, `grip2` the left's), and the cloth's `wind`/`lift`/`phase`.
+ * The Dragoon's core moves: the stances and running. Poses use the chibi pose format (rig.ts,
+ * ChibiPose): side-plane points, hands from the base of the neck, the lance's angle (0 up, 90
+ * forward), its plane's `roll` and `yaw`, both hands' places along the haft (`grip` the right
+ * hand's, `grip2` the left's), and the cloth's `wind`/`lift`/`phase`.
  *
  *   idle    8  at ease, weight on his back foot, the lance shouldered and sloping up and back
  *              past his head, its butt down by his front foot, his left thumb in his belt: a
@@ -13,22 +13,15 @@
  *   move    8  a sprint: long strides, a hard lean, the lance carried low in his right fist at
  *              the hip, its point trailing back, the left arm pumping, the cape and ponytail
  *              streaming
- *   atk1    7  (1 wind-up) a quick low jab: the hands slid back and the point dropped to the hip,
- *              then snapped out at hip height with a stamp of the lead foot, a short drill
- *   atk2    7  (1 wind-up) a downward stab: the haft cocked high by his ear, rear elbow up, then
- *              stabbed down from above the shoulder over the bent front knee to a foe's knee
- *              height, a violet smear arcing down behind the point
- *   atk3    9  (2 wind-up) a deep coil, then a hop in and a long lunge from the butt end of the
- *              haft for the farthest reach: a flash and a burst of violet energy at the point, dust
  *
- * Thrusts drive a drill of violet energy out of the point (`drill` below: a white-hot core beam
- * wrapped in two violet ribbons) and leave violet streaks along the thrust line (`streak`), with
- * a white-hot flash at the point as they land (`flash`); each has an anticipation, a strike, a
- * held extension and a recovery into the battle stance (`settle`), with the cape and ponytail
- * streaming hardest a frame after the strike. Every effect is painted in the design's aura:
- * violet, a pale lilac edge and a white-hot core. The skill and state clips (moves-skills.ts,
- * moves-states.ts) start from the stance (`fromReady`) and those that hand back to it end in it
- * (`settle`).
+ * It also holds what the other clips share. Thrusts drive a drill of violet energy out of the point
+ * (`drill` below: a white-hot core beam wrapped in two violet ribbons) and leave violet streaks along
+ * the thrust line (`streak`), with a white-hot flash at the point as they land (`flash`); each has an
+ * anticipation, a strike, a held extension and a recovery into the battle stance (`settle`), with the
+ * cape and ponytail streaming hardest a frame after the strike. Every effect is painted in the
+ * design's aura: violet, a pale lilac edge and a white-hot core. The combo, skill and state clips
+ * (moves-combo.ts, moves-skills.ts, moves-states.ts) start from the stance (`fromReady`) and those
+ * that hand back to it end in it (`settle`).
  */
 import type { RGB, Vec } from '../../paint.js';
 import { glowLine, puff, starburst } from '../fx.js';
@@ -39,6 +32,9 @@ import { DRAGOON } from './design.js';
 const BUILD = DRAGOON.build;
 const W = DRAGOON.weapon;
 const TIP = W.tip ?? W.reach[1];
+
+/** The violet body of a trail: between the aura's core and its pale lilac edge. */
+export const RING_VIOLET: RGB = [180, 140, 255];
 
 // ── Stances ──────────────────────────────────────────────────────────────────────────────────
 
@@ -227,6 +223,12 @@ export const withExtra = (p: ChibiPose, f: (x: FxContext) => void): ChibiPose =>
   return { ...p, fx: { ...p.fx, extra: prev ? both(prev, f) : f } };
 };
 
+/** A point of the turn-0 frame (as `tipOf` gives it) back in the pose's own, which painters work in. */
+export function ownFrame(x: FxContext, q: V3): V3 {
+  const a = -(((x.rig.pose.turn ?? 0) * Math.PI) / 180);
+  return [q[0] * Math.cos(a) - q[2] * Math.sin(a), q[1], q[0] * Math.sin(a) + q[2] * Math.cos(a)];
+}
+
 /**
  * Violet streaks along the path of the point (`from` to `to`, hero space at turn 0, as `tipOf`
  * gives them), `k` their strength: three thin lines running parallel to the path, one either side
@@ -239,13 +241,8 @@ export const withExtra = (p: ChibiPose, f: (x: FxContext) => void): ChibiPose =>
 export const streak =
   (from: V3, to: V3, k = 1, width = 3) =>
   (x: FxContext): void => {
-    const turn = (q: V3): V3 => {
-      // Back into the pose's own frame (the painter's), undoing the turn tipOf took out.
-      const a = -(((x.rig.pose.turn ?? 0) * Math.PI) / 180);
-      return [q[0] * Math.cos(a) - q[2] * Math.sin(a), q[1], q[0] * Math.sin(a) + q[2] * Math.cos(a)];
-    };
-    const a3 = turn(from);
-    const b3 = turn(to);
+    const a3 = ownFrame(x, from);
+    const b3 = ownFrame(x, to);
     const B = x.proj(b3);
     let A = x.proj(a3);
     const full = Math.hypot(b3[0] - a3[0], b3[1] - a3[1], b3[2] - a3[2]);
@@ -455,7 +452,7 @@ const move = Array.from({ length: 8 }, (_, i): ChibiPose => {
   };
 });
 
-// ── The combo ────────────────────────────────────────────────────────────────────────────────
+// ── Into and out of the stance ───────────────────────────────────────────────────────────────
 
 /**
  * Back into the battle stance: k of the way from a pose to the first battle frame, then `over` on
@@ -490,78 +487,5 @@ export const thrust = (b: ChibiPose, k = 1, width = 3, reach = 30): ChibiPose =>
  */
 export const headUp = (lean: number, pitch = 3): number => pitch - lean * 0.5;
 
-// Every thrust is drawn back first, so the strike visibly travels in every view, and lands on
-// the first frame after the wind-up with a white-hot flash at the point, violet streaks along
-// the thrust line behind the point and a drill of violet energy driven out of it, sized to the
-// blow: short for the jab, longer for the lunge, longest for Piercing Thrust (moves-skills.ts).
-
-// atk1: a quick low jab. The hands slide back to the rear hip and the point drops level with the
-// hip; then it snaps out at hip height, the lead foot stamping forward, the lead hand sliding up
-// the haft.
-const A1_DRAW = pose(READY, { x: -5, y: 8, lean: 4, twist: 28, head: headUp(4, 4), look: -6, footF: [-13, 0, 5], footB: [8, -1, 5.4], handF: [-12, 21, 8], weapon: 86, yaw: -30, grip: -8, grip2: 12, wind: 0.3, lift: 0.1, sway: 0.2, phase: 0.1, face: 'grit', fx: { rune: 0.6 } });
-const A1_HIT = pose(READY, { x: 5, y: 8, lean: 14, twist: 8, head: headUp(14), look: -2, footF: [-13, 0, 5], footB: [17, 0, 5.6], handF: [7, 20, 5], weapon: 93, yaw: -28, grip: -16, grip2: 24, wind: 0.8, phase: 0.3, face: 'shout', fx: { rune: 1 } });
-const A1_HOLD = pose(A1_HIT, { y: 8.5, lean: 15, head: headUp(15), handF: [7, 20.5, 5], wind: 0.9, lift: 0.15, phase: 0.45, face: 'grit', fx: { rune: 0.7 } });
-
-const atk1: ChibiPose[] = [
-  fromReady(A1_DRAW, 0.85),
-  drill(withExtra(thrust(A1_HIT, 1, 3, 24), flash(0.9)), 1.1, 0.15, 20, 6),
-  drill(thrust(A1_HOLD, 0.45, 3, 24), 0.75, 0.4, 22, 6.5),
-  drill(pose(A1_HOLD, { x: 3, y: 7.5, lean: 12, head: headUp(12), handF: [2, 19.5, 6], weapon: 88, grip: -12, grip2: 20, wind: 0.6, lift: 0.4, phase: 0.6, face: 'stern', fx: { rune: 0.4 } }), 0.3, 0.65, 22, 6.5),
-  settle(A1_HOLD, 0.5, { wind: 0.68, lift: 0.25, phase: 0.75, face: 'stern', fx: undefined }),
-  settle(A1_HOLD, 0.8, { wind: 0.75, lift: 0.1, phase: 0.9, fx: undefined }),
-  settle(A1_HOLD, 0.94, { wind: 0.78, lift: 0.05, phase: 1, fx: undefined }),
-];
-
-// atk2: a downward stab. The haft cocked high by his right ear, rear elbow up, the point raised
-// behind; then stabbed down from above the shoulder at about 25 degrees, the body leaning over the
-// front knee, a violet smear arcing down behind the point, which ends at the height of a foe's knee.
-const A2_RAISE = pose(READY, { x: -3, y: 4, lean: -2, twist: 18, head: headUp(-2, 1), look: -6, footF: [-12, 0, 5], footB: [10, 0, 5.4], handF: [-7, -11, 13], weapon: 58, roll: 0, yaw: -6, grip: -4, grip2: 12, wind: 0.3, lift: 0.2, sway: 0.3, phase: 0.1, face: 'grit', fx: { rune: 0.6 } });
-const A2_HIT = pose(READY, { x: 7, y: 9, lean: 24, twist: 4, head: headUp(24, 3), look: -2, footF: [-13, 0, 5], footB: [19, 0, 5.6], handF: [3, 1, 10], weapon: 116, roll: 0, yaw: -34, grip: -14, grip2: 22, wind: 0.85, lift: 0.1, phase: 0.3, face: 'shout', fx: { rune: 1, smear: { from: 58, yaw: -6, width: 0.5 } } });
-const A2_HOLD = pose(A2_HIT, { y: 9.5, lean: 25, head: headUp(25, 3), handF: [3, 1.5, 10], wind: 0.9, lift: 0.2, phase: 0.45, face: 'grit', fx: { rune: 0.7 } });
-
-const atk2: ChibiPose[] = [
-  fromReady(A2_RAISE, 0.9),
-  drill(withExtra(thrust(A2_HIT, 1, 3, 22), flash(1)), 1, 0.2, 16, 6),
-  drill(A2_HOLD, 0.6, 0.45, 18, 6),
-  pose(A2_HOLD, { x: 5, y: 8, lean: 18, head: headUp(18), handF: [0, 8, 9], weapon: 100, yaw: -30, grip2: 20, wind: 0.6, lift: 0.4, phase: 0.6, face: 'stern', fx: { rune: 0.4 } }),
-  settle(A2_HOLD, 0.55, { wind: 0.68, lift: 0.25, phase: 0.75, face: 'stern', fx: undefined }),
-  settle(A2_HOLD, 0.82, { wind: 0.75, lift: 0.1, phase: 0.9, fx: undefined }),
-  settle(A2_HOLD, 0.94, { wind: 0.78, lift: 0.05, phase: 1, fx: undefined }),
-];
-
-// atk3: a real coil (low, the haft drawn right back, the torso wound round), then a hop in and a
-// long lunge, the right hand sliding to the butt end so the point reaches its farthest; a flash
-// and a burst of violet energy at the point, a spiral of it off the point, dust.
-const A3_COIL = pose(READY, { x: -6, y: 12, lean: 6, twist: 34, head: headUp(6, 4), look: -8, footF: [-15, 0, 5.2], footB: [8, 0, 5.6], handF: [-14, 16, 8], weapon: 50, yaw: -26, grip: -10, grip2: 10, wind: 0.3, sway: 0.3, face: 'grit', fx: { rune: 0.6 } });
-const A3_COIL2 = pose(A3_COIL, { x: -7, y: 13.5, lean: 8, twist: 38, head: headUp(8, 4), handF: [-15, 16.5, 8], weapon: 46, grip2: 9, wind: 0.35, lift: 0.2, phase: 0.1, fx: { rune: 0.9, aura: 0.3 } });
-const A3_LEAP = pose(READY, { x: 6, y: 0, lean: 16, twist: 10, head: headUp(16), look: -4, footF: [-16, -4, 5], footB: [14, -6, 5.4], handF: [0, 13, 6], weapon: 74, yaw: -34, grip: -22, grip2: 6, wind: 0.9, lift: 0.35, phase: 0.25, face: 'shout', fx: { rune: 1, aura: 0.4, speed: 0.6 } });
-const A3_LUNGE = pose(READY, { x: 12, y: 11, lean: 24, twist: 2, head: headUp(24), look: -2, footF: [-12, 0, 5], footB: [23, 0, 5.8], handF: [12, 11, 4], weapon: 80, yaw: -36, grip: -26, grip2: 14, wind: 1.1, phase: 0.4, face: 'shout', fx: { rune: 1, aura: 0.3, dust: 1 } });
-const A3_HOLD = pose(A3_LUNGE, { y: 11.5, lean: 25, head: headUp(25), handF: [12, 11.5, 4], wind: 0.9, lift: 0.2, phase: 0.55, face: 'grit', fx: { rune: 0.8, dust: 0.6 } });
-
-/** A burst of violet energy thrown out round the point (strength k): white and violet streaks in a ring. */
-export const burst =
-  (k: number) =>
-  (x: FxContext): void => {
-    const p = x.proj(x.tip);
-    for (let i = 0; i < 12; i++) {
-      const th = (i / 12) * Math.PI * 2 + x.hash(i, 131) * 0.4;
-      const r0 = 7 + 4 * k;
-      const r1 = r0 + (6 + x.hash(i, 132) * 9) * k;
-      glowLine(x.c, [p[0] + Math.cos(th) * r0, p[1] + Math.sin(th) * r0 * 0.75], [p[0] + Math.cos(th) * r1, p[1] + Math.sin(th) * r1 * 0.75], i % 2 ? x.aura.core : x.aura.hot, 0.9 * Math.min(1, k));
-    }
-  };
-
-const atk3: ChibiPose[] = [
-  fromReady(A3_COIL, 0.85),
-  A3_COIL2,
-  drill(thrust(A3_LEAP, 0.7, 3.5, 28), 0.6, 0.1, 18, 6),
-  drill(withExtra(withExtra(thrust(A3_LUNGE, 1, 4.5, 36), flash(1.2)), burst(1)), 1.3, 0.3, 36, 9),
-  drill(withExtra(thrust(A3_HOLD, 0.45, 4.5, 36), burst(0.6)), 0.85, 0.55, 38, 9),
-  drill(pose(A3_HOLD, { y: 11, lean: 22, head: headUp(22), handF: [10, 12, 5], wind: 0.6, lift: 0.4, phase: 0.7, face: 'stern', fx: { rune: 0.4, dust: 0.3 } }), 0.3, 0.8, 38, 9),
-  pose(A3_HOLD, { x: 9, y: 9.5, lean: 18, head: headUp(18), handF: [6, 13.5, 6], weapon: 72, grip: -18, grip2: 16, wind: 0.45, lift: 0.3, phase: 0.85, face: 'stern', fx: undefined }),
-  settle(A3_HOLD, 0.7, { wind: 0.68, lift: 0.15, phase: 1, face: 'stern', fx: undefined }),
-  settle(A3_HOLD, 0.92, { wind: 0.78, lift: 0.05, phase: 1.1, fx: undefined }),
-];
-
 /** The core clips' poses, by clip. */
-export const CORE_MOVES = { idle, battle, move, atk1, atk2, atk3, atk4: atk1, atk5: atk3 };
+export const CORE_MOVES = { idle, battle, move };
