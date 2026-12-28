@@ -1878,6 +1878,34 @@ export class Renderer {
         g.restore();
         break;
       }
+      case 'gleam': {
+        // A white four-pointed star that flares by the hero's weapon hand and folds away.
+        const size = f.r * Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.08)) * 0.62;
+        if (size <= 0) break;
+        g.save();
+        g.translate(x + 0.5, y - 0.95);
+        g.rotate(k * 0.7);
+        g.globalAlpha = 1 - k * k;
+        const halo = g.createRadialGradient(0, 0, 0, 0, 0, size);
+        halo.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+        halo.addColorStop(0.35, 'rgba(235, 243, 255, 0.35)');
+        halo.addColorStop(1, 'rgba(220, 235, 255, 0)');
+        g.fillStyle = halo;
+        g.beginPath();
+        g.arc(0, 0, size, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const d = i % 2 ? size * 0.14 : size * 1.25;
+          g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+        }
+        g.closePath();
+        g.fill();
+        g.restore();
+        break;
+      }
       case 'roll': {
         g.fillStyle = `rgba(200, 190, 170, ${0.35 * (1 - k)})`;
         for (let i = 0; i < 4; i++) {

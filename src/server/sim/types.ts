@@ -80,6 +80,8 @@ export interface Player extends ActorBase {
   basicReadyAt: number;
   chain: number;
   chainResetAt: number;
+  /** Until when the weapon gleams (see GLEAM_WINDOW), in instance time; negative while it does not. */
+  gleamUntil: number;
   /** Short lock after using a skill. */
   lockUntil: number;
   /** An AI roll in progress. */

@@ -2,7 +2,7 @@
  * The in-dungeon interface: party list, target frame, duty objectives, minimap, hotbar with
  * cooldowns, your health and cast bar, battle log, banners and the results screen.
  */
-import { AGGRO_STICK, AGGRO_TANK_STICK, COMBO_HOLD } from '../../shared/constants.js';
+import { AGGRO_STICK, AGGRO_TANK_STICK, COMBO_HOLD, GLEAM_WINDOW } from '../../shared/constants.js';
 import { FORMS, HEROES, HOTBAR_KEYS, ROLES, SKILLS, WEAPONS, type RoleId } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { T_FLOOR, T_GATE } from '../../shared/map.js';
@@ -50,6 +50,8 @@ interface SlotEl {
   cd: HTMLElement;
   cdt: HTMLElement;
   id: string;
+  /** The line that runs down as the Gleam does, on a slot whose skill has a Gleam bonus. */
+  gleam: HTMLElement | null;
   /** What the slot shows now: its skill; in the basic attack's slot, the combo's next hit or a form's blow. */
   shown: string;
 }
@@ -160,7 +162,11 @@ export class Hud {
         e.preventDefault();
         handlers.useSlot(i);
       });
-      const slot: SlotEl = { el, img, cd, cdt, id, shown: id };
+      // While your weapon gleams, a word for what the Gleam would add to the skill, over a line that runs down.
+      const bonus = SKILLS[id]?.gleam;
+      const gleam = bonus ? h('div', { class: 'gleam-line' }) : null;
+      if (bonus) el.append(h('div', { class: 'gleam-plate' }, bonus.plate), gleam as HTMLElement);
+      const slot: SlotEl = { el, img, cd, cdt, id, gleam, shown: id };
       withTooltip(el, () => skillTooltip(slot.shown));
       this.slots.push(slot);
       hotbar.appendChild(el);
@@ -253,6 +259,14 @@ export class Hud {
     if (!s) return;
     s.el.classList.add('pressed');
     setTimeout(() => s.el.classList.remove('pressed'), 110);
+  }
+
+  /** Your Gleam went into this skill: its slot flares as the others go dark. */
+  gleamSpent(skillId: string): void {
+    const s = this.slots.find((x) => x.id === skillId);
+    if (!s) return;
+    s.el.classList.add('gleam-spent');
+    setTimeout(() => s.el.classList.remove('gleam-spent'), 350);
   }
 
   showBanner(text: string, sub: string | undefined, style: string): void {
@@ -394,6 +408,8 @@ export class Hud {
       this.combo.pips.forEach((pip, i) => (pip.className = i < step ? 'done' : i === step ? 'next' : ''));
       this.combo.hold.style.width = `${Math.min(1, Math.max(0, ((mine?.hold ?? now) - now) / COMBO_HOLD)) * 100}%`;
     }
+    // Your weapon gleams: every skill with a Gleam bonus that is ready lights up until one is used.
+    const gleam = mine?.gleam && !form && !meSnap?.d ? Math.max(0, mine.gleam - now) : 0;
     for (const slot of this.slots) {
       const def = SKILLS[slot.id];
       if (!def || !mine) continue;
@@ -417,6 +433,11 @@ export class Hud {
       } else slot.cdt.textContent = remaining > 0.9 ? String(Math.ceil(remaining)) : '';
       const short = def.mp > (meSnap?.mp ?? 0) || def.stamina > mine.stamina;
       slot.el.classList.toggle('unusable', short || locked || !!meSnap?.d);
+      if (slot.gleam) {
+        slot.el.classList.toggle('gleam', gleam > 0 && remaining <= 0);
+        slot.el.classList.toggle('gleam-soon', gleam > 0 && remaining > 0);
+        slot.gleam.style.width = `${Math.min(1, gleam / GLEAM_WINDOW) * 100}%`;
+      }
       slot.el.classList.toggle('glow', def.slot === 'ult' && frac === 0 && !short && !locked && !meSnap?.d);
     }
   }

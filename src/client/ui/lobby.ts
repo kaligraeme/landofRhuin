@@ -1,5 +1,5 @@
 /** The lobby: character (role and hero), party, expedition queue, ready check and chat. */
-import { READY_CHECK_SECONDS } from '../../shared/constants.js';
+import { GLEAM_WINDOW, READY_CHECK_SECONDS } from '../../shared/constants.js';
 import { defaultHero, FORMS, HEROES, HOTBAR_KEYS, ROLE_ORDER, ROLES, SKILLS, WEAPONS, weaponFor, type HeroId, type RoleId } from '../../shared/content/classes.js';
 import type { AiFill, LobbyState } from '../../shared/protocol.js';
 import { clear, fmtTime, h, toast } from '../dom.js';
@@ -206,7 +206,7 @@ export class LobbyView {
       const weapon = WEAPONS[state.you.weapon];
       const ids = weapon ? [weapon.basic.hits[0] as string, ...weapon.skills, ...role.roleSkills] : [];
       const chainName = (sid: string): string => `${SKILLS[sid]?.name.replace(/ I$/, '') ?? sid} chain`;
-      const row = (sid: string, name: string, kind: string): HTMLElement => withTooltip(h('div', { class: 'skill-row' }, h('img', { src: skillIcon(sid), alt: '' }), h('div', null, h('div', { class: 'sname' }, name), h('div', { class: 'skind' }, kind))), () => skillTooltip(sid));
+      const row = (sid: string, name: string, kind: string): HTMLElement => withTooltip(h('div', { class: 'skill-row' }, h('img', { src: skillIcon(sid), alt: '' }), h('div', null, h('div', { class: 'sname' }, name), h('div', { class: 'skind' }, kind, SKILLS[sid]?.gleam ? h('span', { class: 'gleam-tag' }, SKILLS[sid].gleam.plate) : null))), () => skillTooltip(sid));
       // The Tanks' and Duelists' combo is laid out hit by hit: each is a skill of its own.
       const potency = (sid: string): number => SKILLS[sid]?.effects.reduce((n, e) => n + (e.kind === 'damage' ? e.potency : 0), 0) ?? 0;
       const comboRow = (hits: string[]): HTMLElement =>
@@ -219,6 +219,7 @@ export class LobbyView {
             { class: 'combo-steps' },
             hits.map((sid) => withTooltip(h('div', { class: 'combo-step', 'data-skill': sid }, h('img', { src: skillIcon(sid), alt: '' }), h('span', { class: 'sname' }, SKILLS[sid]?.name ?? sid), h('span', { class: 'potency' }, String(potency(sid)))), () => skillTooltip(sid))),
           ),
+          h('div', { class: 'gleam-note' }, `Land the fifth and your weapon gleams for ${GLEAM_WINDOW}s: the next right-click, Q, E or R gets its `, h('span', { class: 'gleam-tag' }, 'GLEAM'), ' bonus.'),
         );
       clear(
         this.skillsEl,

@@ -66,6 +66,7 @@ const list: StatusDef[] = [
   { id: 'radiantGuard', name: 'Radiant Guard', description: 'Wreathed in light: 35% less damage taken.', glyph: '✧', color: '#fff0a8', debuff: false, dmgTaken: -0.35 },
   { id: 'shieldsUp', name: 'Shield’s Up!', description: 'Blocking all damage; it bursts back at nearby foes when the shield comes down.', glyph: '⛉', color: '#ffd76a', debuff: false, block: true, counter: 0.3, counterRadius: 5 },
   { id: 'bulwark', name: 'Rallying Bulwark', description: 'Protected by the Tank’s rally: 20% less damage taken.', glyph: '⛨', color: '#9cc4ff', debuff: false, dmgTaken: -0.2 },
+  { id: 'dazzled', name: 'Dazzled', description: 'Blinded by the Guardian’s light: 10% less damage dealt.', glyph: '✷', color: '#fff3b0', debuff: true, dmgDealt: -0.1 },
 
   // Mage
   { id: 'sanctuary', name: 'Sanctuary', description: 'Restoring health over time.', glyph: '❀', color: '#8dffb0', debuff: false, hot: true },
@@ -77,7 +78,7 @@ const list: StatusDef[] = [
 
   // Melee
   { id: 'bloodrush', name: 'Bloodrush', description: '25% more damage dealt, but 15% more damage taken.', glyph: '✪', color: '#ff5a3c', debuff: false, dmgDealt: 0.25, dmgTaken: 0.15 },
-  { id: 'kindle', name: 'Kindle', description: 'Blade alight: attacks 25% faster, and every foe struck catches fire.', glyph: '♨', color: '#ff9a3c', debuff: false, haste: 0.25, ignite: { potency: 60, duration: 6 } },
+  { id: 'kindle', name: 'Kindle', description: 'Weapon alight: attacks 25% faster, and every foe struck catches fire.', glyph: '♨', color: '#ff9a3c', debuff: false, haste: 0.25, ignite: { potency: 60, duration: 6 } },
   { id: 'firebeast', name: 'Firebeast', description: 'Transformed into the Firebeast: only its claws answer (potency 1000 a blow), and no monster can hurt it.', glyph: '♞', color: '#ff5a1f', debuff: false, form: true, monsterImmune: true },
 ];
 

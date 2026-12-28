@@ -3,12 +3,12 @@
  * user's aim point as an arc, thrust, area around the user, ground circle, projectile, dash or
  * leap, and applies its effects to whatever it strikes.
  */
-import { CHAIN_RESET, COMBO_HOLD, CRIT_CHANCE, CRIT_MULT, PARTY_EFFECT_RADIUS, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK, ROLL_DISTANCE } from '../../shared/constants.js';
-import { FORMS, skillDef, WEAPONS, type BasicAttack, type Effect, type FormDef, type SkillDef } from '../../shared/content/classes.js';
+import { CHAIN_RESET, COMBO_HOLD, CRIT_CHANCE, CRIT_MULT, GLEAM_GRACE, GLEAM_WINDOW, PARTY_EFFECT_RADIUS, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK, ROLL_DISTANCE } from '../../shared/constants.js';
+import { FORMS, gleamed, skillDef, WEAPONS, type BasicAttack, type Delivery, type Effect, type FormDef, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES, statusDef } from '../../shared/content/statuses.js';
 import { angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, lineOfSight, moveCircle, nearestFree } from '../../shared/map.js';
-import { addAggro, damageAggro, healAggro, taunt } from './aggro.js';
+import { addAggro, damageAggro, healAggro, shedAggro, taunt } from './aggro.js';
 import type { Instance } from './instance.js';
 import type { Actor, Monster, Player, StatusInst } from './types.js';
 
@@ -64,6 +64,7 @@ function formStarted(inst: Instance, a: Actor, id: string): void {
   const p = a as Player;
   p.chain = 0;
   p.chainResetAt = 0;
+  p.gleamUntil = -1;
   p.basicReadyAt = Math.max(p.basicReadyAt, inst.now + (FORMS[id]?.emerge ?? 0) - ON_TIME);
 }
 
@@ -74,12 +75,14 @@ export function formEnded(inst: Instance, a: Actor, id: string): void {
   const p = a as Player;
   p.chain = 0;
   p.chainResetAt = 0;
+  p.gleamUntil = -1;
 }
 
-/** Drops every status at once (a fall, a raise, a wipe), ending any form. */
+/** Drops every status at once (a fall, a raise, a wipe), ending any form and any Gleam. */
 export function clearStatuses(inst: Instance, a: Actor): void {
   const forms = a.statuses.filter((s) => STATUSES[s.id]?.form);
   a.statuses = [];
+  if (a.team === 'party') (a as Player).gleamUntil = -1;
   for (const s of forms) formEnded(inst, a, s.id);
 }
 
@@ -281,6 +284,45 @@ function partyAround(inst: Instance, p: Player): Player[] {
   return inst.players.filter((o) => !o.dead && dist(o, p) <= PARTY_EFFECT_RADIUS);
 }
 
+/** Where a dash toward `dir` ends, stopped by walls, and the lane it strikes on the way. */
+function dashLane(inst: Instance, p: Player, d: Extract<Delivery, { kind: 'dash' }>, dir: number): { to: Vec; shape: Shape } {
+  const to = moveCircle(inst.map, p, Math.cos(dir) * d.distance, Math.sin(dir) * d.distance, p.radius);
+  return { to, shape: { kind: 'line', x: p.x, y: p.y, dir, length: dist(p, to) + 0.5, width: d.width } };
+}
+
+/** Where a leap at `aim` comes down, and the circle it strikes there. */
+function leapLanding(inst: Instance, p: Player, d: Extract<Delivery, { kind: 'leap' }>, aim: Vec): { to: Vec; shape: Shape } {
+  const at = clampAim(inst, p, aim, d.range);
+  const to = nearestFree(inst.map, at.x, at.y, p.radius);
+  return { to, shape: { kind: 'circle', x: to.x, y: to.y, radius: d.radius } };
+}
+
+// ── The Gleam ──────────────────────────────────────────────────────────────────────────────
+
+/** Whether the player's weapon gleams: they landed the last hit of their combo moments ago. */
+export function isGleaming(inst: Instance, p: Player): boolean {
+  return inst.now <= p.gleamUntil + GLEAM_GRACE;
+}
+
+/** Whether an attack sent toward `aim` now would find no foe (a projectile's flight is not foreseen). */
+function strikesNobody(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
+  if (!skill.effects.some((e) => e.kind === 'damage')) return false;
+  const d = skill.delivery;
+  const shape = d.kind === 'dash' ? dashLane(inst, p, d, angleTo(p, aim)).shape : d.kind === 'leap' ? leapLanding(inst, p, d, aim).shape : skillShape(inst, p, skill, aim);
+  return !!shape && enemiesIn(inst, shape).length === 0;
+}
+
+/**
+ * The skill as it goes off now: with its Gleam bonus if the weapon gleams. An attack that would
+ * strike nobody goes off plain and keeps the Gleam, as a miss keeps the place in the combo, so
+ * dashing or vaulting out of trouble never wastes it.
+ */
+function gleamNow(inst: Instance, p: Player, plain: SkillDef, aim: Vec): SkillDef {
+  if (!plain.gleam || !isGleaming(inst, p)) return plain;
+  const lit = gleamed(plain);
+  return strikesNobody(inst, p, lit, aim) ? plain : lit;
+}
+
 // ── Using skills ───────────────────────────────────────────────────────────────────────────
 
 export function cooldownReady(inst: Instance, p: Player, skill: SkillDef): boolean {
@@ -304,17 +346,21 @@ export function skillBlocker(inst: Instance, p: Player, skill: SkillDef): string
 
 /** A player (or bot) uses a skill toward `aim`. Returns null on success or a reason it failed. */
 export function useSkill(inst: Instance, p: Player, skillId: string, aim: Vec): string | null {
-  const skill = skillDef(skillId);
-  if (skill.slot === 'basic' || skill.slot === 'dodge') return 'Not a skill';
-  const blocked = skillBlocker(inst, p, skill);
+  const plain = skillDef(skillId);
+  if (plain.slot === 'basic' || plain.slot === 'dodge') return 'Not a skill';
+  const blocked = skillBlocker(inst, p, plain);
   if (blocked) return blocked === 'lock' ? 'Not ready yet' : blocked;
+  const skill = gleamNow(inst, p, plain, aim);
   p.facing = angleTo(p, aim);
   if (skill.windup > 0) {
     p.cast = { skillId, aim: { ...aim }, start: inst.now, end: inst.now + skill.windup * hasteMult(p), x: p.x, y: p.y };
     inst.emit({ e: 'act', i: p.id, k: 'sk', d: Math.round((p.cast.end - p.cast.start) * 100) / 100, s: skillId });
     return null;
   }
-  inst.emit({ e: 'act', i: p.id, k: 'sk', s: skillId });
+  // One Gleam, one skill.
+  const lit = skill !== plain;
+  if (lit) p.gleamUntil = -1;
+  inst.emit({ e: 'act', i: p.id, k: 'sk', s: skillId, ...(lit ? { g: 1 as const } : {}) });
   executeSkill(inst, p, skill, aim);
   return null;
 }
@@ -347,7 +393,8 @@ export function chainStep(inst: Instance, p: Player): number {
  * Swings the next hit of the basic attack chain toward the player's aim. A form's chain keeps its
  * own rhythm whatever haste says (the Firebeast's claws are balanced on it); a weapon's hurries.
  * A chain moves on with every swing; a combo only when the swing lands on a foe, and it is held for
- * COMBO_HOLD seconds after the last that did, whatever else the player does meanwhile.
+ * COMBO_HOLD seconds after the last that did, whatever else the player does meanwhile. Landing a
+ * combo's last hit makes the weapon gleam.
  */
 export function basicAttack(inst: Instance, p: Player): void {
   const basic = basicChain(p);
@@ -364,6 +411,10 @@ export function basicAttack(inst: Instance, p: Player): void {
   if (basic.combo && !landed) return;
   p.chain = (hit + 1) % basic.hits.length;
   p.chainResetAt = inst.now + (basic.combo ? COMBO_HOLD : interval + CHAIN_RESET);
+  if (basic.combo && p.chain === 0) {
+    p.gleamUntil = inst.now + GLEAM_WINDOW;
+    inst.emit({ e: 'fx', k: 'gleam', t: p.id });
+  }
 }
 
 /** Starts a dodge roll in direction (dx, dy). */
@@ -464,19 +515,15 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
       break;
     }
     case 'dash': {
-      const to = moveCircle(inst.map, p, Math.cos(dir) * d.distance, Math.sin(dir) * d.distance, p.radius);
-      const length = dist(start, to);
-      const shape: Shape = { kind: 'line', x: start.x, y: start.y, dir, length: length + 0.5, width: d.width };
+      const { to, shape } = dashLane(inst, p, d, dir);
       inst.movePlayer(p, to.x, to.y);
       inst.emit({ e: 'fx', k: 'dash', s: p.id, x: start.x, y: start.y, hue: skill.hue });
       dealt = applyEffects(inst, p, skill, enemiesIn(inst, shape), start, [p], aim);
       break;
     }
     case 'leap': {
-      let at = clampAim(inst, p, aim, d.range);
-      at = nearestFree(inst.map, at.x, at.y, p.radius);
+      const { to: at, shape } = leapLanding(inst, p, d, aim);
       inst.movePlayer(p, at.x, at.y);
-      const shape: Shape = { kind: 'circle', x: at.x, y: at.y, radius: d.radius };
       inst.emit({ e: 'fx', k: 'dash', s: p.id, x: start.x, y: start.y, hue: skill.hue });
       inst.emit({ e: 'fx', k: 'impact', x: at.x, y: at.y, r: d.radius, hue: skill.hue });
       dealt = applyEffects(inst, p, skill, enemiesIn(inst, shape), at, [p], aim);
@@ -510,8 +557,10 @@ function ignite(inst: Instance, p: Player, m: Monster): void {
   }
 }
 
-function recipients(inst: Instance, p: Player, to: 'self' | 'area' | 'party', area: Player[]): Player[] {
-  return to === 'self' ? [p] : to === 'party' ? partyAround(inst, p) : area;
+function recipients(inst: Instance, p: Player, to: 'self' | 'area' | 'party' | 'allies', area: Player[]): Player[] {
+  if (to === 'self') return [p];
+  if (to === 'area') return area;
+  return partyAround(inst, p).filter((o) => to === 'party' || o !== p);
 }
 
 function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect, hits: Monster[], origin: Vec, area: Player[], aim: Vec, dealt: { total: number }): void {
@@ -538,6 +587,14 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
         addAggro(m, p, effect.amount);
         inst.engage(m);
       }
+      break;
+    case 'shed':
+      for (const m of hits) shedAggro(m, p, effect.pct);
+      break;
+    case 'combo':
+      if (dealt.total <= 0) break;
+      p.chain = Math.max(chainStep(inst, p), effect.at);
+      p.chainResetAt = inst.now + COMBO_HOLD;
       break;
     case 'heal':
       for (const r of recipients(inst, p, effect.to, area)) {

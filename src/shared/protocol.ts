@@ -154,6 +154,8 @@ export interface MeSnap {
   chain: number;
   /** Mid-combo: when the place in it is lost (server time) unless another hit lands first. */
   hold?: number;
+  /** Your weapon gleams until then (server time): the next special, Q, E or R gets its Gleam bonus. */
+  gleam?: number;
   lock: number;
 }
 
@@ -213,14 +215,15 @@ export type GameEvent =
   | { e: 'dmg'; s: number; t: number; v: number; c?: 1; n?: string; ab?: number }
   | { e: 'heal'; s: number; t: number; v: number; c?: 1; n?: string }
   /** `evade`: a blow missed a rolling hero; `immune`: it struck a hero no monster can hurt (the Firebeast). */
-  | { e: 'fx'; k: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'arc' | 'thrust' | 'roll' | 'evade' | 'immune' | 'stagger'; s?: number; t?: number; x?: number; y?: number; hue?: number; r?: number; d?: number; a?: number; l?: number }
+  | { e: 'fx'; k: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'arc' | 'thrust' | 'roll' | 'evade' | 'immune' | 'stagger' | 'gleam'; s?: number; t?: number; x?: number; y?: number; hue?: number; r?: number; d?: number; a?: number; l?: number }
   | { e: 'death'; i: number }
   /**
    * An actor attacks (atk) or uses a skill (sk), winding up for d seconds first. Drives animation.
    * For heroes, s is the skill used and c which hit of the basic attack's combo this is, from 0; a
-   * transformed hero's basic attack also names the form's hit in s (a Firebeast claw).
+   * transformed hero's basic attack also names the form's hit in s (a Firebeast claw). g marks a
+   * skill that goes off with its Gleam bonus.
    */
-  | { e: 'act'; i: number; k: 'atk' | 'sk'; d?: number; s?: string; c?: number }
+  | { e: 'act'; i: number; k: 'atk' | 'sk'; d?: number; s?: string; c?: number; g?: 1 }
   | { e: 'raise'; i: number }
   | { e: 'spawn'; ent: EntitySpawn }
   | { e: 'despawn'; i: number }

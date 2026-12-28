@@ -1,8 +1,11 @@
 /** Short-lived visual effects and floating combat text, all in world coordinates. */
 
 export interface Fx {
-  /** `flame`: a burst of fire and embers (a form taking shape or collapsing). */
-  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'thrust' | 'roll' | 'flame';
+  /**
+   * `flame`: a burst of fire and embers (a form taking shape or collapsing). `gleam`: a white glint
+   * on a hero's weapon (their Gleam), r its size.
+   */
+  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'thrust' | 'roll' | 'flame' | 'gleam';
   x: number;
   y: number;
   /** Destination or second point. */

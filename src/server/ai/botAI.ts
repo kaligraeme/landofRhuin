@@ -22,12 +22,12 @@
  * keeps it off the others.
  */
 import { PARTY_EFFECT_RADIUS, ROLL_DISTANCE, ROLL_STAMINA } from '../../shared/constants.js';
-import { skillDef, WEAPONS, type FormDef, type SkillDef } from '../../shared/content/classes.js';
+import { gleamed, skillDef, WEAPONS, type FormDef, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, findPath, lineOfSight, moveCircle, segmentClear } from '../../shared/map.js';
 import { AGGRO } from '../sim/aggro.js';
-import { basicChain, chainStep, dodge, enemiesIn, formOf, getStatus, isMonsterImmune, skillBlocker, skillShape, speedOf, useSkill } from '../sim/combat.js';
+import { basicChain, chainStep, dodge, enemiesIn, formOf, getStatus, isGleaming, isMonsterImmune, skillBlocker, skillShape, speedOf, useSkill } from '../sim/combat.js';
 import type { Instance } from '../sim/instance.js';
 import type { Monster, Player, Telegraph } from '../sim/types.js';
 
@@ -377,6 +377,21 @@ function busterOn(ctx: Ctx): { radius: number; end: number } | null {
   return null;
 }
 
+/** Whether a tank-buster on another hero would strike the bot at q (with the margin danger() keeps). */
+function underBuster(ctx: Ctx, q: Vec): boolean {
+  for (const t of ctx.inst.telegraphs.values()) if (t.style === 'buster' && t.followId !== ctx.p.id && noticed(ctx, t) && !landsInForm(ctx, t) && shapeHits(t.shape, q, ctx.p.radius + 1)) return true;
+  return false;
+}
+
+/** Whether the straight way to q leads through a buster on another hero that the bot is clear of where it stands. */
+function throughBuster(ctx: Ctx, q: Vec): boolean {
+  const { p } = ctx;
+  if (underBuster(ctx, p)) return false;
+  const steps = Math.ceil(dist(p, q) / 0.8);
+  for (let i = 1; i < steps; i++) if (underBuster(ctx, { x: p.x + ((q.x - p.x) * i) / steps, y: p.y + ((q.y - p.y) * i) / steps })) return true;
+  return false;
+}
+
 /** Seconds until the next damaging telegraph covering the bot lands. */
 function soonestDanger(ctx: Ctx): number {
   let best = Infinity;
@@ -487,14 +502,17 @@ function chooseDestination(ctx: Ctx): Vec {
 
   const hereDanger = danger(ctx, p);
   const desiredDanger = danger(ctx, desired);
-  if (hereDanger === 0 && desiredDanger === 0) return desired;
+  const blocked = throughBuster(ctx, desired);
+  if (hereDanger === 0 && desiredDanger === 0 && !blocked) return desired;
 
   let best = desired;
-  let bestScore = desiredDanger * 1000 + dist(p, desired);
+  // A spot inside a wall (behind a foe with its back to one) is no way out of anything.
+  const walled = !circleFree(ctx.inst.map, desired.x, desired.y, p.radius);
+  let bestScore = desiredDanger * 1000 + (blocked || walled ? 500 : 0) + dist(p, desired);
   const consider = (q: Vec): void => {
     if (!circleFree(ctx.inst.map, q.x, q.y, p.radius)) return;
     if (!segmentClear(ctx.inst.map, p, q, p.radius)) return;
-    const score = danger(ctx, q) * 1000 + dist(p, q) + dist(q, desired) * 0.4;
+    const score = danger(ctx, q) * 1000 + (throughBuster(ctx, q) ? 500 : 0) + dist(p, q) + dist(q, desired) * 0.4;
     if (score < bestScore) {
       best = q;
       bestScore = score;
@@ -549,6 +567,41 @@ interface Choice {
   value: number;
 }
 
+/** What a Gleam must add to a skill's value for a bot to spend it there while a better skill may yet come ready. */
+const GLEAM_WORTH = 30;
+/** Seconds before a Gleam runs out from which a bot spends it on anything. */
+const GLEAM_LAST = 1.2;
+
+/** A tank's guards, mends and grabs: they answer the fight, and never wait on a combo or a Gleam. */
+function answersFight(p: Player, skill: SkillDef): boolean {
+  return p.role === 'tank' && skill.effects.some((e) => e.kind === 'aggro' || e.kind === 'healPct' || (e.kind === 'status' && e.to === 'self'));
+}
+
+/**
+ * Whether a bot holds a skill back for the Gleam: a buff of its own (Kindle) for as long as it is
+ * swinging, anything else only when its next swing is the last of the combo.
+ */
+function waitsForGleam(ctx: Ctx, skill: SkillDef): boolean {
+  const { inst, p } = ctx;
+  if (!skill.gleam || !p.attacking || answersFight(p, skill)) return false;
+  return chainStep(inst, p) === (basicChain(p)?.hits.length ?? 0) - 1 || skill.effects.every((e) => e.kind === 'status');
+}
+
+/**
+ * What a skill is worth now. While the bot's weapon gleams that is with its Gleam bonus, and what
+ * the bonus adds counts twice, so the Gleam goes where it does the most; a skill it would add
+ * next to nothing to waits for a better one while there is time.
+ */
+function appraise(ctx: Ctx, skill: SkillDef): Choice | null {
+  const { inst, p } = ctx;
+  if (!skill.gleam || !isGleaming(inst, p)) return waitsForGleam(ctx, skill) ? null : evaluate(ctx, skill);
+  const lit = evaluate(ctx, gleamed(skill));
+  if (!lit) return null;
+  const gain = lit.value - (evaluate(ctx, skill)?.value ?? 0);
+  if (gain < GLEAM_WORTH && p.gleamUntil - inst.now > GLEAM_LAST && !answersFight(p, skill)) return null;
+  return { skill, aim: lit.aim, value: lit.value + gain };
+}
+
 function chooseAndUseSkill(ctx: Ctx): void {
   const { inst, p } = ctx;
   let best: Choice | null = null;
@@ -556,7 +609,7 @@ function chooseAndUseSkill(ctx: Ctx): void {
     const skill = skillDef(id);
     if (skill.slot === 'basic' || skill.slot === 'dodge') continue;
     if (skillBlocker(inst, p, skill)) continue;
-    const choice = evaluate(ctx, skill);
+    const choice = appraise(ctx, skill);
     if (choice && choice.value >= 150 && (!best || choice.value > best.value)) best = choice;
   }
   if (best) useSkill(inst, p, best.skill.id, best.aim);
@@ -599,6 +652,9 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         if (!there || crowdAt(ctx, there, buster.radius, buster.end) > 0) return null;
       }
     }
+    // Nor does anyone dash or leap into a buster that is on someone else.
+    const to = landing(ctx, skill, aim);
+    if (to && underBuster(ctx, to)) return null;
   }
 
   // Area heals aim at whoever needs it most.
@@ -674,6 +730,17 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
           else if (e.kind === 'aggro' && hits.some((m) => m.engaged && threatMargin(m, p) < 1.6)) value += 250;
         }
         break;
+      case 'shed':
+        // Worth most to a hero a monster has turned on, or is about to.
+        if (hits.some((m) => m.targetId === p.id || threatOn(inst, p, m) > 0.7)) value = Math.max(value, 200) + 700;
+        break;
+      case 'combo':
+        // A swing saved on the way to the next Gleam for every hit it skips.
+        value += Math.max(0, e.at - chainStep(inst, p)) * 100;
+        break;
+      case 'pull':
+        for (const m of hits) if (m.kind !== 'boss' && !m.stunImmune && dist(m, p) - m.radius > 2.5) value += 60;
+        break;
       case 'drain':
         value += hpFrac(p) < 0.8 ? 500 : 0;
         break;
@@ -683,10 +750,13 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         break;
       case 'status': {
         const def = STATUSES[e.status];
+        // Foes that hit more softly: best just before a heavy blow.
+        if (def && e.to === 'hit' && (def.dmgDealt ?? 0) < 0 && hits.length) value += ctx.raidwideSoon || ctx.busterOnMe ? 600 : hits.length * 60 + (hits.some((m) => m.kind === 'boss') ? 150 : 0);
         if (!def || e.to === 'hit' || e.to === 'area') break;
         if (getStatus(p, e.status)) break;
         if (e.to === 'party') {
-          if (ctx.raidwideSoon || hurtNear(ctx, p, PARTY_EFFECT_RADIUS, 0.6).length >= 2) value += 1500;
+          if ((def.haste ?? 0) > 0) value += 300;
+          else if (ctx.raidwideSoon || hurtNear(ctx, p, PARTY_EFFECT_RADIUS, 0.6).length >= 2) value += 1500;
         } else if ((def.dmgTaken ?? 0) < 0 || def.lifesteal || def.block) {
           const pressed = p.role === 'tank' ? ctx.busterOnMe || hpFrac(p) < 0.55 || ctx.enemies.filter((m) => m.targetId === p.id).length >= 4 : hpFrac(p) < 0.45;
           if (pressed) value += 900;
@@ -696,7 +766,7 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         break;
       }
       case 'barrier':
-        if (e.to === 'self' && (ctx.busterOnMe || hpFrac(p) < 0.5)) value += 500;
+        if (e.to === 'self' && (ctx.busterOnMe || ctx.raidwideSoon || hpFrac(p) < 0.5)) value += 500;
         if (e.to !== 'self' && (ctx.raidwideSoon || hurtNear(ctx, p, d.kind === 'self' ? d.radius : PARTY_EFFECT_RADIUS, 0.75).length >= 2)) value += 700;
         break;
       case 'mp':

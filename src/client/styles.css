@@ -650,6 +650,30 @@ select {
   height: 34px;
 }
 
+/* A skill's Gleam bonus: the same white plate as on the hotbar. */
+.gleam-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-size: 9px;
+  line-height: 13px;
+  font-weight: 800;
+  color: #10131f;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.gleam-note {
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.gleam-note .gleam-tag {
+  margin-left: 0;
+}
+
 .combo-row .skind {
   font-size: 10.5px;
   color: var(--muted);
@@ -1030,6 +1054,16 @@ select {
   color: var(--gold-2);
   font-size: 11.5px;
   margin: 2px 0 6px;
+}
+
+.tooltip .tt-gleam {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.tooltip .tt-gleam b {
+  color: #fff;
 }
 
 /* ── In-dungeon HUD ───────────────────────────────────────────────────────────────────── */
@@ -1511,7 +1545,22 @@ select {
 }
 
 .combo-pips i.next {
+  background: #ffedb8;
+}
+
+/* The last hit is the one that makes your weapon gleam: a diamond, white once it is next. */
+.combo-pips i:last-child {
+  width: 6px;
+  height: 6px;
+  margin: 0 1px;
+  transform: rotate(45deg) translate(-0.5px, -0.5px);
+}
+
+.combo-pips i:last-child.next {
   background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.65),
+    0 0 6px 2px rgba(255, 255, 255, 0.9);
 }
 
 .combo-hold {
@@ -1660,6 +1709,78 @@ select {
 
 .slot.pressed {
   transform: scale(0.92);
+}
+
+/*
+ * Your weapon gleams: white, and steady, so it never looks like a ready ultimate's golden pulse. The
+ * frame says the skill would take the Gleam now, the plate what it would add, the line how long is left.
+ */
+.slot.gleam {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 12px 2px rgba(225, 238, 255, 0.75);
+}
+
+.gleam-plate,
+.gleam-line {
+  display: none;
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+
+/* A dark track under the line, so its end shows against the white plate. */
+.slot.gleam::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  border-radius: 0 0 7px 7px;
+  background: #0a0d18;
+}
+
+.gleam-plate {
+  right: 0;
+  bottom: 6px;
+  padding: 1px 0;
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: 800;
+  text-align: center;
+  color: #10131f;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.gleam-line {
+  bottom: 1px;
+  height: 4px;
+  width: 0;
+  border-radius: 0 0 7px 7px;
+  background: #fff;
+}
+
+.slot.gleam .gleam-plate,
+.slot.gleam .gleam-line,
+.slot.gleam-soon .gleam-plate {
+  display: block;
+}
+
+/* Still on cooldown: it lights up if it is ready before the Gleam runs out. */
+.slot.gleam-soon .gleam-plate {
+  opacity: 0.4;
+}
+
+.slot.gleam-spent {
+  animation: gleam-spent 0.35s ease-out;
+}
+
+@keyframes gleam-spent {
+  from {
+    transform: scale(1.14);
+    filter: brightness(2.2);
+  }
 }
 
 .slot.queued {

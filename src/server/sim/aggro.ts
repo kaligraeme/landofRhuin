@@ -75,6 +75,12 @@ export function damageAggro(inst: Instance, m: Monster, p: Player, damage: numbe
   return amount;
 }
 
+/** The hero slips a monster's mind: they lose `share` of their aggro on it. */
+export function shedAggro(m: Monster, p: Player, share: number): void {
+  const held = m.enmity.get(p.id);
+  if (held !== undefined) m.enmity.set(p.id, held * (1 - share));
+}
+
 /** Aggro for healing: every monster fighting nearby notices the healer. */
 export function healAggro(inst: Instance, healer: Player, healed: number): void {
   if (healed <= 0 || healer.dead) return;

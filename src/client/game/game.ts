@@ -53,6 +53,8 @@ export class Game {
   private lastSend = 0;
   private sent = { x: 0, y: 0, f: 0, ax: 0, ay: 0, atk: 0 };
   private hudTick = 0;
+  /** When your gleaming weapon last twinkled (client seconds). */
+  private twinkleAt = 0;
   private disposers: (() => void)[] = [];
 
   constructor(
@@ -198,6 +200,15 @@ export class Game {
         break;
       case 'act':
         w.acts.set(ev.i, { at: performance.now() / 1000, k: ev.k, d: ev.d ?? 0, s: ev.s, c: ev.c });
+        if (ev.g) {
+          // A skill goes off with its Gleam: a bright glint, and for yours the word for what it adds.
+          const p = pos(ev.i);
+          const mine = ev.i === w.meId;
+          if (p) this.fx.add({ kind: 'gleam', x: p.x, y: p.y, x2: 0, y2: 0, follow: ev.i, hue: 45, r: mine ? 1.7 : 1.2, life: 0.45 });
+          const plate = SKILLS[ev.s ?? '']?.gleam?.plate;
+          if (mine && ev.s) this.hud.gleamSpent(ev.s);
+          if (mine && p && plate) this.fx.text(plate, p.x, p.y - 1.4, '#ffffff', 15);
+        }
         break;
       case 'status': {
         // A form (the Firebeast) takes shape or collapses in a burst of fire and embers.
@@ -285,6 +296,10 @@ export class Game {
           this.fx.text('STAGGERED', t.x, t.y, '#ffd75a', 22);
           this.renderer.shake(1);
         }
+        break;
+      case 'gleam':
+        // A hero landed the last hit of their combo: their weapon gleams.
+        if (t) this.fx.add({ ...base, kind: 'gleam', x: t.x, y: t.y, follow: ev.t ?? null, r: ev.t === this.world.meId ? 1.3 : 0.8, life: 0.5 });
         break;
       case 'rift':
         if (ev.x !== undefined) this.fx.add({ ...base, kind: 'rift', x: ev.x, y: ev.y as number, r: ev.r ?? 1.5, life: 0.9 });
@@ -508,6 +523,11 @@ export class Game {
     this.offset.y *= k;
     const now = performance.now() / 1000;
     this.fx.prune(now);
+    // While your weapon gleams it keeps twinkling, so you need not look down at the hotbar to know.
+    if ((this.world.me?.gleam ?? 0) > this.world.serverNow() && now - this.twinkleAt > 0.42) {
+      this.twinkleAt = now;
+      this.fx.add({ kind: 'gleam', x: this.local.x, y: this.local.y, x2: 0, y2: 0, follow: this.world.meId, hue: 0, r: 0.6, life: 0.4 });
+    }
     const shown = { x: this.local.x + this.offset.x, y: this.local.y + this.offset.y, f: this.local.f };
     this.renderer.render({ world: this.world, fx: this.fx, me: shown, aim: this.aim, rolling: !!this.roll, targetId: this.targetId, hoverId: this.hoverId, zoom: this.zoom }, dt);
     this.hudTick += dt;

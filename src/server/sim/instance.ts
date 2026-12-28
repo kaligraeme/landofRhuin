@@ -178,6 +178,7 @@ export class Instance {
       basicReadyAt: 0,
       chain: 0,
       chainResetAt: 0,
+      gleamUntil: -1,
       lockUntil: 0,
       roll: null,
       epoch: 0,
@@ -931,7 +932,7 @@ export class Instance {
     for (const [id, at] of p.cooldowns) if (at > this.now) cds[id] = r2(at);
     const chain = chainStep(this, p);
     const held = chain > 0 && basicChain(p)?.combo;
-    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), lock: r2(p.lockUntil) };
+    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), ...(p.gleamUntil > this.now ? { gleam: r2(p.gleamUntil) } : {}), lock: r2(p.lockUntil) };
   }
 
   /** Drops events without sending them (used by headless simulations). */

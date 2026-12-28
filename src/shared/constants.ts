@@ -23,6 +23,13 @@ export const CHAIN_RESET = 1.2;
 export const COMBO_START = 150;
 export const COMBO_STEP = 50;
 export const COMBO_HOLD = 3;
+/**
+ * The Gleam: landing the last hit of a combo makes the weapon gleam for this many seconds, and the
+ * next special, Q, E or R used meanwhile goes off with its Gleam bonus (SkillDef.gleam). The server
+ * allows a moment more, so a press as the hotbar's line runs out still counts.
+ */
+export const GLEAM_WINDOW = 4;
+export const GLEAM_GRACE = 0.2;
 /** Dodge roll: distance, duration, and stamina cost. */
 export const ROLL_DISTANCE = 4.5;
 export const ROLL_TIME = 0.3;
