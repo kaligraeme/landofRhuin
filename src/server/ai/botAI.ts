@@ -377,18 +377,28 @@ function busterOn(ctx: Ctx): { radius: number; end: number } | null {
   return null;
 }
 
-/** Whether a tank-buster on another hero would strike the bot at q (with the margin danger() keeps). */
-function underBuster(ctx: Ctx, q: Vec): boolean {
-  for (const t of ctx.inst.telegraphs.values()) if (t.style === 'buster' && t.followId !== ctx.p.id && noticed(ctx, t) && !landsInForm(ctx, t) && shapeHits(t.shape, q, ctx.p.radius + 1)) return true;
-  return false;
+/** Tank-busters on other heroes that would strike the bot at q (with the margin danger() keeps). */
+function bustersAt(ctx: Ctx, q: Vec): Telegraph[] {
+  return [...ctx.inst.telegraphs.values()].filter((t) => t.style === 'buster' && t.followId !== ctx.p.id && noticed(ctx, t) && !landsInForm(ctx, t) && shapeHits(t.shape, q, ctx.p.radius + 1));
 }
 
-/** Whether the straight way to q leads through a buster on another hero that the bot is clear of where it stands. */
+/** Seconds to spare a bot wants when it runs through a buster before it lands. */
+const BUSTER_SPARE = 0.4;
+
+/**
+ * Whether the straight way to q leads through a buster on another hero that the bot is clear of
+ * where it stands, and that would land before the bot was out on the other side.
+ */
 function throughBuster(ctx: Ctx, q: Vec): boolean {
-  const { p } = ctx;
-  if (underBuster(ctx, p)) return false;
-  const steps = Math.ceil(dist(p, q) / 0.8);
-  for (let i = 1; i < steps; i++) if (underBuster(ctx, { x: p.x + ((q.x - p.x) * i) / steps, y: p.y + ((q.y - p.y) * i) / steps })) return true;
+  const { inst, p } = ctx;
+  if (bustersAt(ctx, p).length) return false;
+  const far = dist(p, q);
+  const steps = Math.ceil(far / 0.8);
+  for (let i = 1; i < steps; i++) {
+    const there = { x: p.x + ((q.x - p.x) * i) / steps, y: p.y + ((q.y - p.y) * i) / steps };
+    const outBy = inst.now + (far * (i + 1)) / steps / speedOf(p) + BUSTER_SPARE;
+    if (bustersAt(ctx, there).some((t) => t.end < outBy)) return true;
+  }
   return false;
 }
 
@@ -589,6 +599,12 @@ function waitsForGleam(ctx: Ctx, skill: SkillDef): boolean {
   return chainStep(inst, p) === (basicChain(p)?.hits.length ?? 0) - 1 || skill.effects.every((e) => e.kind === 'status');
 }
 
+/** Whether another of the bot's Gleam skills will come off cooldown while its weapon still gleams. */
+function betterGleamDue(ctx: Ctx, skill: SkillDef): boolean {
+  const { inst, p } = ctx;
+  return p.hotbar.some((id) => id !== skill.id && skillDef(id).gleam && (p.cooldowns.get(id) ?? 0) > inst.now && (p.cooldowns.get(id) ?? 0) < p.gleamUntil);
+}
+
 /**
  * What a skill is worth now. While the bot's weapon gleams that is with its Gleam bonus, and what
  * the bonus adds counts twice, so the Gleam goes where it does the most; a skill it would add
@@ -601,7 +617,7 @@ function appraise(ctx: Ctx, skill: SkillDef): Choice | null {
   const lit = evaluate(ctx, gleamed(skill));
   if (!lit) return null;
   const gain = lit.value - (plain?.value ?? 0);
-  if (gain < GLEAM_WORTH && !lit.interrupts && p.gleamUntil - inst.now > GLEAM_LAST && !answersFight(p, skill)) return null;
+  if (gain < GLEAM_WORTH && !lit.interrupts && p.gleamUntil - inst.now > GLEAM_LAST && !answersFight(p, skill) && betterGleamDue(ctx, skill)) return null;
   return { skill, aim: lit.aim, value: lit.value + gain };
 }
 
@@ -658,7 +674,7 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
     }
     // Nor does anyone dash or leap into a buster that is on someone else.
     const to = landing(ctx, skill, aim);
-    if (to && underBuster(ctx, to)) return null;
+    if (to && bustersAt(ctx, to).length) return null;
   }
 
   // Area heals aim at whoever needs it most.

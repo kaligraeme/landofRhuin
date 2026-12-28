@@ -55,3 +55,7 @@ export const PARTY_SIZE = 4;
 
 /** Seconds without combat before out-of-combat regeneration starts. */
 export const OUT_OF_COMBAT_DELAY = 4;
+
+/** Every monster's health and damage, over what their entries say: they are a match for a party that uses its Gleams. */
+export const MONSTER_HEALTH = 1.05;
+export const MONSTER_DAMAGE = 1.05;

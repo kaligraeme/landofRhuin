@@ -3,7 +3,7 @@
  * progression (waves, sealed boss arenas, wipes and checkpoints). The server ticks it 20 times
  * a second; tests can tick it as fast as they like.
  */
-import { DOT_TICK, OUT_OF_COMBAT_DELAY, PLAYER_RADIUS, ROLL_DISTANCE, ROLL_TIME, SLIDECAST_WINDOW, TICK_DT } from '../../shared/constants.js';
+import { DOT_TICK, MONSTER_DAMAGE, MONSTER_HEALTH, OUT_OF_COMBAT_DELAY, PLAYER_RADIUS, ROLL_DISTANCE, ROLL_TIME, SLIDECAST_WINDOW, TICK_DT } from '../../shared/constants.js';
 import { defaultHero, hotbarFor, ROLES, skillDef, WEAPONS, weaponFor, type HeroId, type RoleId } from '../../shared/content/classes.js';
 import { BOSSES, MOBS, THEMES, type MobKind, type ThemeId } from '../../shared/content/monsters.js';
 import { STATUSES } from '../../shared/content/statuses.js';
@@ -197,7 +197,7 @@ export class Instance {
 
   spawnMob(kind: MobKind, x: number, y: number, roomIndex: number, depth: number): Monster {
     const def = MOBS[kind];
-    const hp = Math.round(def.hp * this.enemyHp * (1 + depth * 0.5));
+    const hp = Math.round(def.hp * MONSTER_HEALTH * this.enemyHp * (1 + depth * 0.5));
     const m: Monster = {
       id: this.nextEntityId++,
       kind: 'mob',
@@ -213,7 +213,7 @@ export class Instance {
       dead: false,
       statuses: [],
       targetId: null,
-      power: this.enemyDamage * (1 + depth * 0.35),
+      power: MONSTER_DAMAGE * this.enemyDamage * (1 + depth * 0.35),
       autoNext: 0,
       mob: def,
       mobKind: kind,
@@ -247,7 +247,7 @@ export class Instance {
     const kind = room.boss ?? 'juggernaut';
     const def = BOSSES[kind];
     const tier = room.bossIndex ?? 0;
-    const hp = Math.round(def.hp * this.enemyHp * (1 + tier * 0.12));
+    const hp = Math.round(def.hp * MONSTER_HEALTH * this.enemyHp * (1 + tier * 0.12));
     const facing = angleTo(room.center, room.entry);
     const m: Monster = {
       id: this.nextEntityId++,
@@ -264,7 +264,7 @@ export class Instance {
       dead: false,
       statuses: [],
       targetId: null,
-      power: this.enemyDamage * (1 + tier * 0.05),
+      power: MONSTER_DAMAGE * this.enemyDamage * (1 + tier * 0.05),
       autoNext: 0,
       boss: def,
       bossKind: kind,

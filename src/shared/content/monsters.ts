@@ -168,7 +168,7 @@ const CONE_120 = (Math.PI * 2) / 3;
 
 export const BOSSES: Record<BossKind, BossDef> = {
   juggernaut: {
-    kind: 'juggernaut', title: 'the Juggernaut', hp: 390000, stagger: 480, radius: 2.4, speed: 4.5, attackRange: 1, autoPotency: 620, autoInterval: 3,
+    kind: 'juggernaut', title: 'the Juggernaut', hp: 390000, stagger: 530, radius: 2.4, speed: 4.5, attackRange: 1, autoPotency: 620, autoInterval: 3,
     abilities: byId(
       ab('rendingArc', 'Rending Arc', 3, 2800, { kind: 'cleave', radius: 12, angle: CONE_120 }),
       ab('skullsplitter', 'Skullsplitter', 4, 4600, { kind: 'tankbuster', radius: 2.5 }),
@@ -187,7 +187,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
     ],
   },
   hexer: {
-    kind: 'hexer', title: 'the Hexer', hp: 338000, stagger: 440, radius: 2, speed: 4.2, attackRange: 1, autoPotency: 560, autoInterval: 3,
+    kind: 'hexer', title: 'the Hexer', hp: 338000, stagger: 485, radius: 2, speed: 4.2, attackRange: 1, autoPotency: 560, autoInterval: 3,
     abilities: byId(
       ab('hexPools', 'Hex Pools', 3, 2500, { kind: 'puddles', radius: 4 }),
       ab('malediction', 'Malediction', 5, 2000, { kind: 'spread', radius: 4 }),
@@ -207,7 +207,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
     ],
   },
   beast: {
-    kind: 'beast', title: 'the Beast', hp: 364000, stagger: 480, radius: 2.6, speed: 5, attackRange: 1, autoPotency: 640, autoInterval: 3,
+    kind: 'beast', title: 'the Beast', hp: 364000, stagger: 530, radius: 2.6, speed: 5, attackRange: 1, autoPotency: 640, autoInterval: 3,
     abilities: byId(
       ab('mawSweep', 'Maw Sweep', 2.5, 2800, { kind: 'cleave', radius: 11, angle: (Math.PI * 5) / 6 }),
       ab('tailLash', 'Tail Lash', 2.5, 2600, { kind: 'cleave', radius: 10, angle: CONE_120, rear: true }),
@@ -227,7 +227,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
     ],
   },
   warden: {
-    kind: 'warden', title: 'the Warden', hp: 377000, stagger: 480, radius: 2.3, speed: 4.2, attackRange: 1, autoPotency: 600, autoInterval: 3,
+    kind: 'warden', title: 'the Warden', hp: 377000, stagger: 530, radius: 2.3, speed: 4.2, attackRange: 1, autoPotency: 600, autoInterval: 3,
     abilities: byId(
       ab('sentinelsCross', 'Sentinel’s Cross', 4, 3000, { kind: 'cross', width: 5, length: 40 }),
       ab('lanceBeams', 'Lance Beams', 3.5, 2600, { kind: 'lines', count: 3, width: 3, length: 34 }),
@@ -247,7 +247,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
     ],
   },
   sovereign: {
-    kind: 'sovereign', title: 'the Sovereign', hp: 676000, stagger: 650, radius: 2.8, speed: 4.5, attackRange: 1, autoPotency: 700, autoInterval: 3,
+    kind: 'sovereign', title: 'the Sovereign', hp: 676000, stagger: 715, radius: 2.8, speed: 4.5, attackRange: 1, autoPotency: 700, autoInterval: 3,
     abilities: byId(
       ab('sovereignCleave', 'Sovereign’s Edge', 3, 3000, { kind: 'cleave', radius: 14, angle: CONE_120 }),
       ab('crownfall', 'Crownfall', 3, 2600, { kind: 'puddles', radius: 4.5 }),

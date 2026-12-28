@@ -261,7 +261,7 @@ const ssBasic = combo('sword_shield', 48, [
 const ssSkills: WeaponDef['skills'] = [
   def({
     id: 'aegis', name: 'Aegis', glyph: '◈', hue: 48, slot: 'special', cooldown: 8, description: 'Raise your shield for 2s: 60% less damage taken.', effects: [{ kind: 'status', status: 'aegis', duration: 2, to: 'self' }],
-    gleam: { plate: 'SHIELD', text: `Everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles gains a barrier of 8% of their max HP.`, effects: [{ kind: 'barrier', pct: 0.08, to: 'allies' }] },
+    gleam: { plate: 'SHIELD', text: `Everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles gains a barrier of 6% of their max HP.`, effects: [{ kind: 'barrier', pct: 0.06, to: 'allies' }] },
   }),
   def({
     id: 'flash', name: 'Flash', glyph: '✧', hue: 52, slot: 'q', cooldown: 10, iframes: 0.2, aggro: 3, delivery: { kind: 'dash', distance: 7, width: 2.6 }, description: 'Charge 7 tiles in a flash of light: potency 235 to every foe in your path, a 0.5s stun and a great deal of aggro. You take 35% less damage for 5s.', effects: [dmg(235), { kind: 'stun', duration: 0.5 }, { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 15 }, { kind: 'status', status: 'radiantGuard', duration: 5, to: 'self' }],
