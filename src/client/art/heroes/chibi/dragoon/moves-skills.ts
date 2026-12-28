@@ -38,7 +38,7 @@ import { DUST, DUST_DARK, glowLine, puff } from '../fx.js';
 import { scanPoly } from '../raster.js';
 import { add3, type ChibiPose, clamp, cross3, type FxContext, norm3, pose, solveRig, type V3 } from '../rig.js';
 import { DRAGOON } from './design.js';
-import { alongOf, both, drill, flash, fromReady, gust, headUp, READY, settle, streak, thrust, tipOf, withExtra } from './moves-core.js';
+import { alongOf, both, drill, flash, fromReady, gust, headUp, READY, RING_VIOLET, settle, streak, thrust, tipOf, withExtra } from './moves-core.js';
 
 const S = READY;
 const BUILD = DRAGOON.build;
@@ -90,9 +90,6 @@ const burstAt =
       glowLine(x.c, [p[0] + Math.cos(th) * r0, p[1] + Math.sin(th) * r0 * 0.7], [p[0] + Math.cos(th) * r1, p[1] + Math.sin(th) * r1 * 0.7], i % 2 ? x.aura.core : x.aura.hot, 0.85 * k);
     }
   };
-
-/** The violet body of a ring: between the aura's core and its pale lilac edge. */
-const RING_VIOLET: RGB = [180, 140, 255];
 
 /**
  * A level ring of violet wind swept round him by the lance's head (strength k): from `from` to
