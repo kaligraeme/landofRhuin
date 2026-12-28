@@ -36,20 +36,20 @@ const S = READY;
 
 // ── Effects of the skills' own ───────────────────────────────────────────────────────────────
 
-type Extra = (x: FxContext) => void;
+export type Extra = (x: FxContext) => void;
 
 /** The pale blue fringe of her light, along the outer edge of the rings she sends over the floor. */
-const SKY: RGB = [168, 212, 255];
+export const SKY: RGB = [168, 212, 255];
 
 /** Runs several extra painters in turn. */
-const both =
+export const both =
   (...fs: Extra[]): Extra =>
   (x) => {
     for (const f of fs) f(x);
   };
 
 /** Is a pixel on the head (within its circle on screen)? Effects over the figure keep off her face. */
-const onHead = (x: FxContext, px: number, py: number): boolean => {
+export const onHead = (x: FxContext, px: number, py: number): boolean => {
   const h = x.proj(x.rig.head.o);
   return Math.hypot(px - h[0], py - h[1] + 1) < 12;
 };
@@ -170,7 +170,7 @@ const pulse =
  * star at the point growing from a spark (about 3 pixels across) to a four-pointed star (about 9);
  * and a faint pillar of light rising over the point as the light builds.
  */
-const gather =
+export const gather =
   (k: number): Extra =>
   (x) => {
     const { c, tip, aura, hash } = x;
@@ -218,7 +218,7 @@ const gather =
   };
 
 /** Rays bursting from the sword's point (on top of the pose's own `fx.rays`), `k` their strength, turned `spin` degrees. */
-const tipRays =
+export const tipRays =
   (k: number, spin: number, len = 26): Extra =>
   (x) =>
     rays(x, x.tip, k, { n: 10, len, spin, skip: (px, py) => onHead(x, px, py) });

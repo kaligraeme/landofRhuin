@@ -1,18 +1,22 @@
 /**
- * The Guardian as a chibi hero: her design (design.ts) and moves (moves-core.ts, moves-skills.ts,
- * moves-states.ts) put together with her clip timing, frame boxes and scale. Registered in
- * ../index.ts.
+ * The Guardian as a chibi hero: her design (design.ts) and moves (moves-core.ts, moves-combo.ts,
+ * moves-skills.ts, moves-states.ts) put together with her clip timing, frame boxes and scale.
+ * Registered in ../index.ts.
  */
 import type { ChibiHero, ClipTiming, PerClip } from '../index.js';
 import { chibiHero } from '../painter.js';
 import { GUARDIAN } from './design.js';
+import { COMBO_MOVES } from './moves-combo.js';
 import { CORE_MOVES } from './moves-core.js';
 import { SKILL_MOVES } from './moves-skills.js';
 import { STATE_MOVES } from './moves-states.js';
 
 /**
- * Her clip timing (frame counts match her moves files). Her weapon skills: `special` Aegis, `q`
- * Flash, `e` Mend, `r` Shield's Up!, `ult` Luminaire; `cast` her role skills and the Elixir.
+ * Her clip timing (frame counts match her moves files). The combo's five hits: `atk1` Oath Slash,
+ * `atk2` Rising Edge, `atk3` Shield Bash, `atk4` Halo Sweep, `atk5` Dawnfall; with its wind-up none
+ * takes more than 0.56 s, so each is over well before the next swing (0.9 s). Her weapon skills:
+ * `special` Aegis, `q` Flash, `e` Mend, `r` Shield's Up!, `ult` Luminaire; `cast` her role skills
+ * and the Elixir.
  * Aegis holds the shield up for the two seconds it lasts. Shield's Up! braces for the server's
  * three seconds: its nine frames after the wind-up take 3.8 s, so the burst (the ninth frame)
  * shows from 3.0 s, when the server's lands. Luminaire's three wind-up frames stretch over the
@@ -24,9 +28,9 @@ const TIMING: PerClip<ClipTiming> = {
   move: { frames: 8, seconds: 0.6, windup: 0 },
   atk1: { frames: 7, seconds: 0.38, windup: 1 },
   atk2: { frames: 7, seconds: 0.38, windup: 1 },
-  atk3: { frames: 9, seconds: 0.62, windup: 2 },
-  atk4: { frames: 7, seconds: 0.38, windup: 1 },
-  atk5: { frames: 9, seconds: 0.62, windup: 2 },
+  atk3: { frames: 7, seconds: 0.4, windup: 1 },
+  atk4: { frames: 8, seconds: 0.46, windup: 1 },
+  atk5: { frames: 9, seconds: 0.44, windup: 2 },
   special: { frames: 6, seconds: 1.9, windup: 1 },
   q: { frames: 8, seconds: 0.45, windup: 1 },
   e: { frames: 10, seconds: 1, windup: 1 },
@@ -48,7 +52,7 @@ const TIMING: PerClip<ClipTiming> = {
  */
 export const GUARDIAN_HERO: ChibiHero = chibiHero(
   GUARDIAN,
-  { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
+  { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
     side: { w: 256, h: 232, ax: 120, ay: 176 },
