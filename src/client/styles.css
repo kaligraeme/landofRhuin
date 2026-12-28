@@ -1673,7 +1673,8 @@ select {
 .log {
   left: 16px;
   bottom: 16px;
-  width: 400px;
+  /* Narrower beside the hotbar, so it never covers the basic attack's slot. */
+  width: min(400px, calc(50vw - 308px));
   height: 190px;
   display: flex;
   flex-direction: column;

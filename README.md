@@ -6,8 +6,9 @@ belongs to one of three monster clans: **Orcs**, **Dragons and their cultists**,
 Each run has waves of monsters, then 3 or 4 bosses whose attacks are marked on the ground before
 they land. Players queue together or alone, and AI companions fill any role nobody is playing.
 
-Combat is aimed and hands-on. Hold the mouse to swing your weapon's combo, fire skills toward the
-cursor, and dodge-roll through danger. The dungeon structure takes its cues from big fantasy MMO
+Combat is aimed and hands-on. Hold the mouse to swing your weapon's combo (the Tanks and the Duelists
+climb five hits that grow stronger as they land), fire skills toward the cursor, and dodge-roll
+through danger. The dungeon structure takes its cues from big fantasy MMO
 dungeons: a finder queue with a ready check, aggro and taunts, sealed boss arenas, and orange
 telegraphs to step out of. Teamwork is the heart of it: monsters hit far too hard for anyone but the
 Tank to take, the Tank needs a healer to last, and the damage dealers have to keep their aggro
@@ -54,7 +55,7 @@ http://localhost:5173 (it forwards the game socket to the server).
 | --- | --- |
 | W A S D | Move |
 | Mouse | Aim. Your hero always faces the cursor. |
-| Hold left mouse | Basic attack: your weapon's three-hit combo |
+| Hold left mouse | Basic attack: your weapon's combo, five hits for a Tank or a Duelist (see [Five-hit combos](#five-hit-combos)), three for a Mage or a Ranger |
 | Right mouse | Weapon special |
 | Q, E, R | Weapon skills |
 | F | Weapon ultimate |
@@ -111,11 +112,42 @@ AI companions play any of their role's heroes. A party without a Staff gets the 
 In AI-only test runs, Duelists deal about 1,500 damage per second (the Flame Warden about 1,900),
 Rangers about 1,150, Mages about 700 and Tanks 550 (Guardian) to 700 (Dark Knight).
 
+### Five-hit combos
+
+A Tank's or a Duelist's left click is a combo of five skills. Each has its own name, reach and
+animation, and each is stronger than the one before: **potency 150, 200, 250, 300, then 350**, and
+round to the first again.
+
+| Hero | 1 · 150 | 2 · 200 | 3 · 250 | 4 · 300 | 5 · 350 | A swing every |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dark Knight | Heavy Slash (sweep, 3.2) | Spinning Slash (all around, 3.6) | Kick-Slash (sweep, 3.2) | Cross Slash (wide sweep, 3.4) | Guillotine (line, 4.4) | 1.0s |
+| Guardian | Oath Slash (sweep, 2.9) | Rising Edge (sweep, 2.9) | Shield Bash (line, 3.4) | Halo Sweep (all around, 3.4) | Dawnfall (sweep, 3.2) | 0.9s |
+| Dragoon | Lance Thrust (line, 3.8) | Rising Talon (sweep, 3.6) | Haft Sweep (wide sweep, 3.6) | Fang Flurry (line, 4.4) | Wyrmfall (line, 4.8) | 0.8s |
+| Blademaster | Sabre Slash (sweep, 3.4) | Backhand Slash (sweep, 3.4) | Scissor Slash (sweep, 3.4) | Cyclone Slash (all around, 3.8) | Twin Moons (sweep, 3.7) | 0.9s |
+| Flame Warden | Ember Slash (sweep, 2.4) | Searing Cut (sweep, 2.4) | Flare Thrust (line, 2.9) | Ring of Fire (all around, 2.8) | Pyre Drop (wide sweep, 2.8) | 0.65s |
+
+The numbers in brackets are tiles.
+
+- **Only a hit that lands moves the combo on.** If a swing strikes nothing, the next one is the same
+  hit again, so a miss costs time but not your place.
+- **Your place is held for 3 seconds** after the last hit that landed, whatever else you do: use a
+  skill, dodge out of a telegraph, step to the next foe, then go on from where you were. After that
+  the combo starts over.
+- **The left-click slot shows the hit that comes next**, a pip for each hit landed on the way to it,
+  and a line that runs down as the 3 seconds do.
+
+So it pays to know where you are in it: save the all-around hit for when you are surrounded, line the
+thrusts and drops up on a boss, and do not let a fifth hit lapse. The Tanks' fifth hits also build a
+boss's stagger. The rules are in `content/classes.ts` (`combo`) and `sim/combat.ts` (`basicAttack`),
+the numbers in `constants.ts` (`COMBO_START`, `COMBO_STEP`, `COMBO_HOLD`).
+
+The Mages' and the Rangers' three-hit chains, and the Firebeast's claws, move on with every swing.
+
 ### The Flame Warden and the Firebeast
 
-The third Duelist is a fast, aggressive glass cannon. His **Ember Slash** combo is the quickest of
-any Duelist (a cut every 0.4s, the third a wider sweep) and the shortest: 2.4 to 2.8 tiles, where
-the Dragoon's thrusts reach 3.8 and the Blademaster's slashes 3.4. He is the Duelist with the most
+The third Duelist is a fast, aggressive glass cannon. His five-hit combo is the quickest of
+any Duelist (a blow every 0.65s) and the shortest: 2.4 to 2.9 tiles, where the Dragoon's reaches
+3.6 to 4.8 and the Blademaster's 3.4 to 3.8. He is the Duelist with the most
 sustained damage, and he pays for it by standing closest to what he fights.
 
 His ultimate, **Firebeast** (F, a 90-second cooldown), engulfs him in flame: for 5 seconds he *is*
@@ -306,7 +338,7 @@ you when they face down the screen and away from you when they face up it, in ev
 
 ### Animation
 
-Heroes have sixteen clips each (see [Chibi heroes](#chibi-heroes)). Every monster and boss is
+Heroes have sixteen clips each, the Tanks and the Duelists eighteen (see [Chibi heroes](#chibi-heroes)). Every monster and boss is
 animated through five:
 
 | Clip | When it plays | Monsters and bosses |
@@ -357,7 +389,8 @@ Each design sets its own colour ramps and `head.scale`. Weapon trails follow the
 sprite space. The in-game sweep and thrust effects use the server's attack dimensions, so
 editing the art leaves hit detection and skill timing unchanged.
 
-Each has the same sixteen clips. The server's act event names the skill used (`s`) and the hit of
+Each has the same sixteen clips, and the Tanks and the Duelists two more for the fourth and fifth
+hits of their combos (`clips.ts`). The server's act event names the skill used (`s`) and the hit of
 the combo (`c`), so everyone sees the right one. The weapon-skill clips are named after the
 skill's hotbar slot, so a skill plays the clip of its slot whatever its weapon. When several apply
 (`game/chibiState.ts`), knocked out wins, then an attack or skill playing out, then running or
@@ -370,7 +403,8 @@ the game launches its own projectile.
 | Clip | Played by |
 | --- | --- |
 | `idle`, `battle`, `move` | Out of combat; a fight nearby; running and dodging |
-| `atk1`, `atk2`, `atk3` | The basic attack's three hits |
+| `atk1`, `atk2`, `atk3` | The basic attack's first three hits (all a Mage, a Ranger or the Firebeast has) |
+| `atk4`, `atk5` | The fourth and fifth hits of a Tank's or a Duelist's combo |
 | `special`, `q`, `e`, `r`, `ult` | The weapon's skills by hotbar slot: RMB, Q, E, R and F |
 | `cast` | Role skills and the Elixir |
 | `hurt`, `kneel`, `ko`, `victory` | A blow that gets through; below a quarter of their health; knocked out; the dungeon cleared |
@@ -683,7 +717,7 @@ hero's name in kebab case, such as `hero-dragoon` (`heroArt.ts`). Every hero nee
 design. Its first side-view battle frame doubles as the lobby and title portrait and the initial
 stance in the dungeon.
 
-A form a hero takes, the Flame Warden's Firebeast, is a chibi hero of its own with the same sixteen
+A form a hero takes, the Flame Warden's Firebeast, is a chibi hero of its own with sixteen
 clips, registered under its sprite id (`hero-firebeast`; `FORM_ART` in `heroForms.ts`). When the
 form begins, the hero's `ult` clip plays as flames engulf them, then the form's `ult` once as it
 emerges, each in half of the 0.8 seconds the form takes to take shape; the form then stands, runs

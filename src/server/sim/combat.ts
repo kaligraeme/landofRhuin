@@ -420,8 +420,10 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
       const shape = skillShape(inst, p, skill, aim) as Shape;
       // Blasts as wide as the battlefield reach only what the user can see, not packs in the next room.
       const hits = enemiesIn(inst, shape).filter((m) => d.kind !== 'self' || !d.sight || lineOfSight(inst.map, p, m));
-      const fxKind = d.kind === 'arc' ? 'arc' : d.kind === 'thrust' ? 'thrust' : 'burst';
-      inst.emit({ e: 'fx', k: fxKind, s: p.id, x: p.x, y: p.y, d: dir, r: d.kind === 'arc' ? d.radius + p.radius : d.kind === 'self' ? d.radius : d.length, a: d.kind === 'arc' ? d.angle : d.kind === 'thrust' ? d.width : 0, hue: skill.hue });
+      // A combo's spinning hit shows as a sweep all the way round; any other skill around the user as a blast.
+      const spin = d.kind === 'self' && skill.slot === 'basic';
+      const fxKind = d.kind === 'arc' || spin ? 'arc' : d.kind === 'thrust' ? 'thrust' : 'burst';
+      inst.emit({ e: 'fx', k: fxKind, s: p.id, x: p.x, y: p.y, d: dir, r: d.kind === 'arc' ? d.radius + p.radius : d.kind === 'self' ? d.radius : d.length, a: d.kind === 'arc' ? d.angle : d.kind === 'thrust' ? d.width : spin ? Math.PI * 2 : 0, hue: skill.hue });
       dealt = applyEffects(inst, p, skill, hits, p, d.kind === 'self' ? alliesIn(inst, shape) : [p], aim);
       break;
     }
