@@ -554,6 +554,40 @@ describe('what each Gleam does', () => {
 });
 
 describe('AI companions', () => {
+  /** Seconds until an AI hero, only this skill ready, uses it on a still foe, its weapon gleaming or not. */
+  function waits(weapon: string, id: string, gleam: boolean, setUp: (f: Fight) => void): number {
+    const f = fight(weapon);
+    if (gleam) landCombo(f);
+    f.inst.engage(f.foe);
+    f.foe.enmity.set(f.p.id, 1e12);
+    f.foe.autoPotency = 0;
+    f.p.botControlled = true;
+    for (const other of f.p.hotbar) if (other !== id) f.p.cooldowns.set(other, 1e9);
+    f.p.lockUntil = 0;
+    setUp(f);
+    for (let i = 0; i < 100; i++) {
+      f.inst.tick();
+      if (f.inst.drainEvents().some((ev) => ev.e === 'act' && ev.i === f.p.id && ev.s === id)) return i * 0.05;
+    }
+    return Infinity;
+  }
+
+  it('never sit on a Gleam when a skill is needed now: a hurt Dark Knight Drains, and a spell is broken off', () => {
+    for (const gleam of [false, true]) {
+      expect(waits('tank_greatsword', 'drain', gleam, (f) => void (f.p.hp = f.p.maxHp * 0.3)), `Drain, ${gleam ? 'gleaming' : 'plain'}`).toBeLessThan(0.3);
+      const bolt = (f: Fight): void => {
+        const caster = f.inst.spawnMob('caster', f.foe.x, f.foe.y, 0, 0);
+        caster.hp = caster.maxHp = 1e9;
+        f.foe.hp = 0;
+        f.foe.dead = true;
+        f.inst.engage(caster);
+        const ability = caster.mob!.abilities.find((a) => a.interruptible)!;
+        caster.cast = { ability, name: ability.name, start: f.inst.now, end: f.inst.now + 2.5, telegraphs: [], targetId: f.p.id };
+      };
+      expect(waits('twin_blades', 'risingSlash', gleam, bolt), `interrupt, ${gleam ? 'gleaming' : 'plain'}`).toBeLessThan(0.3);
+    }
+  });
+
   /** Two minutes of an AI hero on foes that never die: how many Gleams came, and what they went into. */
   function play(weapon: string, foes: number, boss = false): { gleams: number; spent: Record<string, number> } {
     const f = fight(weapon, Array.from({ length: foes }, (_, i) => ({ x: 2 + (i % 2), y: i > 1 ? 1.5 : 0, kind: boss ? ('boss' as const) : ('brute' as const) })));

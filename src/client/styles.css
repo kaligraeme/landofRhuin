@@ -1729,7 +1729,7 @@ select {
   pointer-events: none;
 }
 
-/* A dark track under the line, so its end shows against the white plate. */
+/* A dark track under the line, so its end shows. */
 .slot.gleam::before {
   content: '';
   position: absolute;
@@ -1741,12 +1741,14 @@ select {
   background: #0a0d18;
 }
 
+/* A tab on top of the slot, clear of its icon and key. */
 .gleam-plate {
   right: 0;
-  bottom: 6px;
-  padding: 1px 0;
+  bottom: 100%;
+  margin-bottom: 1px;
+  border-radius: 3px 3px 0 0;
   font-size: 9px;
-  line-height: 11px;
+  line-height: 12px;
   font-weight: 800;
   text-align: center;
   color: #10131f;
@@ -1769,7 +1771,8 @@ select {
 
 /* Still on cooldown: it lights up if it is ready before the Gleam runs out. */
 .slot.gleam-soon .gleam-plate {
-  opacity: 0.4;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(58, 64, 84, 0.85);
 }
 
 .slot.gleam-spent {
@@ -2013,6 +2016,9 @@ select {
   .slot {
     width: 42px;
     height: 42px;
+  }
+  .combo-pips {
+    gap: 1px;
   }
 }
 

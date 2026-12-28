@@ -207,7 +207,7 @@ export class Game {
           if (p) this.fx.add({ kind: 'gleam', x: p.x, y: p.y, x2: 0, y2: 0, follow: ev.i, hue: 45, r: mine ? 1.7 : 1.2, life: 0.45 });
           const plate = SKILLS[ev.s ?? '']?.gleam?.plate;
           if (mine && ev.s) this.hud.gleamSpent(ev.s);
-          if (mine && p && plate) this.fx.text(plate, p.x, p.y - 1.4, '#ffffff', 15);
+          if (mine && plate) this.fx.textOver(plate, ev.i, -1.4, '#ffffff', 15);
         }
         break;
       case 'status': {

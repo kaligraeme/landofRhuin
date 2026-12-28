@@ -565,6 +565,8 @@ interface Choice {
   skill: SkillDef;
   aim: Vec;
   value: number;
+  /** It would break off a foe's spell: never held back. */
+  interrupts?: boolean;
 }
 
 /** What a Gleam must add to a skill's value for a bot to spend it there while a better skill may yet come ready. */
@@ -594,11 +596,12 @@ function waitsForGleam(ctx: Ctx, skill: SkillDef): boolean {
  */
 function appraise(ctx: Ctx, skill: SkillDef): Choice | null {
   const { inst, p } = ctx;
-  if (!skill.gleam || !isGleaming(inst, p)) return waitsForGleam(ctx, skill) ? null : evaluate(ctx, skill);
+  const plain = evaluate(ctx, skill);
+  if (!skill.gleam || !isGleaming(inst, p)) return !plain?.interrupts && waitsForGleam(ctx, skill) ? null : plain;
   const lit = evaluate(ctx, gleamed(skill));
   if (!lit) return null;
-  const gain = lit.value - (evaluate(ctx, skill)?.value ?? 0);
-  if (gain < GLEAM_WORTH && p.gleamUntil - inst.now > GLEAM_LAST && !answersFight(p, skill)) return null;
+  const gain = lit.value - (plain?.value ?? 0);
+  if (gain < GLEAM_WORTH && !lit.interrupts && p.gleamUntil - inst.now > GLEAM_LAST && !answersFight(p, skill)) return null;
   return { skill, aim: lit.aim, value: lit.value + gain };
 }
 
@@ -636,6 +639,7 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
 
   let aim: Vec = target ? { x: target.x, y: target.y } : { x: p.x + Math.cos(p.facing), y: p.y + Math.sin(p.facing) };
   let value = 0;
+  let interrupts = false;
 
   // A dash or leap with a tank-buster on us takes the buster along: never onto the others. A tank
   // charging through a boss to brace would land it among the Duelists behind, so it charges the
@@ -715,7 +719,10 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
           if (m.kind === 'boss' && !getStatus(m, 'staggered')) value += (e.kind === 'stun' ? e.duration * 15 : e.amount) * 3;
           else if (m.kind !== 'boss' && !m.stunImmune && e.kind === 'stun') value += 40;
         }
-        if (m0(hits)?.cast?.ability.interruptible && e.kind === 'stun') value += 1500;
+        if (m0(hits)?.cast?.ability.interruptible && e.kind === 'stun') {
+          value += 1500;
+          interrupts = true;
+        }
         break;
       }
       case 'taunt':
@@ -742,7 +749,7 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         for (const m of hits) if (m.kind !== 'boss' && !m.stunImmune && dist(m, p) - m.radius > 2.5) value += 60;
         break;
       case 'drain':
-        value += hpFrac(p) < 0.8 ? 500 : 0;
+        value += hpFrac(p) < 0.8 ? 500 * (e.pct / 0.6) : 0;
         break;
       case 'healPct':
         if (e.to === 'self') value += hpFrac(p) < (p.role === 'tank' ? 0.6 : 0.4) ? 1200 : 0;
@@ -790,7 +797,7 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   }
   if (skill.mp > 0 && p.maxMp > 0 && !ctx.healer && p.mp - skill.mp < 1500) value *= 0.5;
   if (ctx.healer && dmgPotency > 0 && !areaHeal && p.mp - skill.mp < 2500) value *= 0.3;
-  return { skill, aim, value };
+  return { skill, aim, value, interrupts };
 }
 
 /**

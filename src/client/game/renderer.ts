@@ -2067,7 +2067,9 @@ export class Renderer {
     // Floating numbers.
     for (const t of view.fx.texts) {
       const k = (now - t.born) / t.life;
-      const s = this.worldToScreen(t.x + t.dx, t.y);
+      const at = t.follow != null ? this.entityPos(view, t.follow) : { x: 0, y: 0 };
+      if (!at) continue;
+      const s = this.worldToScreen(at.x + t.x + t.dx, at.y + t.y);
       const rise = 18 + k * 34;
       const pop = k < 0.12 ? 1 + (0.12 - k) * 4 : 1;
       g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;

@@ -33,6 +33,8 @@ export interface FlyText {
   born: number;
   life: number;
   dx: number;
+  /** Goes with this entity, x and y then being offsets from it, rather than staying where it appeared. */
+  follow?: number;
 }
 
 export class Effects {
@@ -42,6 +44,11 @@ export class Effects {
   add(f: Omit<Fx, 'born' | 'seed'> & { born?: number }): void {
     this.fx.push({ ...f, born: f.born ?? performance.now() / 1000, seed: Math.random() * 1000 });
     if (this.fx.length > 400) this.fx.splice(0, this.fx.length - 400);
+  }
+
+  /** A word over an entity that goes with it, through a dash too. */
+  textOver(text: string, id: number, dy: number, color: string, size: number): void {
+    this.texts.push({ text, x: 0, y: dy, color, size, born: performance.now() / 1000, life: 1.25, dx: 0, follow: id });
   }
 
   text(text: string, x: number, y: number, color: string, size = 14): void {

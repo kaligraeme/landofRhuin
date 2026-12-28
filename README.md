@@ -7,8 +7,8 @@ Each run has waves of monsters, then 3 or 4 bosses whose attacks are marked on t
 they land. Players queue together or alone, and AI companions fill any role nobody is playing.
 
 Combat is aimed and hands-on. Hold the mouse to swing your weapon's combo (the Tanks and the Duelists
-climb five hits that grow stronger as they land), fire skills toward the cursor, and dodge-roll
-through danger. The dungeon structure takes its cues from big fantasy MMO
+climb five hits that grow stronger as they land, and the fifth powers up the next skill), fire skills
+toward the cursor, and dodge-roll through danger. The dungeon structure takes its cues from big fantasy MMO
 dungeons: a finder queue with a ready check, aggro and taunts, sealed boss arenas, and orange
 telegraphs to step out of. Teamwork is the heart of it: monsters hit far too hard for anyone but the
 Tank to take, the Tank needs a healer to last, and the damage dealers have to keep their aggro
@@ -55,7 +55,7 @@ http://localhost:5173 (it forwards the game socket to the server).
 | --- | --- |
 | W A S D | Move |
 | Mouse | Aim. Your hero always faces the cursor. |
-| Hold left mouse | Basic attack: your weapon's combo, five hits for a Tank or a Duelist (see [Five-hit combos](#five-hit-combos)), three for a Mage or a Ranger |
+| Hold left mouse | Basic attack: your weapon's combo, five hits for a Tank or a Duelist (see [Five-hit combos](#five-hit-combos) and [The Gleam](#the-gleam)), three for a Mage or a Ranger |
 | Right mouse | Weapon special |
 | Q, E, R | Weapon skills |
 | F | Weapon ultimate |
@@ -137,11 +137,44 @@ The numbers in brackets are tiles, measured from the hero's centre.
   and a line that runs down as the 3 seconds do.
 
 So it pays to know where you are in it: save the all-around hit for when you are surrounded, line the
-thrusts and drops up on a boss, and do not let a fifth hit lapse. The Tanks' fifth hits also build a
-boss's stagger. The rules are in `content/classes.ts` (`combo`) and `sim/combat.ts` (`basicAttack`),
+thrusts and drops up on a boss, and do not let a fifth hit lapse: it makes your weapon gleam (below).
+The Tanks' fifth hits also build a boss's stagger. The rules are in `content/classes.ts` (`combo`) and `sim/combat.ts` (`basicAttack`),
 the numbers in `constants.ts` (`COMBO_START`, `COMBO_STEP`, `COMBO_HOLD`).
 
 The Mages' and the Rangers' three-hit chains, and the Firebeast's claws, move on with every swing.
+
+### The Gleam
+
+**Land the fifth hit of your combo and your weapon gleams for 4 seconds: the next right-click, Q, E
+or R you use gets its Gleam bonus.** There is one Gleam at a time, so each time round you choose
+where it goes. Every one of the four does something different with it:
+
+| Hero | Special (RMB) | Q | E | R |
+| --- | --- | --- | --- | --- |
+| Dark Knight | Parry · **BREAK**: stuns every foe within 4 tiles for 1s and builds a boss's stagger | Stalwart Charge · **STUN**: 1.5s instead of 0.5s | Eclipse · **GATHER**: reaches 7 tiles instead of 4.8 and drags foes in | Drain · **LIFE**: heals for 120% of the damage instead of 60% |
+| Guardian | Aegis · **SHIELD**: a barrier of @AEGIS@ of their health for the rest of the party | Flash · **DAZZLE**: foes struck, bosses too, deal 10% less damage for 5s | Mend · **HEAL**: heals the rest of the party for 10% too | Shield's Up! · **GATHER**: drags foes within 7 tiles into the burst and builds a boss's stagger |
+| Dragoon | Sweeping Strike · **SHIELD**: a barrier of 12% of your health | Piercing Thrust · **POWER**: potency 500 instead of 320 | Vault Strike · **STUN**: 1.5s where you land | Whirling Lance · **GATHER**: reaches 6 tiles instead of 3.8 and draws foes in |
+| Blademaster | Rising Slash · **STUN**: 2s instead of 0.8s | Whirlwind · **LIFE**: heals for 20% of the damage | Blademaster's Lunge · **COMBO**: the combo goes on from its third hit | Executioner · **POWER**: potency 650 instead of 460, with no wind-up |
+| Flame Warden | Blazing Crescent · **WIDE**: twice as wide, and every foe it cuts burns for 9s | Flashfire · **SLIP**: sheds 40% of your aggro on the foes you dash through | Inferno Burst · **POWER**: potency 430 instead of 290 | Kindle · **SHARE**: the rest of the party gets it too, for 3s |
+
+- **The hotbar says so in white.** The last pip of the attack slot is a diamond, which turns white
+  when your next swing is the fifth. Once it lands, the skills that would take the Gleam get a white
+  frame, the word for their bonus, and a line that runs down as the 4 seconds do. A skill on cooldown
+  shows its word dimly and lights up if it is ready in time. In the dungeon your weapon glints, and
+  flares on the skill the Gleam goes into; you see your friends' glints too.
+- **An attack that would strike nobody keeps it**, just as a miss keeps your place in the combo, so
+  dashing or vaulting out of trouble never wastes a Gleam. (Blazing Crescent flies off to find its
+  foes, so it takes the Gleam as it is flung.)
+- **It never pays to wait before you defend yourself.** Parry, Aegis, Mend and Shield's Up! protect
+  you by exactly as much with a Gleam as without: what it adds goes to your party, or against the foes.
+- **Another fifth hit** while your weapon gleams only starts the 4 seconds again. Ultimates, role
+  skills, the Elixir and the dodge roll neither use it nor lose it; a fall or the Firebeast ends it.
+
+To pay for the bonuses, most of the Duelists' damaging skills are a little weaker without one than
+they were (Piercing Thrust 320 where it was 360, Executioner 460 where it was 520). AI companions use the Gleam
+too: they hold a skill back when the next swing is the fifth, and spend it where it does the most. The
+bonuses are the `gleam` entries in `content/classes.ts`, the rules are in `sim/combat.ts` (`gleamNow`)
+and the times in `constants.ts` (`GLEAM_WINDOW`, `GLEAM_GRACE`).
 
 ### The Flame Warden and the Firebeast
 
