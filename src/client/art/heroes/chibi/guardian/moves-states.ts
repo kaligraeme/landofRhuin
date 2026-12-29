@@ -17,7 +17,7 @@
  */
 import type { RGB } from '../../paint.js';
 import { DUST, DUST_DARK } from '../fx.js';
-import { add3, type ChibiPose, type FxContext, lerp3, type P2, pose, solveRig, wave } from '../rig.js';
+import { type ChibiPose, type FxContext, lerp3, type P2, pose, solveRig, wave } from '../rig.js';
 import { GUARDIAN } from './design.js';
 import { AT_EASE, fromReady, READY, settle } from './moves-core.js';
 

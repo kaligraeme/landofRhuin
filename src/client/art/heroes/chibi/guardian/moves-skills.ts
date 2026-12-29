@@ -711,16 +711,16 @@ const dawnglide: ChibiPose[] = [
 // ── Shield's Up! ─────────────────────────────────────────────────────────────────────────────
 
 /** The great shield of light: how many times her own shield's size it stands at its full height. */
-const AEGIS = 3.5;
+const GREAT = 3.5;
 
 /** Its field: her own shield's blue, as light. */
-const AEGIS_FIELD: RGB = [92, 148, 236];
+const GREAT_FIELD: RGB = [92, 148, 236];
 
 /** The sun over the tower on it, as on her own shield (design.ts), in shares of the shield's plane. */
-const AEGIS_SUN: readonly [number, number] = [5.4, 0];
-const AEGIS_RAYS = starOutline(8, 9.6, 4.8, AEGIS_SUN);
-const AEGIS_DISC = roundOutline(4.2, 20);
-const AEGIS_TOWER: readonly (readonly [number, number])[] = [
+const GREAT_SUN: readonly [number, number] = [5.4, 0];
+const GREAT_RAYS = starOutline(8, 9.6, 4.8, GREAT_SUN);
+const GREAT_DISC = roundOutline(4.2, 20);
+const GREAT_TOWER: readonly (readonly [number, number])[] = [
   [-2.5, -4],
   [-2.5, 4],
   [-20, 2.6],
@@ -739,7 +739,7 @@ const greatShield =
   (k: number, a: number, glint = -1): Extra =>
   (x) => {
     const { c, rig, aura } = x;
-    const size = AEGIS * (0.4 + 0.6 * k);
+    const size = GREAT * (0.4 + 0.6 * k);
     const g = rig.offhand.o;
     const o: V3 = [g[0] + 9, -KITE_SHAPE.bottom * size + 1, 0];
     const under = x.behind(o);
@@ -752,10 +752,10 @@ const greatShield =
       });
     const hot = mixc(aura.hot, aura.core, clamp((1 - a) * 1.1, 0, 0.8));
     // The field, and the emblem on it.
-    put(KITE.map((p) => at(p, 0.92)), AEGIS_FIELD, 0.5);
-    put(AEGIS_TOWER.map((p) => at(p)), hot, 0.62);
-    put(AEGIS_RAYS.map((p) => at(p)), aura.core, 0.95);
-    put(AEGIS_DISC.map(([u, v]) => at([u + AEGIS_SUN[0], v + AEGIS_SUN[1]])), hot, 0.95);
+    put(KITE.map((p) => at(p, 0.92)), GREAT_FIELD, 0.5);
+    put(GREAT_TOWER.map((p) => at(p)), hot, 0.62);
+    put(GREAT_RAYS.map((p) => at(p)), aura.core, 0.95);
+    put(GREAT_DISC.map(([u, v]) => at([u + GREAT_SUN[0], v + GREAT_SUN[1]])), hot, 0.95);
     // The rim, from its edge in.
     for (const [k0, k1, col, al] of [[1.045, 1.02, SKY, 0.55], [1, 0.95, hot, 1], [0.95, 0.9, mixc(hot, aura.core, 0.5), 0.95], [0.9, 0.84, aura.core, 0.85], [0.815, 0.785, hot, 0.7]] as [number, number, RGB, number][]) {
       const outer = KITE.map((p) => at(p, k0));
