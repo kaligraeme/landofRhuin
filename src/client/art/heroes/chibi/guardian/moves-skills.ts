@@ -847,9 +847,9 @@ const wings =
     const wing = (P: Vec, dir: number, turn: number, share: number, al: number): void => {
       const spread = (deg: number): number => 72 - (72 - deg) * (0.45 + 0.55 * k) + turn;
       const grown = share * (0.24 + 0.76 * k);
-      // A dim gold behind the feathers, so no speck of the floor shows between them.
+      // A dim gold behind the feathers, so no speck of the floor shows between them; it goes first as they fade.
       const rim = FEATHERS.map(([len, deg]): Vec => [P[0] + Math.cos(rad(spread(deg))) * dir * len * grown * 0.7, P[1] - Math.sin(rad(spread(deg))) * len * grown * 0.7]);
-      scanPoly([P, ...rim], c.w, c.h, (px, py) => c.glow(px, py, aura.edge, 0.75 * al * a, true));
+      scanPoly([P, ...rim], c.w, c.h, (px, py) => c.glow(px, py, aura.edge, 0.75 * al * a * a * a, true));
       // The lowest first, so each lies over the one below it.
       for (let i = FEATHERS.length - 1; i >= 0; i--) {
         const [len, deg] = FEATHERS[i] as readonly [number, number];
