@@ -42,7 +42,7 @@ const TIMING: PerClip<ClipTiming> = {
 
 /**
  * Frames: side on there is room ahead of him for the spearheads of light his thrusts and his charge
- * drive out, the longest close on 240 px, and behind for the lance trailing as he runs, the cape,
+ * drive out, the longest some 235 px, and behind for the lance trailing as he runs, the cape,
  * the ponytail, the afterimages of his charge and the far side of his spin; toward and away from
  * the viewer he stands centred, with room either side for his sweeps and his spin, some 185 px out.
  * All are tall enough for the dive of his jump to come back in at the top (his launch takes him out

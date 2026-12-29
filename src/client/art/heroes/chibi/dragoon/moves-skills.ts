@@ -214,7 +214,7 @@ const Q_LUNGE = pose(S, { x: 18, y: 15, lean: 34, twist: 0, head: headUp(34), lo
 const Q_MID = pose(Q_LUNGE, { x: 10, y: 12, lean: 24, head: headUp(24), footB: [24, -2, 6], handF: [9, 13, 5], big: 1.25, grip: -12, grip2: 32, wind: 1, phase: 0.2, fx: { rune: 1, aura: 0.7, dust: 0.7, speed: 0.7 } });
 /** How far out the thrust runs: from his hands to as near all it strikes as the frame holds. */
 const Q_FROM = 34;
-const Q_TO = 236;
+const Q_TO = 246;
 /** Its rings: how far along it each lies and how big it is, largest at the shoulders of the spearhead. */
 const Q_RINGS = [[0.14, 14], [0.3, 21], [0.47, 29], [0.64, 38], [0.82, 27]] as const;
 /** The thrust's great spearhead of light with its rings, `k` how far spent. */
