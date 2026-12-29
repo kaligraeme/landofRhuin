@@ -24,8 +24,8 @@
  * that hand back to it end in it (`settle`).
  */
 import type { RGB, Vec } from '../../paint.js';
-import { glowLine, puff, starburst } from '../fx.js';
-import { mixc } from '../raster.js';
+import { glowLine, pierce, puff, starburst } from '../fx.js';
+import { mixc, scanPoly } from '../raster.js';
 import { add3, type ChibiPose, clamp, cross3, type FxContext, mix, norm3, pose, solveRig, type V3, wave } from '../rig.js';
 import { DRAGOON } from './design.js';
 
@@ -320,6 +320,101 @@ export const gust =
       puff(c, p[0], p[1], 1.2, aura.core, 0.6 * fade, x.behind(p3));
     }
   };
+
+/**
+ * The line a thrust of the lance held as in pose `p` strikes along, from `start` to `end` pixels
+ * out from his middle over the floor, as seen in a view: where it starts on screen, which way it
+ * runs and how long it is, and how much of a length along it shows there (`seen`; `at` is its start
+ * in hero space, `u` its direction). Coming at the viewer or going away the lance is foreshortened
+ * but the floor it strikes along is not, so there the line is drawn nearly as long as side on.
+ */
+export function thrustLine(p: ChibiPose, start: number, end: number): (x: FxContext) => { s: Vec; d: Vec; L: number; seen: number; at: V3; u: V3 } {
+  const w = solveRig(BUILD, p, W.grip2, W.haft).weapon;
+  const u = norm3(w.u);
+  // How far along the lance's line it is `r` out from his middle.
+  const out = (r: number): number => {
+    const a = u[0] * u[0] + u[2] * u[2] || 1e-6;
+    const b = w.o[0] * u[0] + w.o[2] * u[2];
+    const c = w.o[0] * w.o[0] + w.o[2] * w.o[2] - r * r;
+    return (-b + Math.sqrt(Math.max(0, b * b - a * c))) / a;
+  };
+  const at = add3(w.o, u, out(start));
+  const full = out(end) - out(start);
+  return (x) => {
+    const v = x.cam.vec(u);
+    const seen = Math.max(0.35, Math.hypot(v[0], v[1]));
+    return { s: x.proj(at), d: [v[0] / seen, v[1] / seen], L: full * Math.max(seen, 0.84), seen, at, u };
+  };
+}
+
+/**
+ * The spearhead of light a thrust of the lance held as in pose `p` drives out (the engine's
+ * `pierce`) along its line (`thrustLine`) from `start` to `end`, so the shaft and the head lie
+ * sheathed in it and it says how far the thrust strikes: `width` wide at its shoulders (a little
+ * slimmer seen near end on) with `rings` rings round it, `k` how far spent (0 launched, 1 gone).
+ * Give the frames after the thrust the thrust's own pose, so the streak hangs where it went. It
+ * never covers his head.
+ */
+export const spearhead = (p: ChibiPose, k: number, start: number, end: number, width: number, rings = 2): ((x: FxContext) => void) => {
+  const line = thrustLine(p, start, end);
+  return (x) => {
+    const { L, seen, at, u } = line(x);
+    // `pierce` runs three quarters as far behind its point as it does ahead of it, at least 0.6 of its length on screen.
+    const ahead = L / 1.75;
+    const neck = x.proj(x.rig.neck)[1];
+    pierce(x, add3(at, u, (0.75 * ahead) / seen), u, k, { len: ahead / Math.max(0.6, seen), width: width * clamp(0.55 + 0.45 * seen, 0.75, 1), rings, skip: (px, py) => py < neck && x.c.opaque(px, py) });
+  };
+};
+
+/** A band of a sweep's sheet: from and to of the way in from its rim (below 0 outside it), its colour and its strength. */
+export type SheetBand = readonly [number, number, RGB, number];
+
+/**
+ * The sheet of light a level sweep of the lance leaves round him, from `from` to `to` degrees (as
+ * the engine's `fx.ring`: 0 ahead, 90 his right, in the turn-0 frame), strength k. It opens from the
+ * lance's own point, `tip` pixels out, to its full `radius` a little way behind it, is deepest there
+ * (in to `inner`), and draws together to a point again where the sweep began, brightest at its head;
+ * `bands` paint it from its rim inward and `ribs` rule it with lines of light at those shares of its
+ * depth. It lies nearly level at `height` above the floor, dipping a little outward as the lance
+ * does and its far side raised so it shows its face. The part behind the body goes under the
+ * figure, and none of it covers his head.
+ */
+export function sweepSheet(x: FxContext, o: { from: number; to: number; k: number; radius: number; tip: number; inner: number; height: number; dip?: number; bands: readonly SheetBand[]; ribs?: readonly number[] }): void {
+  const { c, rig, cam } = x;
+  const turn = rig.pose.turn ?? 0;
+  const g = rig.pelvis.o;
+  const centre: V3 = [g[0], o.height, g[2]];
+  const sweep = Math.abs(o.to - o.from);
+  const n = Math.max(6, Math.ceil(sweep / 4));
+  const mid = x.depth(g);
+  const neck = x.proj(rig.neck)[1];
+  const dirs = Array.from({ length: n + 1 }, (_, i): V3 => {
+    const a = ((o.from + ((o.to - o.from) * i) / n - turn) * Math.PI) / 180;
+    const flat: V3 = [Math.cos(a), 0, Math.sin(a)];
+    return [flat[0], -(o.dip ?? 0) - 0.1 * cam.world(flat)[2], flat[2]];
+  });
+  /** How far out the rim runs `t` of the way round (0 the tail, 1 the head), and how deep the sheet is there. */
+  const rim = (t: number): number => {
+    const open = clamp(((1 - t) * sweep) / 34, 0, 1);
+    return o.tip + (o.radius - o.tip) * (1 - (1 - open) * (1 - open));
+  };
+  const deep = (t: number): number => (rim(t) - o.inner) * Math.pow(Math.min(1, t * 1.15), 0.8);
+  const at = (i: number, f: number): Vec => {
+    const r = rim(i / n) - f * deep(i / n);
+    return x.proj(add3(centre, dirs[i] as V3, r));
+  };
+  for (let i = 0; i < n; i++) {
+    const t = (i + 1) / n;
+    const fade = o.k * (0.25 + 0.75 * Math.pow(t, 0.9));
+    const under = x.depth(add3(g, add3(dirs[i] as V3, dirs[i + 1] as V3), 40)) < mid - 1;
+    for (const [f0, f1, col, a] of o.bands) {
+      scanPoly([at(i, f0), at(i + 1, f0), at(i + 1, f1), at(i, f1)], c.w, c.h, (px, py) => {
+        if (under || py >= neck || !c.opaque(px, py)) c.glow(px, py, col, a * fade, under);
+      });
+    }
+    for (const f of o.ribs ?? []) glowLine(c, at(i, f), at(i + 1, f), t > 0.6 ? x.aura.edge : RING_VIOLET, 0.75 * fade, under);
+  }
+}
 
 /** Runs several extra painters in turn. */
 export const both =

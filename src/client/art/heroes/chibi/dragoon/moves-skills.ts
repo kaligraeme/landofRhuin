@@ -38,7 +38,7 @@ import { DUST, DUST_DARK, glowLine, puff } from '../fx.js';
 import { scanPoly } from '../raster.js';
 import { add3, type ChibiPose, clamp, cross3, type FxContext, norm3, pose, solveRig, type V3 } from '../rig.js';
 import { DRAGOON } from './design.js';
-import { alongOf, both, drill, flash, fromReady, gust, headUp, READY, RING_VIOLET, settle, streak, thrust, tipOf, withExtra } from './moves-core.js';
+import { alongOf, both, drill, flash, fromReady, gust, headUp, READY, RING_VIOLET, settle, type SheetBand, streak, sweepSheet, thrust, tipOf, withExtra } from './moves-core.js';
 
 const S = READY;
 const BUILD = DRAGOON.build;
@@ -142,47 +142,72 @@ const ringArc =
 
 // ── Sweeping Strike ──────────────────────────────────────────────────────────────────────────
 
+/** The deep violet of a sweep's inner shade: the aura's core, darkened. */
+const DEEP: RGB = [92, 52, 184];
+
+/**
+ * The great low moon of light Sweeping Strike leaves from `from` to `to` degrees round him,
+ * strength k: out to just inside all it hits and deep enough to come in to his boots, white-hot at
+ * its rim with a loose thread of light outside it, then violet, darkening inward.
+ */
+const moon =
+  (from: number, to: number, k: number) =>
+  (x: FxContext): void => {
+    const { core, edge, hot } = x.aura;
+    const bands: SheetBand[] = [
+      [-0.07, -0.035, edge, 0.8],
+      [0, 0.1, k > 0.8 ? hot : edge, 1],
+      [0.1, 0.17, edge, 0.95],
+      [0.17, 0.4, RING_VIOLET, 0.88],
+      [0.4, 0.45, edge, 0.6],
+      [0.45, 0.72, core, 0.66],
+      [0.72, 1, DEEP, 0.42],
+    ];
+    sweepSheet(x, { from, to, k, radius: 164, tip: 98, inner: 48, height: 16, bands });
+  };
+
 /**
  * The sweep: the haft held low and nearly level in both hands, its head out at shin height, the
  * hands far enough up the haft that seen end on (coming at the viewer) the point stays by his feet
  * rather than dipping below them; `sweep` is where the head points, in degrees round him in the
- * turn-0 frame (90 his right, 0 ahead, -90 his left). The body turns into it and the haft's yaw
- * does the rest; the head turns back against the body's turn, so he keeps his face to the viewer,
- * looking along the sweep.
+ * turn-0 frame (90 his right, 0 ahead, -90 his left). The body turns into it, low over a wide base,
+ * and the haft's yaw does the rest; the head turns back against the body's turn, so he keeps his face
+ * to the viewer, looking along the sweep.
  */
 const sweepPose = (sweep: number, turn: number, over: Partial<ChibiPose> = {}): ChibiPose =>
   pose(S, {
     x: 1,
-    y: 11,
-    lean: 14,
-    twist: (sweep - turn) * 0.12,
+    y: 14,
+    lean: 18,
+    twist: (sweep - turn) * 0.14,
     turn,
-    head: 4,
+    head: 1,
     look: 6 - turn * 0.9,
-    footF: [-13, 0, 6.5],
-    footB: [12, 0, 7],
+    footF: [-16, 0, 8],
+    footB: [16, 0, 8.5],
     handF: [3, 18, 8],
-    weapon: 97,
+    weapon: 96,
     roll: 0,
     yaw: sweep - turn,
+    big: 1.3,
     grip: -3,
     grip2: 11,
-    wind: 0.6,
-    flare: 0.5,
+    wind: 0.8,
+    flare: 0.7,
     face: 'shout',
     ...over,
   });
 
 const special: ChibiPose[] = [
-  // Wound up: the haft drawn back round to his right, low, the head behind him.
-  fromReady(sweepPose(128, 40, { y: 9, lean: 10, twist: 20, handF: [0, 17, 10], wind: 0.3, flare: 0, sway: 0.4, face: 'grit', fx: { rune: 0.6 } }), 0.85),
-  sweepPose(60, 20, { phase: 0.15, sway: 0.3, fx: { rune: 1, dust: 0.4, extra: ringArc(128, 60, 16) } }),
-  sweepPose(-15, -10, { phase: 0.3, wind: 0.8, sway: -0.2, fx: { rune: 1, dust: 0.8, extra: both(ringArc(128, -15, 16), gust(0.1)) } }),
-  sweepPose(-72, -30, { phase: 0.45, wind: 0.9, flare: 0.8, sway: -0.5, fx: { rune: 1, dust: 1, extra: both(ringArc(60, -72, 16), gust(0.45)) } }),
+  // Wound up: coiled right round to his right, low, the haft drawn back behind him.
+  fromReady(sweepPose(150, 52, { x: -3, y: 13, lean: 14, twist: 28, handF: [-3, 17, 10], big: 1.12, wind: 0.3, flare: 0, sway: 0.5, face: 'grit', fx: { rune: 0.7, dust: 0.4 } }), 0.9),
+  sweepPose(48, 18, { phase: 0.15, sway: 0.4, fx: { rune: 1, dust: 0.8, extra: moon(130, 48, 1) } }),
+  sweepPose(-26, -14, { x: 4, phase: 0.3, wind: 1, sway: -0.3, fx: { rune: 1, dust: 1, extra: both(moon(130, -26, 1), gust(0.1, 60)) } }),
+  sweepPose(-98, -36, { phase: 0.45, wind: 1, flare: 1, sway: -0.7, fx: { rune: 1, dust: 1, extra: both(moon(96, -98, 1), gust(0.4, 80)) } }),
   // Follow-through, the gust blowing out.
-  sweepPose(-96, -34, { y: 10, lean: 12, phase: 0.6, wind: 0.6, flare: 0.6, sway: -0.6, face: 'grit', fx: { rune: 0.6, extra: both(ringArc(-40, -96, 16, TIP + 4, 0.7), gust(0.8)) } }),
-  settle(sweepPose(-90, -30, { y: 9, face: 'stern', wind: 0.4, flare: 0.3 }), 0.55, { turn: -14, phase: 0.8, face: 'stern', fx: { extra: gust(1) } }),
-  settle(sweepPose(-90, -30), 0.9, { turn: -3, phase: 1, wind: 0.78, fx: undefined }),
+  sweepPose(-116, -42, { y: 12.5, lean: 15, big: 1.18, phase: 0.6, wind: 0.7, flare: 0.8, sway: -0.7, face: 'grit', fx: { rune: 0.6, dust: 0.5, extra: both(moon(10, -98, 0.72), gust(0.7, 90)) } }),
+  settle(sweepPose(-96, -30, { y: 10, face: 'stern', wind: 0.4, flare: 0.3 }), 0.5, { turn: -14, big: 1.05, phase: 0.8, face: 'stern', fx: { extra: both(moon(-46, -98, 0.3), gust(0.95, 96)) } }),
+  settle(sweepPose(-90, -30), 0.9, { turn: -3, big: 1, phase: 1, wind: 0.78, fx: undefined }),
 ];
 
 // ── Piercing Thrust ──────────────────────────────────────────────────────────────────────────
