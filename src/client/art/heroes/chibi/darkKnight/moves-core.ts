@@ -17,8 +17,8 @@ import { add3, type ChibiPose, mix, pose, solveRig, wave } from '../rig.js';
 /**
  * The guard the skill and state clips (moves-skills.ts, moves-states.ts) build their poses from:
  * the blade forward and up on his right. The battle loop holds READY below (the blade across to
- * his left), so clips the loop hands over to start from it with `fromReady` (or, like the parry
- * and Eclipse, start on that side anyway), and clips that hand back to it end with `settle`, which
+ * his left), so clips the loop hands over to start from it with `fromReady` (or, like the
+ * parry, start on that side anyway), and clips that hand back to it end with `settle`, which
  * eases a pose into READY.
  */
 export const GUARD_STANCE: ChibiPose = {

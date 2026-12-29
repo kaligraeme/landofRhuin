@@ -465,7 +465,7 @@ export function sheathe(x: FxContext, k: number, o: { fill?: number; len?: numbe
       const s = (i + 0.4) / n;
       const p = onBlade(x, s * Math.min(0.96, floor - 0.08));
       const l = len * (0.55 + 0.75 * hash(i + seed * 13, 401)) * (0.7 + 0.5 * s);
-      tongues.push({ at: p, dir: (o.dir ?? -90) + (hash(i + seed * 13, 402) - 0.5) * 30, len: l, w: 4.5 + 5 * k * (0.7 + 0.5 * hash(i, 403)), bend: (hash(i + seed * 13, 404) - 0.5) * l * 0.5 });
+      tongues.push({ at: p, dir: (o.dir ?? -90) + (hash(i + seed * 13, 402) - 0.5) * 30, len: l, w: 4.5 + 5 * k * (0.7 + 0.5 * hash(i, 403)), bend: (hash(i + seed * 13, 404) - 0.5) * l * 0.5, taper: 1.1, wave: Math.min(4, l * 0.1) });
     }
     blackFire(x, tongues, clamp(0.5 + k * 0.5, 0, 1));
   }
@@ -493,7 +493,7 @@ export function sheathe(x: FxContext, k: number, o: { fill?: number; len?: numbe
       c.glow(p[0], p[1], f < 0.34 ? aura.hot : f < 0.62 ? warm : aura.core, f < 0.62 ? 0.95 : 0.7);
     }
   }
-  if (fill < Math.min(0.98, floor)) starburst(c, b, 0.55 + 0.3 * k, aura.hot, aura.core, 1);
+  if (fill < Math.min(0.98, floor) && !hidden(b, 1)) starburst(c, b, 0.55 + 0.3 * k, aura.hot, aura.core, 1);
 }
 
 /**
@@ -528,27 +528,38 @@ export function gather(x: FxContext, to: Vec, o: { n: number; reach: number; run
   }
 }
 
-/** Steel ringing as the guard snaps up (`k` its strength): a hard burst at a point of the blade, long rays and a ring springing open round it. */
-export function ringing(x: FxContext, p: Vec, k: number, size = 1): void {
+/**
+ * Steel ringing as the guard snaps up: a hard flash at `p`, a point of the blade, and off the side
+ * of it away from him two crescents of force springing outward with long sparks between them, so
+ * his face stays clear.
+ */
+export function ringing(x: FxContext, p: Vec): void {
   const { c, aura } = x;
-  for (let i = 0; i < 14; i++) {
-    const th = ((i + 0.3 * hash(i, 431)) / 14) * Math.PI * 2;
-    const r0 = (28 + 4 * hash(i, 432)) * size;
-    const r1 = r0 + (i % 2 ? 9 : 24) * size * (0.7 + 0.5 * hash(i, 433));
-    const n = Math.ceil((r1 - r0) * 1.5);
+  const head = x.proj(x.rig.head.o);
+  const out = Math.atan2(p[1] - head[1], p[0] - head[0]);
+  const warm = mixc(aura.hot, aura.core, 0.45);
+  for (const [R, half, w] of [[30, 82, 5], [44, 58, 3.4]] as [number, number, number][]) {
+    const n = Math.ceil(R * rad(half) * 3);
+    for (let i = 0; i <= n; i++) {
+      const s = (i / n) * 2 - 1;
+      const th = out + rad(half) * s;
+      const thick = w * Math.pow(1 - s * s, 0.7);
+      for (let v = 0; v <= thick; v += 0.5) c.glow(p[0] + Math.cos(th) * (R - v), p[1] + Math.sin(th) * (R - v), v < thick * 0.45 ? aura.hot : aura.core, 0.95);
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    const th = out + rad(((i + 0.5 * hash(i, 431)) / 8) * 170 - 88);
+    const r0 = 49 + 5 * hash(i, 432);
+    const r1 = r0 + (i % 2 ? 11 : 25) * (0.75 + 0.4 * hash(i, 433));
+    const n = Math.ceil((r1 - r0) * 1.6);
     for (let j = 0; j <= n; j++) {
       const f = j / n;
       const r = lerp(r0, r1, f);
-      const w = 1.6 * Math.sin(Math.PI * (0.12 + f * 0.88));
-      for (let v = -w; v <= w; v += 0.7) c.glow(p[0] + Math.cos(th) * r - Math.sin(th) * v, p[1] + Math.sin(th) * r + Math.cos(th) * v, f < 0.45 ? aura.hot : aura.core, 0.95 * k);
+      const w = 1.7 * Math.pow(1 - f, 0.8);
+      for (let v = -w; v <= w; v += 0.6) c.glow(p[0] + Math.cos(th) * r - Math.sin(th) * v, p[1] + Math.sin(th) * r + Math.cos(th) * v, f < 0.25 ? aura.hot : f < 0.5 ? warm : aura.core, 0.95);
     }
   }
-  const R = 24 * size;
-  for (let i = 0; i < R * 8; i++) {
-    const th = (i / (R * 8)) * Math.PI * 2;
-    for (const [dr, col, a] of [[0, aura.hot, 1], [-1, aura.hot, 0.7], [1, aura.core, 0.8], [2, aura.core, 0.45]] as [number, RGB, number][]) c.glow(p[0] + Math.cos(th) * (R + dr), p[1] + Math.sin(th) * (R + dr), col, a * k * 0.9);
-  }
-  starburst(c, p, 1.5 * size, aura.hot, aura.core, k);
+  starburst(c, p, 1.7, aura.hot, aura.core, 1);
 }
 
 /**

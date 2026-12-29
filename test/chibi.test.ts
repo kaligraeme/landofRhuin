@@ -205,10 +205,11 @@ describe('the chibi Dark Knight', () => {
 
   it('has his own clip lengths', () => {
     expect(hero.timing.ult.frames).toBe(16);
-    expect(hero.timing.e.frames).toBe(10);
+    expect(hero.timing.special).toEqual({ frames: 17, seconds: 0.5, windup: 10 });
+    expect(hero.timing.q).toEqual({ frames: 13, seconds: 0.6, windup: 5 });
   });
 
-  it('stands on the ground through his parry and his cast as well', () => {
+  it('stands on the ground through his parry, the slash that ends it and his cast as well', () => {
     expectStanding(hero, 'special');
     expectStanding(hero, 'cast');
   });

@@ -1,31 +1,41 @@
 /**
- * The Dark Knight's skills, in the chibi pose format (rig.ts, ChibiPose), with a few effects of
- * their own painted through `fx.extra`. Wind-up frames come first; with no server wind-up they
- * take 0.06 s each and the rest share the clip's seconds. A weapon skill's clip is named after its
- * hotbar slot (`q` Stalwart Charge, `e` Eclipse, `r` Drain, `ult` Ruination; his special, Parry,
- * is in moves-states.ts).
+ * The Dark Knight's skills, in the chibi pose format (rig.ts, ChibiPose), with effects of their own
+ * (effects.ts: black fire, a colossal crescent, the floor breaking open) painted through
+ * `fx.extra`. Wind-up frames come first: those the server times (Parry's hold, Gravebreaker's time
+ * in the air) are stretched evenly over it and the rest take the clip's seconds; with no server
+ * wind-up they take 0.06 s each and the rest share what is left. A weapon skill's clip is named
+ * after its hotbar slot (`special` Parry, `q` Gravebreaker, `e` Dread Leap, `r` Deathless, `ult`
+ * Ruination).
  *
- *   cast       8  (2 wind-up) role skills (Challenge's roar, Rallying Bulwark): sink and gather,
- *                 then the blade thrown up high out to his right (clear of his face in every
- *                 view), the off fist flung out, a roar rolling off him, an aura burst across a
- *                 rune circle
- *   q charge   8  (1 wind-up) Stalwart Charge: a coiled crouch, an explosive shoulder-first dash
- *                 in bounding strides, the blade couched low and driving a long spearhead of light
- *                 before it, a bow wave parting round him, crimson afterimages trailing him
- *                 (streaks bursting round him toward or away from the viewer), then a skidding
- *                 braced stop with the blade's point scraping sparks off the floor
- *   e eclipse 10  (1 wind-up) Eclipse: coiled to his left, then a full turn with the blade held
- *                 out level and a vast ring of light sweeping round him, the widest of all his
- *                 arcs, a slowing shockwave at the end
- *   r drain   10  (2 wind-up) Drain: the blade plunged into the ground beside him, a shockwave
- *                 rolling out all round, then wisps and motes of stolen life drawn in from all
- *                 around and up the blade into him as his body glows
- *   ult       16  (2 wind-up) Ruination: a mist of blood, a leap about 40 px high with the blade
- *                 blazing, then four blows as he falls, each a greater crescent than the last and
- *                 each bursting the ground ahead, the last a slam that throws up a crown of
- *                 shards; the blows land on frames 4, 7 and 10 and the ground slam on 13 (they
- *                 show from 0.33, 0.66, 0.98 and 1.30 s; the server lands them at 0.4, 0.7, 1.0
- *                 and 1.3 s)
+ *   cast        8  (2 wind-up) role skills (Challenge's roar, Rallying Bulwark): sink and gather,
+ *                  then the blade thrown up high out to his right (clear of his face in every
+ *                  view), the off fist flung out, a roar rolling off him, an aura burst across a
+ *                  rune circle
+ *   special    17  (10 wind-up, 3 s) Parry: the guard snaps up, the blade across him like a shield,
+ *                  with a flash and force ringing off it; then he holds, breathing, while force is
+ *                  drawn in from all around and swallowed by the blade, which fills with light from
+ *                  the guard to the tip as the floor cracks under him; the ninth frame lifts it and
+ *                  the tenth is coiled with it right back over his shoulder. Then the slash, the
+ *                  biggest of all his arcs: a colossal black-hearted crescent over the shoulder and
+ *                  down, the floor bursting open in a half circle before him
+ *   q          13  (5 wind-up, 0.6 s) Gravebreaker: springs off, rises, hangs with the blade turned
+ *                  point down in both hands, tips over and plunges in a comet of black fire (the
+ *                  game itself lifts him high; here he only hangs clear of the ground); then lands
+ *                  on a knee, the blade driven in to the hilt, and rows of black shards are thrown
+ *                  up in rings all round him, as far out as the blow reaches
+ *   e           9  (1 wind-up) Dread Leap: coiled right down, then flat out low over the floor, the
+ *                  blade dragged behind in a long wake of black fire, swung up over his head and
+ *                  chopped down as he lands, a tall crescent and the floor torn up ahead of him
+ *   r          10  (2 wind-up) Deathless: he sinks as the dark is dragged in to him, then throws
+ *                  the blade up with a roar and it bursts out: slivers of light all round him, the
+ *                  floor cracking, and a great mantle of black fire standing up behind him, which
+ *                  sinks to a low burning at his feet as he comes back to his guard
+ *   ult        16  (2 wind-up) Ruination: a mist of blood, a leap about 40 px high with the blade
+ *                  blazing, then four blows as he falls, each a greater crescent than the last and
+ *                  each bursting the ground ahead, the last a slam that throws up a crown of
+ *                  shards; the blows land on frames 4, 7 and 10 and the ground slam on 13 (they
+ *                  show from 0.33, 0.66, 0.98 and 1.30 s; the server lands them at 0.4, 0.7, 1.0
+ *                  and 1.3 s)
  *
  * The poses build on GUARD_STANCE (the blade forward on his right); each clip's last frames ease
  * into the battle loop's stance with moves-core's `settle`, so the blade is already where the loop
@@ -204,14 +214,14 @@ const CLEAVE: ChibiPose = pose(S, { x: 14, y: 14, lean: 42, twist: 24, head: -10
 
 const parry: ChibiPose[] = [
   // The guard snaps up: a hard glint runs off the steel and his heels dig in.
-  pose(BRACE, { x: -1, y: 13, lean: 4, head: 9, wind: 0.8, lift: 0.3, phase: 0, face: 'shout', fx: { rune: 1, dust: 1, extra: (x) => ringing(x, mid(x), 1) } }),
+  pose(BRACE, { x: -1, y: 13, lean: 4, head: 9, wind: 0.8, lift: 0.3, phase: 0, face: 'shout', fx: { rune: 1, dust: 1, extra: (x) => ringing(x, mid(x)) } }),
   ...[0, 1, 2, 3, 4, 5, 6].map((i) => hold(i)),
   // All of it taken: the blade comes up over his shoulder...
   pose(mix(BRACE, COIL, 0.55), { y: 14, handB: undefined, handF: [0, 0, 14], weapon: -10, roll: 26, yaw: -30, face: 'shout', wind: 0.4, lift: 0.8, phase: 0.2, fx: { rune: 1, aura: 1, extra: (x) => { strain(x, 1, 0.3); gather(x, mid(x), { n: 12, reach: 104, run: 0.2, wide: 2.6 }); sheathe(x, 1.1, { fill: 1, len: 40, seed: 8 }); } } }),
   // ...and right back, the whole of him wound up behind it.
   pose(COIL, { phase: 0.5, fx: { rune: 1, aura: 1, dust: 0.8, extra: (x) => { strain(x, 1.15, 0.6); sheathe(x, 1.3, { fill: 1, len: 42, seed: 9 }); starburst(x.c, x.proj(x.tip), 1.5, x.aura.hot, x.aura.core, 1); } } }),
   // The slash: over the shoulder...
-  pose(CLEAVE, { x: 6, y: 9, lean: 12, twist: -6, head: 0, footF: [24, -2, 6], handF: [12, -2, 7], weapon: 60, roll: 32, yaw: -10, phase: 0.1, wind: 0.9, fx: { rune: 1, aura: 1, extra: both(slash(0.66, 66), (x) => sheathe(x, 1, { fill: 1, len: 30, dir: 200, seed: 10 })) } }),
+  pose(CLEAVE, { x: 5, y: 11, lean: 12, twist: -6, head: 0, footF: [22, -2, 6], footB: [-16, 0, 6], handF: [12, -2, 7], weapon: 60, roll: 32, yaw: -10, phase: 0.1, wind: 0.9, fx: { rune: 1, aura: 1, extra: both(slash(0.66, 66), (x) => sheathe(x, 1, { fill: 1, len: 30, dir: 200, seed: 10 })) } }),
   // ...and down through everything before him.
   pose(CLEAVE, { phase: 0.3, fx: { rune: 1, aura: 1, dust: 1, extra: both(slash(1, 92), (x) => sheathe(x, 1, { fill: 1 }), struck([112, 2, 4], 2.4), (x) => upheaval(x, { k: 0.24, radius: 180, height: 58, arc: [-90, 90], n: 24 })) } }),
   pose(CLEAVE, { x: 15, y: 15, lean: 45, twist: 28, weapon: 124, big: 1.34, phase: 0.45, lift: 0.3, fx: { rune: 1, aura: 0.9, dust: 1, extra: both(slash(1, 92, 1, 0.1), (x) => sheathe(x, 0.8, { fill: 0.7 }), (x) => upheaval(x, { k: 0.46, radius: 180, height: 58, arc: [-90, 90], n: 24 })) } }),

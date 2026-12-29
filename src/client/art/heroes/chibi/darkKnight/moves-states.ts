@@ -1,9 +1,6 @@
 /**
  * The Dark Knight's states, in the chibi pose format (rig.ts, ChibiPose).
  *
- *   special  5  (1 wind-up) Parry, his special (`guard` below): the blade whipped up across his
- *               body, flat to the foe, his left hand braced on it; a crouch, a clang, sparks as
- *               he skids back, then a held brace
  *   hurt     3  a flinch: knocked back and sideways, head snapped back, eyes squeezed shut, arms
  *               flung loose, the coat tails flicked forward
  *   kneel    4  (loop) low health: down on his right knee, left knee up, leaning on the blade
@@ -13,9 +10,9 @@
  *   victory  8  (hold) the blade wheeled round beside his head and raised with a glint, then
  *               swung onto his shoulder: chin up, a smirk, the coat streaming
  *
- * The effects these clips paint for themselves (the parry's flash and sparks, the sweat, the
- * glint, the dust of his fall) are `fx.extra` painters defined beside them. The guard's wind-up
- * comes up from the battle stance, and the flinch ends most of the way back into it (`settle`).
+ * The effects these clips paint for themselves (the sweat, the glint, the dust of his fall) are
+ * `fx.extra` painters defined beside them. The flinch ends most of the way back into the battle
+ * stance (`settle`).
  */
 import type { RGB } from '../../paint.js';
 import { DUST, DUST_DARK } from '../fx.js';
@@ -249,5 +246,5 @@ const victory: ChibiPose[] = [
   pose(PROUD, { phase: 1 }),
 ];
 
-/** The state clips' poses, by clip (Parry is his special, so the guard plays as `special`). */
+/** The state clips' poses, by clip. */
 export const STATE_MOVES = { hurt, kneel, ko, victory };
