@@ -52,9 +52,9 @@ const TIMING: PerClip<ClipTiming> = {
  * He stands about 98 px tall, 2.1 tiles in game.
  */
 const FRAMES: Record<ChibiView, FrameBox> = {
-  side: { w: 272, h: 224, ax: 116, ay: 168 },
-  front: { w: 240, h: 224, ax: 120, ay: 164 },
-  back: { w: 240, h: 224, ax: 120, ay: 164 },
+  side: { w: 278, h: 256, ax: 120, ay: 166 },
+  front: { w: 240, h: 270, ax: 120, ay: 166 },
+  back: { w: 240, h: 208, ax: 120, ay: 166 },
 };
 
 const CLIPS: PerClip<readonly ChibiPose[]> = { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES };
