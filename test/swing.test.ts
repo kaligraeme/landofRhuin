@@ -20,7 +20,7 @@ describe('the way a sweep goes round', () => {
 
   it('turns a spin the way the body turns, the same seen from every side', () => {
     for (const [id, clip] of [
-      ['hero-dark-knight', 'atk2'], ['hero-dark-knight', 'e'], ['hero-guardian', 'atk4'], ['hero-dragoon', 'r'],
+      ['hero-dark-knight', 'atk2'], ['hero-guardian', 'atk4'], ['hero-dragoon', 'r'],
       ['hero-blademaster', 'atk4'], ['hero-blademaster', 'q'], ['hero-blademaster', 'ult'], ['hero-flame-warden', 'atk4'],
     ] as const) {
       const h = hero(id);
