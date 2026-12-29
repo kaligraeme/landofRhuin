@@ -5,6 +5,7 @@
  * What a skill strikes is always drawn out to exactly where it strikes.
  */
 import { SKILLS } from '../../shared/content/classes.js';
+import { STATUSES } from '../../shared/content/statuses.js';
 import { clamp } from '../../shared/geometry.js';
 import type { EntitySnap } from '../../shared/protocol.js';
 import { flightPose, type Flight, type FlightPose } from './flight.js';
@@ -49,6 +50,20 @@ export function tankLook(k: string, r: number | undefined, act: { at: number; d:
   return own.look;
 }
 
+/**
+ * Seconds from the word that a blow of one of these skills hit until it is seen to: the server
+ * strikes at once, but a Dread Leap strikes as its user comes down (`sinceAct` seconds after it
+ * began), Dawnbreak as the blade does (`painted` seconds from now), and a Dawnglide as they sweep
+ * by, `far` tiles from where they set out.
+ */
+export function blowSeen(skill: string, sinceAct: number, painted: number, far: number): number {
+  const look = Object.hasOwn(LOOKS, skill) ? LOOKS[skill]?.look : undefined;
+  if (look === 'comet') return Math.max(0, DREAD_LEAP_SECS - sinceAct);
+  if (look === 'dawn') return Math.max(0, painted);
+  if (look === 'glide') return Math.min(0.2, -Math.log(1 - Math.min(0.94, far / GLIDE_REACH)) / EASE);
+  return 0;
+}
+
 /** How long a skill puts a status on its user (seconds). */
 function lasts(skill: string, status: string): number {
   for (const e of SKILLS[skill]?.effects ?? []) if (e.kind === 'status' && e.status === status) return e.duration;
@@ -65,6 +80,16 @@ export function statusLeft(snap: EntitySnap, id: string, age: number): number {
   if (!list) return -1;
   for (const s of list) if (s[0] === id) return Math.max(0, s[1] - Math.max(0, age));
   return -1;
+}
+
+/** Seconds for which a stun still holds an entity on the ground, -1 if none does: as its latest snapshot, `age` seconds old, had it. */
+export function stunLeft(snap: EntitySnap, age: number): number {
+  let left = -1;
+  for (const [id, secs] of snap.s ?? []) if (STATUSES[id]?.stun) {
+    if (STATUSES[id]?.airborne) return -1;
+    left = Math.max(left, secs - Math.max(0, age));
+  }
+  return left;
 }
 
 /** Seconds before an aura ends at which it begins to flicker. */
@@ -510,6 +535,17 @@ function steelRed(heat: number, l: number, a: number): string {
   return `rgba(${c(1)}, ${c(2)}, ${c(3)}, ${a})`;
 }
 
+/** The same for his slash, which goes from steel to crimson and no further: brighter from there on. */
+function bloodRed(heat: number, l: number, a: number): string {
+  const k = clamp(heat * 2, 0, 1);
+  const glow = clamp(heat * 2 - 1, 0, 1);
+  const c = (steel: number, blood: number, bright: number): number => {
+    const v = steel + (blood - steel) * k + (bright - blood) * glow;
+    return Math.round(clamp(l >= 0 ? v + (255 - v) * l : v * (1 + l), 0, 255));
+  };
+  return `rgba(${c(170, 205, 250)}, ${c(176, 18, 34)}, ${c(192, 52, 66)}, ${a})`;
+}
+
 export interface GuardLook {
   /** Where he faces. */
   f: number;
@@ -624,12 +660,12 @@ function reprisalUnder(g: G, f: Fx, age: number, life: number): void {
   g.rotate(f.d ?? 0);
   if (f.turn === -1) g.scale(1, -1);
   g.lineCap = 'round';
-  g.strokeStyle = `rgba(255, 74, 40, ${0.4 * heat * fade})`;
+  g.strokeStyle = `rgba(255, 34, 62, ${0.4 * heat * fade})`;
   g.lineWidth = 0.75;
   g.beginPath();
   g.arc(0, 0, f.r * 0.9, -half, lead);
   g.stroke();
-  g.strokeStyle = `rgba(255, 206, 150, ${0.85 * heat * fade})`;
+  g.strokeStyle = `rgba(255, 196, 190, ${0.85 * heat * fade})`;
   g.lineWidth = 0.1 + 0.08 * heat;
   g.beginPath();
   g.arc(0, 0, f.r * 0.93, -half + 0.04, Math.max(-half + 0.05, lead - 0.04));
@@ -639,7 +675,8 @@ function reprisalUnder(g: G, f: Fx, age: number, life: number): void {
 
 /**
  * The slash a parry ends in: the biggest moon in the game, over a wake of others behind it, from a
- * thin cut of steel when it kept nothing off to a white-hot one when it kept off a great deal.
+ * thin cut of steel when it kept nothing off to a white-hot one when it kept off a great deal. It is
+ * crimson, as the arc painted with him is, and only its core burns white.
  */
 function reprisalOver(g: G, f: Fx, age: number, life: number): void {
   const heat = f.power ?? 0;
@@ -659,9 +696,9 @@ function reprisalOver(g: G, f: Fx, age: number, life: number): void {
     const { tail, lead } = at(late);
     if (lead - tail < 0.04) continue;
     g.globalAlpha = was * a * show * (1 - k ** 2);
-    g.fillStyle = steelRed(Math.max(0.4, heat * 0.8), -0.45, 0.9);
+    g.fillStyle = bloodRed(Math.max(0.4, heat * 0.8), -0.45, 0.9);
     fillMoon(g, tail, lead, f.r * reach, f.r * reach * 0.4, 0, 1);
-    g.fillStyle = steelRed(Math.max(0.45, heat), 0.25, 0.85);
+    g.fillStyle = bloodRed(Math.max(0.45, heat), 0.25, 0.85);
     fillMoon(g, tail, lead, f.r * reach, f.r * reach * 0.4, 0, 0.1);
   }
   const { tail, lead } = at(0);
@@ -671,25 +708,25 @@ function reprisalOver(g: G, f: Fx, age: number, life: number): void {
     g.globalAlpha = was * show * (1 - k ** 2.6);
     if (heat > 0.05) {
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = steelRed(hot, 0, 0.32 * heat);
+      g.fillStyle = bloodRed(hot, 0, 0.32 * heat);
       fillMoon(g, tail, lead, f.r, belly * 1.3, -0.03, 1);
       g.globalCompositeOperation = 'source-over';
     }
     // Dark blood at its inner curve, red-hot toward its edge.
     const body = g.createRadialGradient(0, 0, f.r - belly, 0, 0, f.r);
-    body.addColorStop(0, steelRed(hot * 0.85, -0.5, 0.15));
-    body.addColorStop(0.3, steelRed(hot * 0.9, -0.3, 0.72));
-    body.addColorStop(0.65, steelRed(hot, 0, 0.92));
-    body.addColorStop(1, steelRed(Math.max(heat, 0.1), 0.35, 1));
+    body.addColorStop(0, bloodRed(hot * 0.85, -0.5, 0.15));
+    body.addColorStop(0.3, bloodRed(hot * 0.9, -0.3, 0.72));
+    body.addColorStop(0.65, bloodRed(hot, 0, 0.92));
+    body.addColorStop(1, bloodRed(Math.max(heat, 0.1), 0.35, 1));
     g.fillStyle = body;
     fillMoon(g, tail, lead, f.r, belly, 0, 1);
     // Streaks along it, as a brush leaves.
     for (let i = 0; i < 7; i++) {
       const d = 0.3 + 0.09 * i + 0.05 * roll(f.seed, i, 11);
-      g.fillStyle = i % 2 ? steelRed(hot, 0.45, 0.5) : steelRed(hot * 0.8, -0.55, 0.5);
+      g.fillStyle = i % 2 ? bloodRed(hot, 0.45, 0.5) : bloodRed(hot * 0.8, -0.55, 0.5);
       fillMoon(g, tail + (lead - tail) * 0.3 * roll(f.seed, i, 12), lead - (lead - tail) * 0.12 * roll(f.seed, i, 13), f.r, belly, d, d + 0.018 + 0.03 * roll(f.seed, i, 14));
     }
-    g.fillStyle = steelRed(Math.max(heat, 0.08), 0.62, 0.9);
+    g.fillStyle = bloodRed(Math.max(heat, 0.08), 0.62, 0.9);
     fillMoon(g, tail, lead, f.r, belly, 0.02, 0.16 + 0.12 * heat);
     g.fillStyle = 'rgba(255, 253, 246, 0.98)';
     fillMoon(g, tail, lead, f.r, belly, 0.025, 0.07 + 0.12 * heat);
@@ -780,26 +817,78 @@ function blazeOver(g: G, f: Fx, age: number, life: number): void {
   }
 }
 
-/** Sparks still dancing before the eyes of a blinded foe: `size` about half its head across. */
+/** A blinded foe: a band of white light across its eyes, and sparks dancing before them. `size` is about half its head across. */
 export function drawBlinded(g: G, x: number, y: number, size: number, now: number, seed: number): void {
-  stamp(g, '255, 244, 190', x, y, size * 1.25, size * 0.55, 0.4 + 0.1 * Math.sin(now * 5 + seed));
+  stamp(g, '255, 250, 226', x, y, size * 1.35, size * 0.6, 0.6 + 0.12 * Math.sin(now * 5 + seed));
+  g.fillStyle = `rgba(255, 255, 250, ${0.72 + 0.14 * Math.sin(now * 7 + seed)})`;
+  g.beginPath();
+  g.moveTo(x - size * 1.3, y);
+  g.quadraticCurveTo(x, y - size * 0.34, x + size * 1.3, y);
+  g.quadraticCurveTo(x, y + size * 0.34, x - size * 1.3, y);
+  g.fill();
   for (let i = 0; i < 6; i++) {
     const a = now * 2.6 + seed + (i / 6) * TAU;
     // Those behind the head are fainter.
     const near = 0.5 + 0.5 * Math.sin(a);
-    g.fillStyle = i % 2 ? `rgba(255, 255, 246, ${0.35 + 0.65 * near})` : `rgba(255, 226, 120, ${0.35 + 0.65 * near})`;
-    star(g, x + Math.cos(a) * size, y + Math.sin(a) * size * 0.32, (0.1 + 0.07 * near) * (0.8 + 0.3 * Math.sin(now * 9 + i * 2)), a, 0.24);
+    g.fillStyle = i % 2 ? `rgba(255, 255, 250, ${0.45 + 0.55 * near})` : `rgba(255, 240, 180, ${0.45 + 0.55 * near})`;
+    star(g, x + Math.cos(a) * size * 1.1, y + Math.sin(a) * size * 0.36, (0.13 + 0.09 * near) * (0.8 + 0.3 * Math.sin(now * 9 + i * 2)), a, 0.24);
   }
+}
+
+/** Seconds over which the stars of a stun die away as it ends. */
+const STUN_FADE = 0.25;
+
+/** A stunned foe: gold stars going round over its head, for as long as it is held (`left` seconds more). `size` is about half its head across. */
+export function drawStunned(g: G, x: number, y: number, size: number, now: number, seed: number, left: number): void {
+  const strength = clamp(left / STUN_FADE, 0, 1);
+  const was = g.globalAlpha;
+  g.globalAlpha = was * strength;
+  // The ring they run on, in ink and gold, so it shows on any floor.
+  for (const [wide, color] of [[0.1, 'rgba(30, 18, 8, 0.55)'], [0.045, 'rgba(255, 214, 92, 0.8)']] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = wide;
+    g.beginPath();
+    g.ellipse(x, y, size, size * 0.32, 0, 0, TAU);
+    g.stroke();
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = now * 4.6 + seed + (i / 4) * TAU;
+    // The ones behind are smaller.
+    const near = 0.5 + 0.5 * Math.sin(a);
+    const s = 0.15 + 0.08 * near;
+    const px = x + Math.cos(a) * size;
+    const py = y + Math.sin(a) * size * 0.32;
+    for (const [r, color] of [[s * 1.35, 'rgba(48, 26, 8, 0.9)'], [s, '#ffd64a'], [s * 0.5, '#fff6cf']] as const) {
+      g.fillStyle = color;
+      fiveStar(g, px, py, r, a * 0.7);
+    }
+  }
+  g.globalAlpha = was;
+}
+
+/** A five-pointed star, filled. */
+function fiveStar(g: G, x: number, y: number, r: number, turn: number): void {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = turn - Math.PI / 2 + (i * Math.PI) / 5;
+    const d = i % 2 ? r * 0.46 : r;
+    g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+  }
+  g.closePath();
+  g.fill();
 }
 
 // ── The gap closers ──────────────────────────────────────────────────────────────────────────
 
 /** Seconds a Dread Leap is in the air on screen, and how high it goes. */
-export const DREAD_LEAP_SECS = 0.2;
+export const DREAD_LEAP_SECS = 0.27;
 export const DREAD_LEAP_HIGH = 1.7;
 
 /** How far along a dash or a leap the hero is drawn `age` seconds in: the game eases the jump on screen (Game.offset). */
-const eased = (age: number): number => 1 - Math.exp(-14 * age);
+const EASE = 14;
+const eased = (age: number): number => 1 - Math.exp(-EASE * age);
+/** Tiles a Dawnglide goes at its longest. */
+const GLIDE_REACH = 8;
 
 const flying: Flight = { kind: 'leap', at: 0, secs: DREAD_LEAP_SECS, high: DREAD_LEAP_HIGH };
 const arc: FlightPose = { z: 0, tilt: 0, stretch: 1 };

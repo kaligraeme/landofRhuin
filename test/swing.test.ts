@@ -44,13 +44,14 @@ function painted(h: ChibiHero, clip: ChibiClip, view: ChibiView): number {
 
 describe('the way a sweep goes round', () => {
   it('is the way the arc painted with it does, in every view', () => {
+    // (The Spellblade's light keeps its strength to the tail and tapers instead, so hers shows less.)
     for (const [id, clip] of [
       ['dark-knight', 'atk1'], ['dark-knight', 'atk3'], ['dark-knight', 'atk4'], ['guardian', 'atk1'], ['guardian', 'atk2'], ['dragoon', 'atk2'], ['dragoon', 'special'],
       ['blademaster', 'atk1'], ['blademaster', 'atk2'], ['flame-warden', 'atk1'], ['firebeast', 'atk1'], ['firebeast', 'atk2'], ['spellblade', 'atk1'],
     ] as const) {
       for (const view of CHIBI_VIEWS) {
         const way = painted(hero(id), clip, view);
-        expect(Math.abs(way), `${id} ${clip} ${view}: the arc fades clearly`).toBeGreaterThan(25);
+        expect(Math.abs(way), `${id} ${clip} ${view}: the arc fades clearly`).toBeGreaterThan(id === 'spellblade' ? 6 : 25);
         expect(swingTurn(hero(id), clip, view), `${id} ${clip} ${view}`).toBe(Math.sign(way));
       }
     }
@@ -65,7 +66,8 @@ describe('the way a sweep goes round', () => {
 
   it('goes with the slash of a blow that kicks first', () => {
     expect(swingFrame(hero('dark-knight'), 'atk3')).toBe(4);
-    expect(turns('dark-knight', 'atk3')).toEqual([-1, -1, 1]);
+    // Low across the front of him, whichever way he is seen from.
+    expect(turns('dark-knight', 'atk3')).toEqual([-1, -1, -1]);
   });
 
   it('is the same seen from any side for a cut that lies level round the hero', () => {

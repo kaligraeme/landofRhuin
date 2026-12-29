@@ -15,7 +15,7 @@ import { dropping, flightPose, LANDING_DUST, shadowScale, sinceTouchdown, type F
 import type { Effects, Fx } from './fx.js';
 import { fillMoon } from './moon.js';
 import { swingTurn } from './swing.js';
-import { auraStrength, DEATHLESS_SECS, drawBlinded, drawComet, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft } from './tankFx.js';
+import { auraStrength, DEATHLESS_SECS, drawBlinded, drawComet, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawStunned, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft, stunLeft } from './tankFx.js';
 import type { ClientEntity, World } from './world.js';
 
 export interface View {
@@ -1106,6 +1106,7 @@ export class Renderer {
         g.fill();
       }
       if (!player && !e.diedAt && statusLeft(e.snap, 'blinded', age) > 0) this.drawDazed(e, sprite, now);
+      if (!e.diedAt && !e.snap.d) this.drawHeld(e, sprite, age, now);
       if (lifted) {
         g.restore();
         // Its name and health go up with it. It can be picked where it is seen, and where it stands.
@@ -1151,6 +1152,14 @@ export class Renderer {
     const H = sprite.ready ? sprite.def.height : e.spawn.radius * 2;
     const top = sprite.ready ? (this.tops.get(e.id) ?? e.y - H) : e.y - e.spawn.radius;
     drawBlinded(this.g, e.x + Math.cos(e.f) * e.spawn.radius * 0.3, top + H * 0.2, Math.max(0.42, e.spawn.radius * 0.8), now, e.id);
+  }
+
+  /** Stars going round over someone stunned (or a boss staggered). One thrown into the air shows it well enough. */
+  private drawHeld(e: ClientEntity, sprite: Sprite, age: number, now: number): void {
+    const left = stunLeft(e.snap, age);
+    if (left <= 0) return;
+    const top = this.tops.get(e.id) ?? e.y - (sprite.ready ? sprite.def.height : e.spawn.radius);
+    drawStunned(this.g, e.x, top + 0.1, Math.max(0.5, e.spawn.radius * 0.85), now, e.id, left);
   }
 
   /** What stands round a hero for as long as a skill of the Tanks' lasts: a parry's guard, the flames of Deathless, the Guardian's ward and those it shelters. */
@@ -1474,6 +1483,8 @@ export class Renderer {
       }
     }
     if (moving) return { clip: 'move', frame: Math.floor((phase / (Math.PI * 2)) * len.move) % len.move };
+    // Stunned, it does not so much as shift its feet.
+    if (stunLeft(e.snap, this.snapAge(e, view.world.serverNow())) > 0) return { clip: 'idle', frame: 0 };
     const offset = e.id * 0.37;
     const fighting = e.spawn.team === 'enemy' ? e.snap.t !== undefined : this.engaged.some((o) => Math.abs(o.x - e.x) < 16 && Math.abs(o.y - e.y) < 16);
     if (fighting) return { clip: 'battle', frame: Math.floor((now / 0.8 + offset) * len.battle) % len.battle };
@@ -2389,6 +2400,10 @@ export class Renderer {
       const at = t.follow != null ? this.entityPos(view, t.follow) : { x: 0, y: 0 };
       if (!at) continue;
       const s = this.worldToScreen(at.x + t.x + t.dx, at.y + t.y);
+      if (t.above) {
+        const top = this.tops.get(t.follow as number);
+        s.y = (top === undefined ? s.y - 2 * this.zoom : this.worldToScreen(at.x, top).y) - 4;
+      }
       const rise = 18 + k * (t.quiet ? 26 : 34);
       const pop = k < 0.12 && !t.quiet ? 1 + (0.12 - k) * 4 : 1;
       g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;

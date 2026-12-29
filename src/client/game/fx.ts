@@ -52,7 +52,12 @@ export interface FlyText {
   quiet?: boolean;
   /** Goes with this entity, x and y then being offsets from it, rather than staying where it appeared. */
   follow?: number;
+  /** Stands over that entity's name rather than on its body. */
+  above?: boolean;
 }
+
+/** Seconds before the same word is said again of the same entity: a crowd's blows come faster than anyone could read. */
+const SAY_AGAIN = 0.9;
 
 export class Effects {
   fx: Fx[] = [];
@@ -74,6 +79,27 @@ export class Effects {
     const crowd = this.texts.filter((t) => now - t.born < 0.35 && Math.hypot(t.x - x, t.y - y) < 1).length;
     this.texts.push({ text, x, y, color, size, born: now, life: 1.25, dx: (crowd % 2 ? 1 : -1) * Math.min(crowd, 4) * 0.35, ...(quiet ? { quiet } : {}) });
     if (this.texts.length > 120) this.texts.shift();
+  }
+
+  /** A word for what became of a blow on someone, over their name. Said once for all that come together. */
+  said(text: string, id: number, color: string, size: number): void {
+    if (this.lately(text, id)) return;
+    this.texts.push({ text, x: 0, y: 0, color, size, born: performance.now() / 1000, life: 1.1, dx: 0, follow: id, above: true, quiet: true });
+  }
+
+  /** Whether a word was said of someone only just now; if not, it counts as said now. */
+  lately(text: string, id: number): boolean {
+    const now = performance.now() / 1000;
+    const key = `${id} ${text}`;
+    if (now - (this.words.get(key) ?? -Infinity) < SAY_AGAIN) return true;
+    this.words.set(key, now);
+    return false;
+  }
+  private words = new Map<string, number>();
+
+  /** Someone fell: what was being said over them no longer matters. */
+  hush(id: number): void {
+    this.texts = this.texts.filter((t) => !(t.above && t.follow === id));
   }
 
   prune(now: number): void {

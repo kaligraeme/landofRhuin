@@ -30,7 +30,8 @@ const TIMING: PerClip<ClipTiming> = {
   atk5: { frames: 8, seconds: 0.48, windup: 2 },
   special: { frames: 17, seconds: 0.5, windup: 10 },
   q: { frames: 13, seconds: 0.6, windup: 5 },
-  e: { frames: 9, seconds: 0.5, windup: 1 },
+  // (The chop, its sixth frame, falls as the game sets him down: DREAD_LEAP_SECS.)
+  e: { frames: 9, seconds: 0.42, windup: 1 },
   r: { frames: 10, seconds: 0.7, windup: 2 },
   ult: { frames: 16, seconds: 1.5, windup: 2 },
   cast: { frames: 8, seconds: 0.6, windup: 2 },

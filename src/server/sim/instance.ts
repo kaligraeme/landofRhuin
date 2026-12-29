@@ -412,12 +412,14 @@ export class Instance {
     if (!m.cast || m.dead) return false;
     if (requireInterruptible && !m.cast.ability.interruptible) return false;
     if (m.kind === 'boss' && !m.cast.ability.interruptible) return false;
-    const name = m.cast.name;
+    const { name } = m.cast;
+    const pulsing = !!m.cast.ability.interruptible;
     this.cancelOwner(m.id);
     m.cast = null;
     if (m.boss) m.nextStepAt = this.now + 2;
     this.emit({ e: 'interrupt', i: m.id });
-    this.log(`${src.name} interrupts ${m.name}'s ${name}.`, 'good');
+    // Worth telling of a boss, or of what called for it: not every swing a stun catches in a crowd.
+    if (m.kind === 'boss' || pulsing) this.log(`${src.name} interrupts ${m.name}'s ${name}.`, 'good');
     return true;
   }
 

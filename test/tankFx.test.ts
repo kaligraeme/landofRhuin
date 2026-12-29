@@ -4,8 +4,12 @@ import type { EntitySnap, EntitySpawn, InstanceStart } from '../src/shared/proto
 import { SKILLS } from '../src/shared/content/classes.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
 import { createMap, encodeTiles } from '../src/shared/map.js';
-import { auraStrength, BLAZE_WASH, blazeWash, countUp, DEATHLESS_SECS, FLICKER, LOOK_LIFE, parryHeat, SHIELDS_UP_SECS, statusLeft, tankLook } from '../src/client/game/tankFx.js';
-import { type Act, World } from '../src/client/game/world.js';
+import { CHIBI_HEROES } from '../src/client/art/heroes/chibi/index.js';
+import { actFrame } from '../src/client/game/chibiState.js';
+import { Effects } from '../src/client/game/fx.js';
+import { blowDelay } from '../src/client/game/swing.js';
+import { auraStrength, BLAZE_WASH, blazeWash, blowSeen, countUp, DEATHLESS_SECS, DREAD_LEAP_SECS, FLICKER, LOOK_LIFE, parryHeat, SHIELDS_UP_SECS, statusLeft, stunLeft, tankLook } from '../src/client/game/tankFx.js';
+import { type Act, windupLeft, World } from '../src/client/game/world.js';
 
 const act = (s: string, at: number): Act => ({ at, k: 'sk', d: SKILLS[s]?.windup ?? 0, s });
 
@@ -44,6 +48,74 @@ describe('the look of a skill going off', () => {
   });
 });
 
+describe('a blow and the picture of it', () => {
+  it('come together after a wind-up, whichever ticks the words of its start and its end go out on', () => {
+    // The server ticks twenty times a second and tells of every other one.
+    for (const [secs, name] of [[0.6, 'Gravebreaker'], [3, 'Parry'], [0.45, 'one that haste hurries']] as const) {
+      for (let press = 0; press < 40; press++) {
+        const sent = (tick: number): number => (Math.ceil(tick / 2) * 2) / 20;
+        // It begins on the clock of the tick before the press is heard, and ends on the first tick that is not too soon.
+        const start = (press + 100) / 20;
+        const began = sent(press + 101);
+        const over = sent(Math.ceil((start + secs) * 20 - 1e-6));
+        const end = Math.round((start + secs) * 100) / 100;
+        expect(windupLeft(end, began), `${name}, pressed on tick ${press}`).toBeCloseTo(over - began, 5);
+      }
+    }
+  });
+
+  it('wait for a Dread Leap to come down, and his blade falls just then', () => {
+    expect(blowSeen('dreadLeap', 0, 0, 5)).toBe(DREAD_LEAP_SECS);
+    expect(blowSeen('dreadLeap', 0.1, 0, 5)).toBeCloseTo(DREAD_LEAP_SECS - 0.1, 5);
+    expect(blowSeen('dreadLeap', 1, 0, 5)).toBe(0);
+    const { timing } = CHIBI_HEROES['hero-dark-knight']!;
+    expect(actFrame(timing.e, DREAD_LEAP_SECS - 0.02, 0)).toBe(4);
+    expect(actFrame(timing.e, DREAD_LEAP_SECS + 0.005, 0)).toBe(5);
+  });
+
+  it('wait for the blade of Dawnbreak, and for a Dawnglide to sweep by, the nearest first', () => {
+    const guardian = CHIBI_HEROES['hero-guardian']!;
+    const falls = blowDelay(guardian, 'q', 0);
+    expect(falls).toBeGreaterThan(0.05);
+    expect(blowSeen('dawnbreak', 0, falls, 2)).toBe(falls);
+    let last = 0;
+    for (let far = 0.5; far <= 9; far += 0.5) {
+      const at = blowSeen('dawnglide', 0, 0, far);
+      expect(at).toBeGreaterThanOrEqual(last);
+      expect(at).toBeLessThanOrEqual(0.2);
+      last = at;
+    }
+    expect(blowSeen('dawnglide', 0, 0, 1)).toBeLessThan(0.02);
+  });
+
+  it('are left as they were for every other skill', () => {
+    for (const id of Object.keys(SKILLS)) if (!['dreadLeap', 'dawnbreak', 'dawnglide'].includes(id)) expect(blowSeen(id, 0, 0.1, 5), id).toBe(0);
+    expect(blowSeen('toString', 0, 0.1, 5)).toBe(0);
+  });
+});
+
+describe('words over a head', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('are said once for a whole crowd, of each hero for themselves, and stop when they fall', () => {
+    let ms = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => ms);
+    const fx = new Effects();
+    for (let i = 0; i < 40; i++, ms += 50) {
+      for (let foe = 0; foe < 5; foe++) fx.said('Immune', 7, '#fff', 12);
+      fx.said('Immune', 8, '#fff', 12);
+      fx.said('Evade', 7, '#fff', 12);
+    }
+    // Two seconds of blows: said at 0, 0.9 and 1.8.
+    expect(fx.texts.filter((t) => t.follow === 7 && t.text === 'Immune')).toHaveLength(3);
+    expect(fx.texts.filter((t) => t.follow === 8)).toHaveLength(3);
+    fx.textOver('POWER', 7, -2, '#fff', 15);
+    fx.hush(7);
+    expect(fx.texts.filter((t) => t.follow === 7).map((t) => t.text)).toEqual(['POWER']);
+    expect(fx.texts.filter((t) => t.follow === 8)).toHaveLength(3);
+  });
+});
+
 describe('auras', () => {
   it('last as long as the skills say', () => {
     expect(DEATHLESS_SECS).toBe(5);
@@ -76,6 +148,19 @@ describe('auras', () => {
     expect(statusLeft(snap, 'deathless', 9)).toBe(0);
     expect(statusLeft(snap, 'shieldsUp', 0)).toBe(-1);
     expect(statusLeft({} as EntitySnap, 'shieldsUp', 0)).toBe(-1);
+  });
+});
+
+describe('the stars of a stun', () => {
+  it('turn for as long as something holds a foe on the ground, and not for one in the air', () => {
+    const held = (s: [string, number, number][], age = 0): number => stunLeft({ s } as unknown as EntitySnap, age);
+    expect(held([['blinded', 6, 1], ['stun', 1.5, 1]], 0.5)).toBe(1);
+    expect(held([['staggered', 4, 1]])).toBe(4);
+    expect(held([['stun', 1, 1], ['staggered', 4, 1]])).toBe(4);
+    expect(held([['airborne', 1, 1], ['stun', 2, 1]])).toBe(-1);
+    expect(held([['slow', 3, 1]])).toBe(-1);
+    expect(held([['stun', 0.2, 1]], 0.4)).toBeLessThanOrEqual(0);
+    expect(stunLeft({} as EntitySnap, 0)).toBe(-1);
   });
 });
 

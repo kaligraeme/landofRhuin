@@ -3,7 +3,7 @@
  * rolls, sends your aim and actions, applies server snapshots and events, and drives the renderer
  * and HUD every frame.
  */
-import { PLAYER_RADIUS, ROLL_DISTANCE, ROLL_STAMINA, ROLL_TIME } from '../../shared/constants.js';
+import { PLAYER_RADIUS, ROLL_DISTANCE, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK } from '../../shared/constants.js';
 import { FORMS, SKILLS, WEAPONS } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleTo, dist } from '../../shared/geometry.js';
@@ -20,8 +20,8 @@ import { PendingForm } from './pendingForm.js';
 import { Rooted, roots } from './rooted.js';
 import { chibiOf, Renderer } from './renderer.js';
 import { blowDelay } from './swing.js';
-import { DREAD_LEAP_HIGH, DREAD_LEAP_SECS, LOOK_LIFE, parryHeat, tankLook, type TankLook } from './tankFx.js';
-import { World } from './world.js';
+import { blowSeen, DREAD_LEAP_HIGH, DREAD_LEAP_SECS, LOOK_LIFE, parryHeat, tankLook, type TankLook } from './tankFx.js';
+import { windupLeft, World } from './world.js';
 
 /** Keyboard keys for hotbar slots 2-8 (slot 0 is the held left mouse button, 1 the right). */
 const KEY_SLOTS: Record<string, number> = { q: 2, e: 3, r: 4, f: 5, '1': 6, '2': 7, '3': 8 };
@@ -103,7 +103,7 @@ export class Game {
   onMessage(msg: ServerMsg): void {
     switch (msg.t) {
       case 'snap': {
-        for (const ev of msg.ev) this.onEvent(ev);
+        for (const ev of msg.ev) this.onEvent(ev, msg);
         this.world.applySnapshot(msg.time, msg.ents, msg.tgs, msg.pj);
         if (!msg.me) break;
         this.world.me = msg.me;
@@ -140,7 +140,31 @@ export class Game {
     }
   }
 
-  private onEvent(ev: GameEvent): void {
+  /** Puts something off for `wait` seconds (or not at all), to be done on the first frame after. `of`: whom it befalls. */
+  private later(wait: number, run: () => void, of?: number): void {
+    if (wait <= 0.01) return run();
+    this.due.push({ at: performance.now() / 1000 + wait, run, of });
+    this.due.sort((a, b) => a.at - b.at);
+  }
+  private due: { at: number; run: () => void; of?: number }[] = [];
+
+  /** Seconds until the last blow still on its way to someone (one that has struck, but is yet to be seen to) lands. */
+  private pendingOn(id: number): number {
+    const last = this.due.findLast((x) => x.of === id);
+    return last ? last.at - performance.now() / 1000 : 0;
+  }
+
+  /** Seconds until the picture of a hero's blow catches up with the word that it hit (blowSeen). */
+  private unseen(ev: Extract<GameEvent, { e: 'dmg' }>): number {
+    const act = this.world.acts.get(ev.s);
+    const from = this.world.ents.get(ev.s);
+    const at = this.world.ents.get(ev.t);
+    if (!act?.s || !from || !at || SKILLS[act.s]?.name !== ev.n) return 0;
+    return blowSeen(act.s, performance.now() / 1000 - act.at, this.strikeDelay(ev.s), dist(from, at));
+  }
+
+  /** `msg`: the message it came in, for what else that says of the same moment. */
+  private onEvent(ev: GameEvent, msg?: Extract<ServerMsg, { t: 'snap' }>): void {
     const w = this.world;
     const pos = (id: number | undefined): { x: number; y: number } | null => {
       if (id === undefined) return null;
@@ -154,6 +178,8 @@ export class Game {
         w.addEntity(ev.ent);
         break;
       case 'despawn': {
+        const wait = this.pendingOn(ev.i);
+        if (wait > 0.01) return this.later(wait, () => this.onEvent(ev), ev.i);
         const e = w.ents.get(ev.i);
         if (e) {
           e.removed = true;
@@ -163,6 +189,10 @@ export class Game {
         break;
       }
       case 'death': {
+        // Nobody falls before the blow that fells them is seen to land.
+        const wait = this.pendingOn(ev.i);
+        if (wait > 0.01) return this.later(wait, () => this.onEvent(ev), ev.i);
+        this.fx.hush(ev.i);
         const e = w.ents.get(ev.i);
         if (e) e.diedAt = now;
         if (e?.spawn.kind === 'player') this.windupBroken(ev.i);
@@ -180,6 +210,8 @@ export class Game {
         break;
       }
       case 'dmg': {
+        const wait = msg ? this.unseen(ev) : 0;
+        if (wait > 0.01) return this.later(wait, () => this.onEvent(ev), ev.t);
         const t = pos(ev.t);
         if (!t) break;
         // Flash at most a few times a second, or a boss under fire would glow white non-stop.
@@ -215,7 +247,9 @@ export class Game {
         this.onFx(ev, pos);
         break;
       case 'act':
-        w.actBegan(ev.i, { at: performance.now() / 1000, k: ev.k, d: ev.d ?? 0, s: ev.s, c: ev.c, ...(ev.g ? { g: ev.g } : {}) });
+        // A wind-up lasts until the word that it is over comes, which the same message tells.
+        const cast = ev.d && ev.s ? msg?.ents.find((e) => e.i === ev.i)?.c : undefined;
+        w.actBegan(ev.i, { at: now, k: ev.k, d: cast && msg && cast[4] === ev.s ? windupLeft(cast[2], msg.time) : (ev.d ?? 0), s: ev.s, c: ev.c, ...(ev.g ? { g: ev.g } : {}) });
         if (ev.g) {
           // A skill goes off with its Gleam: a bright glint, and for yours the word for what it adds.
           const p = pos(ev.i);
@@ -319,15 +353,15 @@ export class Game {
         if (ev.x !== undefined) this.fx.add({ ...base, kind: 'roll', x: ev.x, y: ev.y as number, follow: ev.s ?? null, life: 0.4 });
         break;
       case 'evade':
-        if (t) this.fx.text('Evade', t.x, t.y, '#bfe6ff', 12);
+        if (ev.t !== undefined) this.fx.said('Evade', ev.t, '#bfe6ff', 12);
         break;
       case 'immune':
         // A blow on a hero no monster can hurt (the Firebeast, Deathless, Shield's Up!).
-        if (t) this.fx.text('Immune', t.x, t.y, '#ffb35c', ev.t === this.world.meId ? 14 : 11);
+        if (ev.t !== undefined) this.fx.said('Immune', ev.t, '#ffb35c', ev.t === this.world.meId ? 13 : 11);
         break;
       case 'miss':
         // A blinded monster struck wide of a hero: said beside the head, clear of the body and of the red numbers.
-        if (t) this.fx.text('Miss', t.x + 0.85, t.y - 0.95, '#e6ebf5', ev.t === this.world.meId ? 14 : 11, true);
+        if (t && !this.fx.lately('Miss', ev.t as number)) this.fx.text('Miss', t.x + 0.85, t.y - 0.95, '#e6ebf5', ev.t === this.world.meId ? 14 : 11, true);
         break;
       case 'stagger':
         if (t) {
@@ -391,7 +425,7 @@ export class Game {
         if (look === 'glide') break;
         w.flights.set(id, { kind: 'leap', at: now, secs: DREAD_LEAP_SECS, high: DREAD_LEAP_HIGH });
         // It shakes the ground when he comes down on it.
-        setTimeout(() => quake(0.6), DREAD_LEAP_SECS * 1000);
+        this.later(DREAD_LEAP_SECS, () => quake(0.6));
         break;
       }
       default:
@@ -613,6 +647,16 @@ export class Game {
     if (def.slot === 'dodge') return this.dodge();
     const now = performance.now() / 1000;
     const cooldown = (this.world.me?.cds[id] ?? 0) - this.world.serverNow();
+    // The server takes no skill for a moment after another. One to stand still for waits that out
+    // here, or you would be held in place for nothing until it said no.
+    if (roots(id) && cooldown <= 0) {
+      const wait = Math.max((this.world.me?.lock ?? 0) - this.world.serverNow(), this.lockedUntil - now);
+      if (wait > 0.01) {
+        if (!this.waiting) this.later(wait + 0.02, () => { this.waiting = false; this.useSlot(index); });
+        this.waiting = true;
+        return;
+      }
+    }
     // Where you plant your feet is where you are now, not where you were when you last told the
     // server; a roll stops there too.
     if (roots(id) && this.canWindUp() && this.rooted.sent(id, cooldown, now)) {
@@ -622,7 +666,12 @@ export class Game {
     this.net.send({ t: 'skill', id, ax: round(this.aim.x), ay: round(this.aim.y) });
     // A form skill off cooldown is as good as taken until the server says otherwise.
     if (cooldown <= 0) this.pendingForm.sent(id, now);
+    if (cooldown <= 0) this.lockedUntil = now + SKILL_LOCK;
   }
+  /** Until when the last skill sent keeps the server from taking another (client seconds). */
+  private lockedUntil = 0;
+  /** A skill is waiting for that. */
+  private waiting = false;
 
   /** Whether the server could let you begin a wind-up now: you are up, free to act, and not in one already. */
   private canWindUp(): boolean {
@@ -679,6 +728,7 @@ export class Game {
     this.offset.x *= k;
     this.offset.y *= k;
     const now = performance.now() / 1000;
+    while (this.due[0] && this.due[0].at <= now) this.due.shift()?.run();
     this.fx.prune(now);
     // While your weapon gleams it keeps twinkling, so you need not look down at the hotbar to know.
     if ((this.world.me?.gleam ?? 0) > this.world.serverNow() && now - this.twinkleAt > 0.42) {

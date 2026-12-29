@@ -1,4 +1,5 @@
 /** The client's copy of the dungeon: map, entities (interpolated between snapshots), telegraphs. */
+import { SNAPSHOT_EVERY, TICK_DT } from '../../shared/constants.js';
 import { SKILLS } from '../../shared/content/classes.js';
 import { THEMES, type ThemeDef } from '../../shared/content/monsters.js';
 import { STATUSES } from '../../shared/content/statuses.js';
@@ -52,6 +53,18 @@ export interface Guard {
 
 /** Seconds another hero faces the way a dash or a leap takes them: until they are there, and see where they point again. */
 const CARRIED = 0.45;
+
+/** Seconds between two messages from the server. */
+const MESSAGE_GAP = SNAPSHOT_EVERY * TICK_DT;
+
+/**
+ * Seconds from a message sent at `time` until the one that tells of a wind-up ending at `end` (server
+ * seconds) going off. The word that it began may have waited a tick to be sent, and so may the word
+ * that it is over: counting from the one to the other, the painted blow falls as the real one does.
+ */
+export function windupLeft(end: number, time: number): number {
+  return Math.max(MESSAGE_GAP, Math.ceil((end - time) / MESSAGE_GAP - 0.12) * MESSAGE_GAP);
+}
 
 export class World {
   readonly instanceId: string;
