@@ -56,7 +56,7 @@ export const DRAGOON_HERO: ChibiHero = chibiHero(
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 420, h: 280, ax: 190, ay: 200 },
+    side: { w: 440, h: 280, ax: 190, ay: 206 },
     front: { w: 400, h: 300, ax: 200, ay: 202 },
     back: { w: 400, h: 300, ax: 200, ay: 215 },
   },

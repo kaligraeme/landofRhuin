@@ -23,40 +23,11 @@
  */
 import type { RGB, Vec } from '../../paint.js';
 import { DUST, DUST_DARK, glowLine, puff, starburst } from '../fx.js';
-import { mixc, scanPoly } from '../raster.js';
+import { mixc } from '../raster.js';
 import { add3, type ChibiPose, clamp, type FxContext, lerp, lerp3, mix, norm3, pose, type V3 } from '../rig.js';
-import { alongOf, both, fromReady, headUp, READY, RING_VIOLET, settle, type SheetBand, spearhead, sweepSheet, thrustLine, withExtra } from './moves-core.js';
+import { alongOf, type Band, both, fromReady, headUp, heat, READY, RING_VIOLET, settle, shard, type SheetBand, sliver, spearhead, sweepSheet, thrustLine, withExtra } from './moves-core.js';
 
 // ── Trails of the combo's own ────────────────────────────────────────────────────────────────
-
-/** A band along a sliver of light: from and to across it (-1 one edge, 0 its line, 1 the other edge), its colour and its strength. */
-type Band = readonly [number, number, RGB, number];
-
-/**
- * A sliver of light along a screen path, `half(t)` wide to either side of it (t 0 its start, 1 its
- * end, by length), painted in `bands` across its width, `fade(t)` its strength along it; `under(i)`
- * says whether its i-th stretch lies behind the figure.
- */
-function sliver(x: FxContext, path: readonly Vec[], half: (t: number) => number, bands: readonly Band[], fade: (t: number) => number, under: (i: number) => boolean): void {
-  const n = path.length - 1;
-  const run = [0];
-  for (let i = 1; i <= n; i++) run.push((run[i - 1] as number) + Math.hypot((path[i] as Vec)[0] - (path[i - 1] as Vec)[0], (path[i] as Vec)[1] - (path[i - 1] as Vec)[1]));
-  const ts = run.map((r) => r / (run[n] || 1));
-  const at = (i: number, s: number): Vec => {
-    const p = path[i] as Vec;
-    const a = path[Math.max(0, i - 1)] as Vec;
-    const b = path[Math.min(n, i + 1)] as Vec;
-    const h = (half(ts[i] as number) * s) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
-    return [p[0] - (b[1] - a[1]) * h, p[1] + (b[0] - a[0]) * h];
-  };
-  for (let i = 0; i < n; i++) {
-    const k = fade(((ts[i] as number) + (ts[i + 1] as number)) / 2);
-    for (const [s0, s1, col, a] of bands) scanPoly([at(i, s0), at(i + 1, s0), at(i + 1, s1), at(i, s1)], x.c.w, x.c.h, (px, py) => x.c.glow(px, py, col, a * k, under(i)));
-  }
-}
-
-/** The white-hot of a trail at strength k: it cools to the aura's violet as the trail fades, so it never greys. */
-const heat = (x: FxContext, k: number): RGB => mixc(x.aura.core, x.aura.hot, clamp(k * 1.25 - 0.25, 0, 1));
 
 /** The smooth curve through three points in turn, the middle one at `m` of the way, as `n` steps of it. */
 const curve = (a: V3, b: V3, c: V3, m = 0.5, n = 32): V3[] =>
@@ -336,9 +307,6 @@ const A5_SPRING = pose(READY, { x: -5, y: 14, lean: 16, twist: 24, head: headUp(
 const A5_LEAP = pose(READY, { x: 4, y: -50, lean: -12, twist: 24, head: headUp(-12, 8), look: -8, footF: [-15, -52, 5.2], footB: [11, -61, 5.6], handF: [-9, -10, 14], handB: [14, 0, 8], weapon: -58, roll: 14, yaw: 0, big: 1.2, grip: -10, wind: 0.5, lift: 0.8, phase: 0.2, face: 'shout', fx: { rune: 1, aura: 0.7 } });
 const A5_STRIKE = pose(READY, { x: 15, y: 15, lean: 34, twist: 0, head: headUp(34, 2), look: -4, footF: [-15, 0, 5.4], footB: [27, 0, 6], handF: [7, 8, 6], weapon: 116, roll: 0, yaw: -24, big: 1.26, grip: 2, grip2: 16, wind: 1.1, lift: 0.45, phase: 0.35, face: 'shout', fx: { rune: 1, aura: 0.5, dust: 1 } });
 
-/** The shaded side of a shard: the violet of the aura's core, darkened. */
-const SHARD_SHADE: RGB = [106, 62, 196];
-
 /** Where the line of Wyrmfall's burst starts on the floor, the point the lance strikes, and where it ends, straight on, just short of all it hits. */
 const LINE_FROM: V3 = ((p: V3): V3 => [p[0], 0, p[2]])(alongOf(A5_STRIKE, 3));
 const LINE_TO: V3 = ((r: number): V3 => [LINE_FROM[0] * r, 0, LINE_FROM[2] * r])(172 / Math.hypot(LINE_FROM[0], LINE_FROM[2]));
@@ -394,17 +362,7 @@ const ridge =
     }).sort((a, b) => x.depth(a.at) - x.depth(b.at));
     for (const s of shards) {
       if (s.h < 2) continue;
-      const path: Vec[] = [];
-      for (let j = 0; j <= 10; j++) {
-        const q = j / 10;
-        path.push(x.proj(add3(s.at, [q * q * s.lean * s.h, q * s.h, q * q * s.side * 0.35 * s.h])));
-      }
-      const bands: Band[] = [
-        [-1, -0.35, heat(x, k), 0.95],
-        [-0.35, 0.35, RING_VIOLET, 1],
-        [0.35, 1, SHARD_SHADE, 1],
-      ];
-      sliver(x, path, (q) => s.w * Math.pow(1 - q, 0.75), bands, () => k, () => under);
+      shard(x, s.at, [s.lean, 0, s.side * 0.35], s.h, s.w, k, under);
     }
     // Grit thrown up along it.
     for (let i = 0; i < 16; i++) {

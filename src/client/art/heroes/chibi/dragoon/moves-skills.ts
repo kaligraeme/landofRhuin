@@ -36,9 +36,9 @@
 import type { RGB, Vec } from '../../paint.js';
 import { DUST, DUST_DARK, glowLine, puff } from '../fx.js';
 import { scanPoly } from '../raster.js';
-import { add3, type ChibiPose, clamp, cross3, type FxContext, norm3, pose, solveRig, type V3 } from '../rig.js';
+import { add3, type ChibiPose, clamp, cross3, DEPTH, type FxContext, lerp, norm3, pose, solveRig, type V3 } from '../rig.js';
 import { DRAGOON } from './design.js';
-import { alongOf, both, drill, flash, fromReady, gust, headUp, READY, RING_VIOLET, settle, type SheetBand, streak, sweepSheet, thrust, tipOf, withExtra } from './moves-core.js';
+import { alongOf, both, drill, flash, forceRings, fromReady, gust, headUp, READY, RING_VIOLET, settle, shard, type SheetBand, sliver, spearhead, sweepSheet, withExtra } from './moves-core.js';
 
 const S = READY;
 const BUILD = DRAGOON.build;
@@ -214,22 +214,29 @@ const special: ChibiPose[] = [
 
 // Drawn right back: the right hand far behind him and high on the haft, so the point comes in
 // close in front of his lead hip and the butt reaches far behind, the haft canted across him so
-// toward the viewer its length and point still show; weight on the back foot. Then
-// the lunge drives the haft out through the lead hand nearly its whole length, the right hand
-// sliding back to the butt end.
-const Q_DRAW = pose(S, { x: -6, y: 10, lean: 0, twist: 34, head: headUp(0, 4), look: -8, footF: [-15, 0, 5.2], footB: [8, 0, 5.6], handF: [-15, 15, 9], weapon: 82, yaw: -38, grip: 12, grip2: 30, wind: 0.3, lift: 0.2, sway: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.2 } });
-const Q_COIL = pose(Q_DRAW, { x: -7, y: 12, lean: 2, twist: 38, head: headUp(2, 4), handF: [-16, 16, 9], weapon: 80, wind: 0.35, lift: 0.35, phase: 0.1, fx: { rune: 1, aura: 0.55 } });
-const Q_LUNGE = pose(S, { x: 14, y: 12, lean: 26, twist: 0, head: headUp(26), look: -2, footF: [-12, 0, 5], footB: [26, 0, 6], handF: [13, 11, 4], weapon: 80, yaw: -28, grip: -24, grip2: 36, wind: 1.2, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.5, dust: 1, speed: 0.6 } });
-const Q_MID = pose(Q_LUNGE, { x: 8, y: 9, lean: 18, head: headUp(18), footB: [20, -2, 6], handF: [7, 12, 5], grip: -10, grip2: 30, wind: 0.9, phase: 0.2, fx: { rune: 1, aura: 0.6, speed: 0.4 } });
+// toward the viewer its length and point still show; all his weight over the back foot. Then the
+// lunge drives the haft out through the lead hand nearly its whole length, the right hand sliding
+// back to the butt end, the body stretched out flat behind it over the longest stride he has.
+const Q_DRAW = pose(S, { x: -10, y: 11, lean: -6, twist: 38, head: headUp(-6, 4), look: -8, footF: [-18, 0, 5.2], footB: [7, -1, 5.6], handF: [-16, 14, 9], weapon: 82, yaw: -38, big: 1.1, grip: 14, grip2: 32, wind: 0.3, lift: 0.2, sway: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.3, dust: 0.4 } });
+const Q_COIL = pose(Q_DRAW, { x: -12, y: 14, lean: -8, twist: 42, head: headUp(-8, 4), handF: [-17, 15, 9], weapon: 80, big: 1.15, wind: 0.35, lift: 0.4, phase: 0.1, fx: { rune: 1, aura: 0.7, wisps: 0.72 } });
+const Q_LUNGE = pose(S, { x: 18, y: 15, lean: 34, twist: 0, head: headUp(34), look: -2, footF: [-16, 0, 5], footB: [33, 0, 6], handF: [13, 13, 4], weapon: 85, yaw: -30, big: 1.32, grip: -24, grip2: 36, wind: 1.35, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.6, dust: 1, speed: 1 } });
+const Q_MID = pose(Q_LUNGE, { x: 10, y: 12, lean: 24, head: headUp(24), footB: [24, -2, 6], handF: [9, 13, 5], big: 1.25, grip: -12, grip2: 32, wind: 1, phase: 0.2, fx: { rune: 1, aura: 0.7, dust: 0.7, speed: 0.7 } });
+/** How far out the thrust runs: from his hands to as near all it strikes as the frame holds. */
+const Q_FROM = 34;
+const Q_TO = 236;
+/** Its rings: how far along it each lies and how big it is, largest at the shoulders of the spearhead. */
+const Q_RINGS = [[0.14, 14], [0.3, 21], [0.47, 29], [0.64, 38], [0.82, 27]] as const;
+/** The thrust's great spearhead of light with its rings, `k` how far spent. */
+const lunge = (k: number): ((x: FxContext) => void) => both(spearhead(Q_LUNGE, k, Q_FROM, Q_TO, 66, 0), forceRings(Q_LUNGE, k, Q_FROM, Q_TO, Q_RINGS));
 const q: ChibiPose[] = [
-  fromReady(Q_DRAW, 0.85),
+  fromReady(Q_DRAW, 0.88),
   Q_COIL,
-  drill(thrust(Q_MID, 0.8, 4, 36), 0.8, 0.05, 30, 9),
-  drill(withExtra(thrust(Q_LUNGE, 1, 6, 56), flash(1.4)), 1.5, 0.2, 72, 13),
-  drill(pose(Q_LUNGE, { y: 12.5, lean: 27, head: headUp(27), wind: 1, lift: 0.15, phase: 0.45, face: 'grit', fx: { rune: 1, aura: 0.4, dust: 0.6, extra: streak(alongOf(Q_LUNGE, 56), tipOf(Q_LUNGE), 0.4, 6) } }), 1.2, 0.4, 72, 13),
-  drill(pose(Q_LUNGE, { y: 12, lean: 25, head: headUp(25), handF: [11, 12, 5], wind: 0.7, lift: 0.35, phase: 0.6, face: 'grit', fx: { rune: 0.7 } }), 0.6, 0.6, 72, 13),
-  drill(pose(Q_LUNGE, { x: 9, y: 10, lean: 18, head: headUp(18), handF: [5, 14, 6], weapon: 76, grip: -16, grip2: 26, wind: 0.5, lift: 0.3, phase: 0.75, face: 'stern', fx: { rune: 0.4 } }), 0.2, 0.8, 72, 13),
-  settle(pose(Q_LUNGE, { x: 9, y: 10, lean: 18, head: headUp(18), handF: [5, 14, 6], weapon: 76, grip: -16, grip2: 26 }), 0.9, { wind: 0.78, lift: 0.1, phase: 0.9, face: 'stern', fx: undefined }),
+  withExtra(Q_MID, both(spearhead(Q_MID, 0, 26, 186, 50, 0), forceRings(Q_MID, 0, 26, 186, [[0.3, 18], [0.56, 27], [0.8, 20]]))),
+  withExtra(Q_LUNGE, lunge(0)),
+  withExtra(pose(Q_LUNGE, { y: 15.6, lean: 35, head: headUp(35), big: 1.26, wind: 1.2, lift: 0.15, phase: 0.45, face: 'grit', fx: { rune: 1, aura: 0.45, dust: 0.7, speed: 0.6 } }), lunge(0.28)),
+  withExtra(pose(Q_LUNGE, { y: 14.6, lean: 32, head: headUp(32), handF: [11, 13, 5], big: 1.2, wind: 0.9, lift: 0.35, phase: 0.6, face: 'grit', fx: { rune: 0.7, dust: 0.3 } }), lunge(0.55)),
+  withExtra(pose(Q_LUNGE, { x: 10, y: 11, lean: 21, head: headUp(21), handF: [5, 14, 6], weapon: 78, big: 1.08, grip: -16, grip2: 26, wind: 0.6, lift: 0.35, phase: 0.75, face: 'stern', fx: { rune: 0.4 } }), lunge(0.8)),
+  settle(pose(Q_LUNGE, { x: 9, y: 10, lean: 18, head: headUp(18), handF: [5, 14, 6], weapon: 76, big: 1, grip: -16, grip2: 26 }), 0.86, { wind: 0.78, lift: 0.1, phase: 0.9, face: 'stern', fx: undefined }),
 ];
 
 // ── Vault Strike: the dragoon's jump ─────────────────────────────────────────────────────────
@@ -249,13 +256,68 @@ function pointAt(p: ChibiPose, at: V3): ChibiPose {
   const flat = Math.hypot(u[1], u[2]) * (u[1] < 0 ? -1 : 1);
   const weapon = deg(Math.atan2(u[0], flat));
   const roll = u[1] < 0 ? deg(Math.atan2(-u[2], -u[1])) : deg(Math.atan2(u[2], u[1]));
-  const grip = TIP - len;
+  const grip = TIP * (p.big ?? 1) - len;
   return { ...p, weapon, roll, yaw: 0, grip, grip2: grip + 9 };
 }
 
 /** Where the point strikes the floor on landing (a little under it: it bites in), and the burst on the floor round it. */
 const STRIKE: V3 = [22, -7, 10];
 const BURST: V3 = [22, 0, 10];
+
+/**
+ * The crown of shards his landing drives up out of the floor in a ring round the point (strength
+ * k), leaning outward, taller behind and lower toward the viewer so he shows over them: `run` is
+ * how far it has broken out (0 to 1: the ring spreads and the shards stand up) and past 1 they
+ * sink again.
+ */
+const crown =
+  (run: number, k: number) =>
+  (x: FxContext): void => {
+    const n = 11;
+    const r = 34 + 26 * Math.min(1, run);
+    const up = Math.min(1, 0.45 + run * 0.8) * clamp(2 - run, 0, 1);
+    const mid = x.depth(BURST);
+    const shards = Array.from({ length: n }, (_, i) => {
+      const th = ((i + 0.6 * x.hash(i, 251)) / n) * Math.PI * 2;
+      const out: V3 = [Math.cos(th), 0, Math.sin(th)];
+      const at = add3(BURST, out, r * (0.9 + 0.2 * x.hash(i, 252)));
+      const near = clamp((x.depth(at) - mid) / r, -1, 1);
+      return { at, out, near, h: up * (i % 2 ? 34 : 50) * (1 - 0.42 * Math.max(0, near)) };
+    }).sort((p, q) => p.near - q.near);
+    for (const s of shards) if (s.h > 3) shard(x, s.at, [s.out[0] * 0.5, 0, s.out[2] * 0.5], s.h, s.h > 30 ? 7.5 : 6, k, s.near < 0.15);
+  };
+
+/** A ring of force rolling out over the floor round the strike: `r` out, strength k, white at its front with violet fading in behind it. */
+const wave =
+  (r: number, k: number) =>
+  (x: FxContext): void => {
+    const deep = r * 0.36;
+    const o = x.proj(BURST);
+    const mid = x.proj([x.rig.pelvis.o[0], 0, x.rig.pelvis.o[2]])[1];
+    for (let dy = -Math.ceil(r * DEPTH) - 1; dy <= Math.ceil(r * DEPTH) + 1; dy++) {
+      for (let dx = -Math.ceil(r) - 1; dx <= Math.ceil(r) + 1; dx++) {
+        const f = r - Math.hypot(dx, dy / DEPTH);
+        if (f < 0 || f > deep) continue;
+        // Its front is two pixels thick all round, however flat it lies.
+        const rim = f < 2 + 3 * Math.abs(dy / DEPTH / r);
+        x.c.glow(o[0] + dx, o[1] + dy, rim ? x.aura.hot : f < 9 ? RING_VIOLET : x.aura.core, k * (rim ? 0.95 : 0.7 * (1 - f / deep)), o[1] + dy < mid);
+      }
+    }
+  };
+
+/** Blades of light flung out along the floor from where the point struck, out to `r` (strength k): every other one shorter. */
+const flare =
+  (r: number, k: number) =>
+  (x: FxContext): void => {
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const th = ((i + 0.35 * x.hash(i, 261)) / n) * Math.PI * 2;
+      const out: V3 = [Math.cos(th), 0, Math.sin(th)];
+      const len = r * (i % 2 ? 0.66 : 1) * (0.86 + 0.14 * x.hash(i, 262));
+      const path = Array.from({ length: 9 }, (_, j) => x.proj(add3(BURST, out, lerp(10, len, j / 8))));
+      sliver(x, path, (t) => 4 * Math.pow(Math.min(1, t * 4), 0.7) * Math.pow(1 - t, 0.8), [[-1, -0.4, x.aura.core, 0.8], [-0.4, 0.4, x.aura.hot, 1], [0.4, 1, RING_VIOLET, 0.9]], (t) => k * (1 - 0.5 * t), () => true);
+    }
+  };
 
 /** Out of the frame: his pelvis this far above the floor is above the top of every view's frame (with his lance), so only the trail he leaves shows. */
 const GONE = -300;
@@ -267,13 +329,13 @@ const GONE = -300;
 const diveWind = (p: ChibiPose, k: number, spin: number): ChibiPose => {
   const rig = solveRig(BUILD, p, W.grip2, W.haft);
   const w = rig.weapon;
-  return { ...p, fx: { ...p.fx, swirl: { k, spin, from: add3(w.o, w.u, TIP + 3), to: add3(w.o, w.u, TIP - 28), radius: 2, taper: 4.5, turns: 1.6 } } };
+  return { ...p, fx: { ...p.fx, swirl: { k, spin, from: add3(w.o, w.u, TIP + 5), to: add3(w.o, w.u, TIP - 46), radius: 3, taper: 9, turns: 1.7 } } };
 };
 
 /**
  * A beam of his violet light from `a` to `b` (hero space): a point at `a` widening to `w` either
- * side at `b`, where it is brightest (where he is now): violet through its body with pale lilac
- * rims, a white-hot line down its middle only near `b`, and violet sparks shed off it either side;
+ * side at `b`, where it is brightest (where he is now) and rounded off: violet through its body,
+ * deeper at its rims, white-hot down its middle toward `b`, and violet sparks shed off it either side;
  * `k` its strength. The streak of his jump: rising from the floor under him, and trailing down out
  * of the sky behind him as he dives. It goes under the figure, so where it meets him he covers it.
  */
@@ -287,16 +349,23 @@ const beam =
     const d: Vec = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
     const n: Vec = [-d[1], d[0]];
     const under = true;
-    for (let s = 0; s <= L; s++) {
-      const t = s / L;
-      const half = 0.6 + w * Math.pow(t, 0.45);
-      const a2 = k * (0.35 + 0.65 * t);
-      for (let o = -Math.ceil(half); o <= Math.ceil(half); o++) {
-        const r = Math.abs(o) / half;
+    const m = w + 2;
+    for (let py = Math.floor(Math.min(A[1], B[1]) - m); py <= Math.max(A[1], B[1]) + m; py++) {
+      for (let px = Math.floor(Math.min(A[0], B[0]) - m); px <= Math.max(A[0], B[0]) + m; px++) {
+        const rx = px + 0.5 - A[0];
+        const ry = py + 0.5 - A[1];
+        const s = rx * d[0] + ry * d[1];
+        if (s < 0 || s > L) continue;
+        const t = s / L;
+        // Rounded off at its bright end, over the last of its own width.
+        const cap = clamp((s - (L - w)) / w, 0, 1);
+        const half = (0.6 + w * Math.pow(t, 0.45)) * Math.sqrt(1 - cap * cap);
+        const r = Math.abs(rx * n[0] + ry * n[1]) / Math.max(0.5, half);
         if (r > 1) continue;
-        const hot = r < 0.2 && t > 0.7;
-        const col: RGB = hot ? x.aura.hot : r < 0.72 ? RING_VIOLET : x.aura.edge;
-        x.c.glow(Math.round(A[0] + d[0] * s + n[0] * o), Math.round(A[1] + d[1] * s + n[1] * o), col, a2 * (hot ? 1 : r < 0.72 ? 0.8 : 0.6), under);
+        const a2 = k * (0.35 + 0.65 * t);
+        const core = clamp((t - 0.35) / 0.5, 0, 1);
+        const [col, share]: [RGB, number] = r < 0.2 * core ? [x.aura.hot, 1] : r < 0.36 * core ? [x.aura.edge, 0.9] : r < 0.76 ? [RING_VIOLET, 0.8] : [x.aura.core, 0.6];
+        x.c.glow(px, py, col, a2 * share, under);
       }
     }
     // Violet sparks shed off it, drifting out to either side.
@@ -341,27 +410,39 @@ const glintAt =
 const dive = (y: number, over: Partial<ChibiPose>): ChibiPose =>
   pose(S, { x: 6, y, lean: 4, twist: 4, head: headUp(4, 4), look: -4, footF: [-6, y - 13, 5], footB: [-12, y - 8, 5], handF: [6, 14, 17], wind: 0.45, lift: 0.5, face: 'shout', ...over });
 
+/**
+ * The spearhead of light he rides down in: round the lance from beside his hip to `ahead` past its
+ * point, `width` wide at its shoulders. `p` is the dive's pose with the lance already aimed.
+ */
+const plunge = (p: ChibiPose, ahead: number, width: number): ChibiPose => {
+  const w = solveRig(BUILD, p, W.grip2, W.haft).weapon;
+  const u = norm3(w.u);
+  const len = 62;
+  return { ...p, fx: { ...p.fx, pierce: { k: 0, len, width, rings: 2, dir: u, from: add3(w.o, u, TIP * (p.big ?? 1) + ahead - len) } } };
+};
+
 const e: ChibiPose[] = [
-  // Wind-up: a deep crouch, the lance drawn in upright at his right side, violet light gathering
-  // at his feet.
-  fromReady(pose(S, { x: -1, y: 15, lean: 14, twist: 6, head: headUp(14, 0), look: -4, footF: [-9, 0, 6], footB: [8, 0, 6.5], handF: [-6, 15, 12], weapon: -30, roll: 10, yaw: 0, grip: -2, grip2: -20, wind: 0.2, lift: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.6, circle: 0.6, dust: 0.4 } }), 0.9),
+  // Wind-up: sunk right down on his haunches, the lance drawn in upright at his right side, violet
+  // light gathering at his feet.
+  fromReady(pose(S, { x: -2, y: 19, lean: 20, twist: 8, head: headUp(20, 0), look: -4, footF: [-10, 0, 7], footB: [9, 0, 7.5], handF: [-7, 14, 12], weapon: -32, roll: 10, yaw: 0, big: 1.1, grip: -2, grip2: -20, wind: 0.2, lift: 0.4, face: 'grit', fx: { rune: 0.7, aura: 0.8, circle: 1, dust: 0.6 } }), 0.94),
   // The launch: straight up off both feet, body at full stretch, the lance held upright before
-  // him, a burst of dust and a ring on the floor, the streak rising under him.
-  pose(S, { x: 1, y: -54, lean: -4, twist: 4, head: -6, look: -4, footF: [0, -51, 4.5], footB: [-3, -47, 4.5], handF: [-6, 5, 12], weapon: -28, roll: 10, yaw: 0, grip: -4, grip2: -18, wind: -0.4, lift: -0.6, phase: 0.1, face: 'shout', fx: { rune: 1, aura: 0.8, dust: 1, shock: 0.12, shockAt: [0, 0, 0], extra: rise(1, 50, 5) } }),
+  // him, a great burst of dust and a ring on the floor, the streak rising under him.
+  pose(S, { x: 1, y: -60, lean: -6, twist: 4, head: -8, look: -4, footF: [0, -56, 4.5], footB: [-4, -50, 4.5], handF: [-6, 4, 12], weapon: -26, roll: 10, yaw: 0, big: 1.2, grip: -4, grip2: -18, wind: -0.5, lift: -0.8, phase: 0.1, face: 'shout', fx: { rune: 1, aura: 0.9, dust: 1, shock: 0.3, shockAt: [0, 0, 0], extra: both(rise(1, 56, 13), gust(0.2, 40)) } }),
   // Gone: out of the top of the frame, only the streak he left and the ring rolling out.
-  pose(S, { y: GONE, phase: 0.2, fx: { shock: 0.45, shockAt: [0, 0, 0], dust: 0.5, extra: rise(1, 172, 6) } }),
+  pose(S, { y: GONE, phase: 0.2, fx: { shock: 0.65, shockAt: [0, 0, 0], dust: 0.5, extra: both(rise(1, 176, 15), gust(0.5, 60)) } }),
   // High above, turning over: the streak fading, a glint where he turns at the top.
-  pose(S, { y: GONE, phase: 0.3, fx: { shock: 0.75, shockAt: [0, 0, 0], extra: both(rise(0.4, 150, 3), glintAt([12, 168, 4], 1)) } }),
-  // The dive: back into the top of the frame point first, a violet streak behind him and the
-  // energy gathering round the point.
-  diveWind(pointAt(dive(-92, { phase: 0.4, fx: { rune: 1, aura: 1, extra: beam([-2, 186, 0], [6, 150, 2], 1, 6) } }), [34, 44, 2]), 0.8, 0.1),
-  diveWind(pointAt(dive(-36, { lean: 8, head: headUp(8, 4), phase: 0.5, fx: { rune: 1, aura: 1, speed: 0.5, extra: beam([-2, 186, 0], [6, 94, 2], 1, 7) } }), [32, 6, 2]), 1.1, 0.35),
-  // The strike: the point driven into the floor as he lands, crouched over it: a violet burst of
-  // rays and a ring on the floor, dust.
-  pointAt(pose(S, { x: 6, y: 13, lean: 20, twist: 2, head: headUp(20, -2), look: -4, footF: [-10, 0, 6], footB: [10, 0, 6.5], handF: [0, 10, 12], wind: 0.5, lift: 0.35, phase: 0.6, face: 'shout', fx: { rune: 1, aura: 0.8, impact: 1.5, impactAt: BURST, rays: { k: 1, at: BURST, n: 10, len: 34 }, shock: 0.06, shockAt: BURST, dust: 1, extra: gust(0.05, 26) } }), STRIKE),
-  pointAt(pose(S, { x: 6, y: 12, lean: 19, twist: 2, head: headUp(19, -2), look: -4, footF: [-10, 0, 6], footB: [10, 0, 6.5], handF: [0, 10.5, 12], wind: 0.5, lift: 0.4, phase: 0.7, face: 'grit', fx: { rune: 0.8, aura: 0.4, rays: { k: 0.45, at: BURST, n: 10, len: 40, spin: 10 }, shock: 0.45, shockAt: BURST, dust: 0.6, extra: gust(0.5, 26) } }), STRIKE),
-  // Pulled free, rising toward the stance as the energy blows out.
-  settle(pose(S, { x: 5, y: 10, lean: 20, twist: 4, head: headUp(20, 4), footF: [-10, 0, 6], footB: [10, 0, 6.5], handF: [8, 10, 6], weapon: 120, roll: 0, yaw: -10, grip: -12, grip2: 10 }), 0.45, { wind: 0.5, lift: 0.2, phase: 0.85, face: 'stern', fx: { shock: 0.85, shockAt: BURST, extra: gust(0.9, 26) } }),
+  pose(S, { y: GONE, phase: 0.3, fx: { shock: 0.95, shockAt: [0, 0, 0], extra: both(rise(0.45, 156, 8), glintAt([12, 166, 4], 2.2), gust(0.85, 74)) } }),
+  // The dive: back into the top of the frame point first, sheathed in a spearhead of light, a
+  // broad violet beam behind him and the energy winding round the point.
+  plunge(diveWind(pointAt(dive(-92, { big: 1.25, phase: 0.4, fx: { rune: 1, aura: 1, extra: beam([-2, 192, 0], [6, 128, 2], 1, 20) } }), [36, 36, 2]), 0.9, 0.1), 16, 38),
+  plunge(diveWind(pointAt(dive(-42, { big: 1.3, lean: 8, head: headUp(8, 4), phase: 0.5, fx: { rune: 1, aura: 1, extra: beam([-6, 192, 0], [8, 74, 2], 1, 25) } }), [34, 8, 2]), 1.2, 0.35), 6, 46),
+  // The strike: the point driven into the floor as he lands, crouched over it: the last of the beam
+  // standing over it, a crown of shards breaking out of the floor round it, a violet burst of rays
+  // and rings rolling out, dust.
+  pointAt(pose(S, { x: 6, y: 18, lean: 26, twist: 2, head: headUp(26, -2), look: -4, footF: [-13, 0, 7], footB: [13, 0, 7.5], handF: [-1, 9, 12], big: 1.25, wind: 0.6, lift: 0.4, phase: 0.6, face: 'shout', fx: { rune: 1, aura: 0.9, impact: 3, impactAt: BURST, dust: 1, extra: both(beam([8, 190, 4], [22, 2, 10], 0.75, 15), flare(92, 1), crown(0.25, 1), wave(50, 1)) } }), STRIKE),
+  pointAt(pose(S, { x: 6, y: 16, lean: 24, twist: 2, head: headUp(24, -2), look: -4, footF: [-13, 0, 7], footB: [13, 0, 7.5], handF: [-1, 9.5, 12], big: 1.18, wind: 0.5, lift: 0.45, phase: 0.7, face: 'grit', fx: { rune: 0.8, aura: 0.5, dust: 0.8, extra: both(flare(96, 0.55), crown(1, 1), wave(74, 0.85), gust(0.5, 60)) } }), STRIKE),
+  // Pulled free, rising toward the stance as the shards sink and the energy blows out.
+  settle(pose(S, { x: 5, y: 10, lean: 20, twist: 4, head: headUp(20, 4), footF: [-10, 0, 6], footB: [10, 0, 6.5], handF: [8, 10, 6], weapon: 120, roll: 0, yaw: -10, big: 1.1, grip: -12, grip2: 10 }), 0.45, { wind: 0.5, lift: 0.2, phase: 0.85, face: 'stern', fx: { extra: both(crown(1.5, 0.7), wave(82, 0.45), gust(0.85, 66)) } }),
   settle(pose(S, { x: 5, y: 10, lean: 20, twist: 4, handF: [8, 10, 6], weapon: 120, yaw: -10, grip: -12, grip2: 10 }), 0.75, { phase: 0.95, fx: undefined }),
   settle(pose(S, { x: 5, y: 10, lean: 20, twist: 4, handF: [8, 10, 6], weapon: 120, yaw: -10, grip: -12, grip2: 10 }), 0.93, { phase: 1.05, fx: undefined }),
 ];
@@ -369,8 +450,27 @@ const e: ChibiPose[] = [
 // ── Whirling Lance ───────────────────────────────────────────────────────────────────────────
 
 /** Where the spin starts (the wind-up's turn) and how far round each spin frame is: two fast turns. */
-const WHIRL_FROM = -20;
+const WHIRL_FROM = -40;
 const WHIRL = [45, 135, 225, 315, 405, 495, 585, 665];
+/** How far out the whirl's great ring runs: just inside all it strikes. */
+const WHIRL_R = 150;
+
+/**
+ * The whirl's rings at strength k, the lance's head at `to` degrees round him: the engine's great
+ * `ring`, more than half as broad as it is far out, trailing the head nearly all the way round; and
+ * inside it, half a turn behind, a slimmer one trailing the butt, so the two chase each other
+ * round him like the arms of a pinwheel.
+ */
+const pinwheel = (to: number, k = 1): Partial<NonNullable<ChibiPose['fx']>> => ({
+  ring: { from: Math.max(WHIRL_FROM + 90, to - 330), to, height: 36, radius: WHIRL_R, band: 0.6, alpha: k },
+});
+const butt =
+  (to: number, k: number) =>
+  (x: FxContext): void => {
+    const from = Math.max(WHIRL_FROM - 90, to - 180 - 150);
+    if (to - 180 - from < 20) return;
+    sweepSheet(x, { from, to: to - 180, k, radius: 74, tip: 50, inner: 40, height: 40, bands: [[0, 0.16, x.aura.hot, 1], [0.16, 0.55, RING_VIOLET, 0.9], [0.55, 1, x.aura.core, 0.6]] });
+  };
 
 function whirl(i: number): ChibiPose {
   const turn = WHIRL[i - 1] as number;
@@ -378,33 +478,34 @@ function whirl(i: number): ChibiPose {
   const to = turn + 90;
   return pose(S, {
     x: 0,
-    y: 6,
-    lean: 6,
-    twist: 4,
+    y: 10,
+    lean: 9,
+    twist: 6,
     turn,
-    head: 1,
+    head: -1,
     look: -14,
-    footF: [-8, 0, 6.5],
-    footB: [8, 0, 6.5],
+    footF: [-10, 0, 8.5],
+    footB: [10, 0, 8.5],
     handF: [6, 12, 4],
     weapon: 90,
     roll: 0,
     yaw: 88,
+    big: 1.28,
     grip: 4,
     grip2: -6,
     face: 'shout',
-    wind: 0.5,
+    wind: 0.7,
     flare: 1,
-    sway: -0.6,
+    sway: -0.8,
     phase: i / 8,
-    fx: { rune: 1, aura: 0.3, swirl: { k: 0.8, on: 'body', spin: i / 6 }, extra: ringArc(Math.max(WHIRL_FROM + 90, to - 300), to, 40) },
+    fx: { rune: 1, aura: 0.45, dust: 0.8, ...pinwheel(to), extra: both(butt(to, 1), gust((i % 4) / 5 + 0.1, 70, i)) },
   });
 }
 
 const r: ChibiPose[] = [
-  // Wind-up: a coil to his left, his chest wound round but his face still to the viewer, the haft
-  // drawn level across in front of him, its head out past his left hip.
-  fromReady(pose(S, { y: 8, lean: 10, twist: -28, turn: WHIRL_FROM, head: 3, look: 30, footF: [-8, 0, 6.5], footB: [8, 0, 6.5], handF: [7, 12, -2], weapon: 90, roll: 0, yaw: -62, grip: 4, grip2: -6, face: 'grit', wind: 0.3, sway: 0.4, fx: { rune: 0.7, aura: 0.2 } }), 0.85),
+  // Wind-up: coiled right round to his left and low, his chest wound round but his face still to the
+  // viewer, the haft drawn level across in front of him, its head out past his left hip.
+  fromReady(pose(S, { y: 13, lean: 14, twist: -34, turn: WHIRL_FROM, head: 1, look: 44, footF: [-11, 0, 8], footB: [11, 0, 8], handF: [7, 12, -2], weapon: 90, roll: 0, yaw: -62, big: 1.12, grip: 4, grip2: -6, face: 'grit', wind: 0.3, sway: 0.6, fx: { rune: 0.8, aura: 0.4, dust: 0.5 } }), 0.9),
   whirl(1),
   whirl(2),
   whirl(3),
@@ -414,8 +515,8 @@ const r: ChibiPose[] = [
   whirl(7),
   // The ring closes and the slowing energy rolls out over the floor and blows out, gone before the
   // last frame so the stance takes over cleanly.
-  pose(whirl(8), { fx: { rune: 0.8, aura: 0.2, shock: 0.55, shockAt: [0, 0, 0], extra: both(ringArc((WHIRL[7] as number) + 90 - 320, (WHIRL[7] as number) + 90, 40, TIP + 4, 0.8), gust(0.85, 24)) } }),
-  settle(pose(S, { y: 6, lean: 8, twist: 10, turn: 720, handF: [2, 15, 7], weapon: 70, yaw: -20, flare: 0.5, wind: 0.4 }), 0.85, { turn: 720, flare: 0.3, wind: 0.78, lift: 0.05, fx: undefined }),
+  pose(whirl(8), { y: 8, big: 1.15, fx: { rune: 0.8, aura: 0.3, dust: 1, ...pinwheel((WHIRL[7] as number) + 90, 0.66), shock: 0.8, shockAt: [0, 0, 0], extra: gust(0.85, 84) } }),
+  settle(pose(S, { y: 7, lean: 10, twist: 14, turn: 720, handF: [2, 15, 7], weapon: 70, yaw: -20, big: 1.05, flare: 0.6, wind: 0.5 }), 0.8, { turn: 720, flare: 0.4, wind: 0.78, lift: 0.05, fx: { extra: gust(1.05, 92) } }),
 ];
 
 // ── Skewer ───────────────────────────────────────────────────────────────────────────────────

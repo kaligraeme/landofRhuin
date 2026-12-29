@@ -321,6 +321,56 @@ export const gust =
     }
   };
 
+/** A band along a sliver of light: from and to across it (-1 one edge, 0 its line, 1 the other edge), its colour and its strength. */
+export type Band = readonly [number, number, RGB, number];
+
+/**
+ * A sliver of light along a screen path, `half(t)` wide to either side of it (t 0 its start, 1 its
+ * end, by length), painted in `bands` across its width, `fade(t)` its strength along it; `under(i)`
+ * says whether its i-th stretch lies behind the figure.
+ */
+export function sliver(x: FxContext, path: readonly Vec[], half: (t: number) => number, bands: readonly Band[], fade: (t: number) => number, under: (i: number) => boolean): void {
+  const n = path.length - 1;
+  const run = [0];
+  for (let i = 1; i <= n; i++) run.push((run[i - 1] as number) + Math.hypot((path[i] as Vec)[0] - (path[i - 1] as Vec)[0], (path[i] as Vec)[1] - (path[i - 1] as Vec)[1]));
+  const ts = run.map((r) => r / (run[n] || 1));
+  const at = (i: number, s: number): Vec => {
+    const p = path[i] as Vec;
+    const a = path[Math.max(0, i - 1)] as Vec;
+    const b = path[Math.min(n, i + 1)] as Vec;
+    const h = (half(ts[i] as number) * s) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
+    return [p[0] - (b[1] - a[1]) * h, p[1] + (b[0] - a[0]) * h];
+  };
+  for (let i = 0; i < n; i++) {
+    const k = fade(((ts[i] as number) + (ts[i + 1] as number)) / 2);
+    for (const [s0, s1, col, a] of bands) scanPoly([at(i, s0), at(i + 1, s0), at(i + 1, s1), at(i, s1)], x.c.w, x.c.h, (px, py) => x.c.glow(px, py, col, a * k, under(i)));
+  }
+}
+
+/** The white-hot of a trail at strength k: it cools to the aura's violet as the trail fades, so it never greys. */
+export const heat = (x: FxContext, k: number): RGB => mixc(x.aura.core, x.aura.hot, clamp(k * 1.25 - 0.25, 0, 1));
+
+/** The shaded side of a shard: the violet of the aura's core, darkened. */
+const SHARD_SHADE: RGB = [106, 62, 196];
+
+/**
+ * A shard of violet crystal breaking out of the floor at `at` (hero space), `h` tall and `w` to
+ * either side at its foot, curving over the way of `lean` (sideways at its tip, a share of its
+ * height) to a sharp point: a white-hot face, a violet one and one in shade. k is its strength.
+ */
+export function shard(x: FxContext, at: V3, lean: V3, h: number, w: number, k: number, under: boolean): void {
+  const path = Array.from({ length: 11 }, (_, j): Vec => {
+    const q = j / 10;
+    return x.proj(add3(add3(at, lean, q * q * h), [0, 1, 0], q * h));
+  });
+  const bands: Band[] = [
+    [-1, -0.35, heat(x, k), 0.95],
+    [-0.35, 0.35, RING_VIOLET, 1],
+    [0.35, 1, SHARD_SHADE, 1],
+  ];
+  sliver(x, path, (q) => w * Math.pow(1 - q, 0.75), bands, () => k, () => under);
+}
+
 /**
  * The line a thrust of the lance held as in pose `p` strikes along, from `start` to `end` pixels
  * out from his middle over the floor, as seen in a view: where it starts on screen, which way it
@@ -363,6 +413,34 @@ export const spearhead = (p: ChibiPose, k: number, start: number, end: number, w
     const ahead = L / 1.75;
     const neck = x.proj(x.rig.neck)[1];
     pierce(x, add3(at, u, (0.75 * ahead) / seen), u, k, { len: ahead / Math.max(0.6, seen), width: width * clamp(0.55 + 0.45 * seen, 0.75, 1), rings, skip: (px, py) => py < neck && x.c.opaque(px, py) });
+  };
+};
+
+/**
+ * Rings of force opening round a thrust's line (`thrustLine` of pose `p`, from `start` to `end`),
+ * k spent (0 just launched, 1 gone: they open and fade): each ring by how far along the line it lies
+ * (0 to 1) and how big it is. Side on they are thin ellipses, seen near end on they open toward
+ * full circles; the half of each going round behind the line is fainter.
+ */
+export const forceRings = (p: ChibiPose, k: number, start: number, end: number, rings: readonly (readonly [number, number])[]): ((x: FxContext) => void) => {
+  const line = thrustLine(p, start, end);
+  return (x) => {
+    const { s, d, L, seen, at, u } = line(x);
+    const under = x.behind(add3(at, u, 20));
+    const squash = clamp(1.12 - seen, 0.24, 0.7);
+    for (const [t, size] of rings) {
+      const R = size * (0.8 + 0.55 * k);
+      const o: Vec = [s[0] + d[0] * L * t, s[1] + d[1] * L * t];
+      const n = Math.ceil(R * 9);
+      for (let i = 0; i < n; i++) {
+        const th = (i / n) * Math.PI * 2;
+        for (const [dr, col, a] of [[0, x.aura.hot, 0.95], [-1, x.aura.edge, 0.8], [-2, x.aura.core, 0.6], [1, x.aura.core, 0.5]] as const) {
+          const along = Math.cos(th) * (R + dr) * squash;
+          const across = Math.sin(th) * (R + dr);
+          x.c.glow(o[0] + d[0] * along - d[1] * across, o[1] + d[1] * along + d[0] * across, col, a * (1 - k) * (Math.cos(th) < 0 ? 0.4 : 1), under);
+        }
+      }
+    }
   };
 };
 
