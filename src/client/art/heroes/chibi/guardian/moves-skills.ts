@@ -8,9 +8,9 @@
  *   cast       8  (2 wind-up) role skills (Challenge, Rallying Bulwark) and the Elixir: the
  *                 sword's flat struck on the shield's rim with a clang and a ring of light, then a
  *                 rallying raise of the sword high out to her right, rays of light off its point
- *   q flash    8  (1 wind-up) Flash: crouched behind the shield, then a dash shield first in a
- *                 flash of light, gold afterimages and streaks of light behind her, a skid and a
- *                 braced stop
+ *   q flash    8  (1 wind-up) Flash: coiled low behind the shield, then a dash shield first, nearly
+ *                 flat, in a flash of light: waves in the kite's shape driven before her, gold
+ *                 afterimages and long streaks of light behind, a skid and a braced stop
  *   e mend    10  (1 wind-up) Mend: the sword raised point up before her face, its fuller
  *                 glowing, eyes closed; a column of gold light pours down on her, motes rise round
  *                 her and a soft ring of light pulses out over the floor
@@ -21,15 +21,18 @@
  *                 and a blaze of rays (the burst shows from 3.0 s, when the server's lands)
  *   ult       14  (3 wind-up) Luminaire: light gathers on the sword as she raises it high beside
  *                 her head through the 0.6 s wind-up, the shield lowered at her side; then she thrusts
- *                 it up and rays of light burst out all round her and flood over the floor, and she
- *                 brings it down into her guard
+ *                 it up and long rays of light burst out all round her as light floods far out over
+ *                 the floor, and she sweeps it down before her in a bright arc and into her guard
  *
  * Her light is gold and white with a pale blue edge (the design's aura). Every clip that gives way
  * to the battle stance eases into it at the end (moves-core's `settle`).
  */
 import type { RGB, Vec } from '../../paint.js';
 import { DUST, DUST_DARK, glowLine, puff, rays } from '../fx.js';
+import { mixc, scanPoly } from '../raster.js';
 import { add3, type ChibiPose, clamp, type FxContext, norm3, pose, type V3 } from '../rig.js';
+import { heaterOutline } from '../shield.js';
+import { GUARDIAN, KITE_SHAPE } from './design.js';
 import { fromReady, READY, settle } from './moves-core.js';
 
 const S = READY;
@@ -53,6 +56,75 @@ export const onHead = (x: FxContext, px: number, py: number): boolean => {
   const h = x.proj(x.rig.head.o);
   return Math.hypot(px - h[0], py - h[1] + 1) < 12;
 };
+
+/**
+ * A beam of light on screen from `P` to `Q`, `w0` wide at its start and `w1` at its end: white-hot
+ * where it starts, gold and fading to nothing as it goes, soft where it crosses the figure and never on the
+ * face (`under`: behind the figure).
+ */
+export function ray(x: FxContext, P: Vec, Q: Vec, w0: number, w1: number, k: number, under: boolean): void {
+  const { c, aura } = x;
+  const d: Vec = [Q[0] - P[0], Q[1] - P[1]];
+  const L = Math.hypot(d[0], d[1]);
+  if (L < 1) return;
+  const m: Vec = [-d[1] / L / 2, d[0] / L / 2];
+  const pts: Vec[] = [
+    [P[0] + m[0] * w0, P[1] + m[1] * w0],
+    [Q[0] + m[0] * w1, Q[1] + m[1] * w1],
+    [Q[0] - m[0] * w1, Q[1] - m[1] * w1],
+    [P[0] - m[0] * w0, P[1] - m[1] * w0],
+  ];
+  const put = (px: number, py: number, col: RGB, a: number): void => {
+    if (!under && onHead(x, px, py)) return;
+    c.glow(px, py, col, !under && c.opaque(Math.floor(px), Math.floor(py)) ? a * 0.45 : a, under);
+  };
+  scanPoly(pts, c.w, c.h, (px, py) => {
+    const t = clamp(((px + 0.5 - P[0]) * d[0] + (py + 0.5 - P[1]) * d[1]) / (L * L), 0, 1);
+    put(px, py, t < 0.35 ? mixc(aura.hot, aura.core, t / 0.35) : aura.core, k * 0.78 * (1 - t));
+  });
+  for (let i = 0; i <= L * 0.8; i++) put(P[0] + (d[0] * i) / L, P[1] + (d[1] * i) / L, aura.hot, k * 0.85 * (1 - i / L));
+}
+
+/** The kite shield's outline (as design.ts cuts it), for the light it throws off. */
+const KITE = heaterOutline(KITE_SHAPE);
+
+/** A kite wave's bands from its outer edge in, as shares of its size: a pale blue fringe, the white-hot front, gold cooling inward. */
+const WAVE: readonly [number, number, RGB, number][] = [
+  [1.1, 1.05, SKY, 0.45],
+  [1.02, 0.93, GUARDIAN.aura.hot, 1],
+  [0.93, 0.86, mixc(GUARDIAN.aura.hot, GUARDIAN.aura.core, 0.5), 0.95],
+  [0.86, 0.72, GUARDIAN.aura.core, 0.8],
+  [0.72, 0.58, GUARDIAN.aura.core, 0.45],
+];
+
+/**
+ * A wave of light in the kite's own shape standing across the way she faces, `d` ahead of the
+ * shield and `size` times as large, its point skimming the floor; `a` its strength. Its middle is
+ * thin, every other pixel, so what it passes shows through.
+ */
+export function kiteWave(x: FxContext, d: number, size: number, a: number): void {
+  const { c, rig } = x;
+  const g = rig.offhand.o;
+  const o: V3 = [g[0] + d, Math.max(g[1], -KITE_SHAPE.bottom * size + 1), g[2] * clamp(1 - d / 60, 0, 1)];
+  const under = x.behind(o);
+  const outline = (k: number): Vec[] => KITE.map(([u, v]) => x.proj(add3(o, [0, u * size * k, v * size * k])));
+  const put = (pts: Vec[], col: RGB, al: number, sparse: boolean): void =>
+    scanPoly(pts, c.w, c.h, (px, py) => {
+      if ((sparse && (px + py) % 2 !== 0) || (!under && onHead(x, px, py))) return;
+      c.glow(px, py, col, !under && c.opaque(px, py) ? al * 0.45 : al, under);
+    });
+  put(outline(0.58), GUARDIAN.aura.core, 0.4 * a, true);
+  // As it fades its white goes to gold, not to grey.
+  for (const [k0, k1, tint, al] of WAVE) {
+    const col = mixc(tint, GUARDIAN.aura.core, clamp((1 - a) * 0.9, 0, 0.7));
+    const outer = outline(k0);
+    const inner = outline(k1);
+    outer.forEach((p, i) => {
+      const j = (i + 1) % outer.length;
+      put([p, outer[j] as Vec, inner[j] as Vec, inner[i] as Vec], col, al * a, false);
+    });
+  }
+}
 
 /**
  * A ring of light rung off the sword where it strikes the shield's rim (`k` from 0, just struck,
@@ -80,38 +152,54 @@ const ringOfLight =
   };
 
 /**
- * Streaks of light behind a dash (strength k). Side on, long gold-white streaks trail back from
- * her (under the figure, so they show beside it); toward or away from the viewer, streaks burst
- * out all round her.
+ * Streaks of light behind a dash (strength k): long tapering gold-white streaks trailing back from
+ * her, some of them longer than she is tall, under the figure so they show beside it. Toward or
+ * away from the viewer they burst out all round her instead.
  */
 const streaks =
   (k: number): Extra =>
   (x) => {
     const { c, cam, rig, aura, hash } = x;
     const fv = cam.vec([1, 0, 0]);
+    /** One streak, two or three pixels thick at its head and drawn out to a point. */
+    const streak = (a: Vec, b: Vec, wide: boolean): void => {
+      const d: Vec = [b[0] - a[0], b[1] - a[1]];
+      const l = Math.hypot(d[0], d[1]) || 1;
+      const h = (wide ? 1.7 : 1.1) * Math.min(1, k);
+      const m: Vec = [(-d[1] / l) * h, (d[0] / l) * h];
+      const put = (g: number, col: RGB, al: number): void => scanPoly([[a[0] + m[0] * g, a[1] + m[1] * g], b, [a[0] - m[0] * g, a[1] - m[1] * g]], c.w, c.h, (px, py) => c.glow(px, py, col, al * k, true));
+      put(2, aura.core, 0.6);
+      put(1, aura.hot, 0.8);
+      glowLine(c, a, b, wide ? aura.hot : aura.core, 0.6 * k, true);
+    };
     if (Math.abs(fv[0]) > 0.4) {
-      for (let i = 0; i < 9; i++) {
-        const h = 6 + hash(i, 61) * 56;
+      for (let i = 0; i < 12; i++) {
+        const h = 4 + ((i + hash(i, 61)) / 12) * 68;
         const r = (hash(i, 62) - 0.5) * 18;
-        const from: V3 = [rig.pelvis.o[0] - 4 - hash(i, 63) * 6, h, r];
-        const len = (22 + hash(i, 64) * 26) * k;
-        const a = x.proj(from);
-        const b = x.proj(add3(from, [-1, 0, 0], len));
-        glowLine(c, a, b, i % 3 === 0 ? aura.hot : aura.core, 0.85 * k, true);
-        glowLine(c, [a[0], a[1] + 1], [b[0], b[1] + 1], aura.edge, 0.35 * k, true);
+        const from: V3 = [rig.pelvis.o[0] - 2 - hash(i, 63) * 10, h, r];
+        streak(x.proj(from), x.proj(add3(from, [-1, 0, 0], (54 + hash(i, 64) * 66) * k)), i % 3 === 0);
       }
     } else {
       const C = x.proj(add3(rig.pelvis.o, [0, 12, 0]));
-      for (let i = 0; i < 14; i++) {
-        const th = (i / 14) * Math.PI * 2 + hash(i, 71) * 0.3;
-        const r0 = 22 + hash(i, 72) * 7;
-        const r1 = r0 + (8 + hash(i, 73) * 10) * k;
-        const a: Vec = [C[0] + Math.cos(th) * r0, C[1] + Math.sin(th) * r0 * 1.15];
-        const b: Vec = [C[0] + Math.cos(th) * r1, C[1] + Math.sin(th) * r1 * 1.15];
-        glowLine(c, a, b, i % 2 ? aura.core : aura.hot, 0.8 * k, true);
-        glowLine(c, [a[0] + 1, a[1]], [b[0] + 1, b[1]], aura.edge, 0.35 * k, true);
+      for (let i = 0; i < 18; i++) {
+        const th = (i / 18) * Math.PI * 2 + hash(i, 71) * 0.3;
+        const r0 = 24 + hash(i, 72) * 8;
+        const r1 = r0 + (24 + hash(i, 73) * 26) * k;
+        streak([C[0] + Math.cos(th) * r0, C[1] + Math.sin(th) * r0 * 1.15], [C[0] + Math.cos(th) * r1, C[1] + Math.sin(th) * r1 * 1.15], i % 3 === 0);
       }
     }
+  };
+
+/**
+ * The light driven before the shield in a dash (strength k): waves in the kite's own shape standing
+ * close ahead of it, one behind the other, `beat` (0 to 1, a new one each frame) setting them
+ * rolling forward.
+ */
+const prow =
+  (k: number, beat: number): Extra =>
+  (x) => {
+    kiteWave(x, 9 + 8 * beat, 1.6, 0.5 * k);
+    kiteWave(x, 24 + 10 * beat, 1.95, 0.9 * k);
   };
 
 const FURROW: RGB = [62, 52, 48];
@@ -223,6 +311,29 @@ export const tipRays =
   (x) =>
     rays(x, x.tip, k, { n: 10, len, spin, skip: (px, py) => onHead(x, px, py) });
 
+/** The flood's rolling front, in pixels in from its edge: a pale blue fringe, a white-hot lip, then broad gold. */
+const FRONT: readonly [number, RGB, number][] = [[-3, SKY, 0.4], ...Array.from({ length: 4 }, (_, i): [number, RGB, number] => [i, GUARDIAN.aura.hot, 0.8]), ...Array.from({ length: 12 }, (_, i): [number, RGB, number] => [4 + i, GUARDIAN.aura.core, 0.7 - i * 0.045])];
+
+/**
+ * Beams of light bursting out all round her chest, from behind her, or round the sword's point
+ * (`at`), `n` of them about `len` long, every other one shorter, each opening out and fading to
+ * nothing; `k` their strength, `spin` turns them (degrees: advance it and they wheel).
+ */
+export const sunburst =
+  (at: 'body' | 'main', k: number, spin: number, n: number, len: number): Extra =>
+  (x) => {
+    const { rig, hash } = x;
+    const body = at === 'body';
+    const P = x.proj(body ? add3(rig.chest.o, rig.chest.u, 15) : x.tip);
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * Math.PI * 2 + (spin * Math.PI) / 180;
+      const r0 = body ? 10 : 3;
+      const r1 = r0 + len * (i % 2 ? 0.62 : 1) * (0.9 + 0.2 * hash(i, 171));
+      const u: Vec = [Math.cos(th), Math.sin(th)];
+      ray(x, [P[0] + u[0] * r0, P[1] + u[1] * r0], [P[0] + u[0] * r1, P[1] + u[1] * r1], body ? 4 : 1.6, (i % 2 ? 0.1 : 0.15) * len, k, body);
+    }
+  };
+
 /**
  * Light flooding out over the floor from under her (`k` 0 to 1 as it spreads): a broad pool of
  * gold with a bright rolling front and a pale blue fringe, its near half over her feet.
@@ -232,14 +343,14 @@ const flood =
   (x) => {
     const { c, cam, rig, aura } = x;
     const g: V3 = [rig.pelvis.o[0], 0, rig.pelvis.o[2]];
-    const R = 14 + 46 * k;
-    const fade = 1 - k * 0.55;
+    const R = 20 + 112 * k;
+    const fade = 1 - k * 0.6;
     const n = Math.ceil(R * 8);
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2;
       const front = Math.sin(th + cam.yaw) > 0;
-      for (const [rr, col, a] of [[1, aura.hot, 0.9], [0.95, aura.core, 0.8], [0.88, aura.core, 0.45], [1.05, SKY, 0.4]] as [number, RGB, number][]) {
-        const p = x.proj([g[0] + Math.cos(th) * R * rr, 0, g[2] + Math.sin(th) * R * rr]);
+      for (const [dr, col, a] of FRONT) {
+        const p = x.proj([g[0] + Math.cos(th) * (R - dr), 0, g[2] + Math.sin(th) * (R - dr)]);
         c.glow(p[0], p[1], col, a * fade, !front);
       }
     }
@@ -284,41 +395,43 @@ const cast: ChibiPose[] = [
 
 // ── Flash ────────────────────────────────────────────────────────────────────────────────────
 
-/** The dash: shield first, its shoulder leading, low, the sword held back and low. */
+/** The dash: hurled forward nearly flat, shield first and swollen, its shoulder leading, the sword flung back. */
 const DASH: ChibiPose = pose(S, {
-  x: 9,
-  y: 4,
-  lean: 30,
-  twist: 22,
-  head: -14,
-  look: -6,
-  handF: [-3, 13, 10],
+  x: 13,
+  y: 5,
+  lean: 38,
+  twist: 26,
+  head: -22,
+  look: -10,
+  handF: [-8, 11, 12],
   weapon: -100,
   roll: 0,
-  yaw: -24,
-  handB: [11, 10, -2],
+  yaw: -28,
+  big: 1.12,
+  handB: [12, 16, 8],
   elbowB: [0.1, -0.2, 1],
-  yawB: -8,
-  rollB: 0,
-  weaponB: 0,
+  yawB: -18,
+  rollB: 6,
+  weaponB: 18,
+  bigB: 1.28,
   face: 'shout',
-  wind: 1.1,
-  lift: 0.1,
+  wind: 1.15,
+  lift: 0.05,
 });
 
 const flashDash: ChibiPose[] = [
-  // Crouched behind the shield, the light gathering.
-  pose(S, { x: -3, y: 10, lean: 18, twist: 18, head: -4, footF: [9, 0, 5.4], footB: [-13, 0, 4.8], handF: [-1, 13, 10], weapon: -80, roll: 0, yaw: -24, handB: [9, 11, -1], elbowB: [0.2, -0.3, 1], yawB: -4, rollB: 0, face: 'grit', wind: 0.3, fx: { aura: 0.6, runeB: 0.2, dust: 0.5 } }),
-  // Launch: the back leg drives off, a flash of light.
-  pose(DASH, { x: 6, y: 5, footF: [14, -7, 5], footB: [-16, 0, 5], phase: 0.1, fx: { aura: 1, runeB: 0.35, dust: 1, speed: 0.8, ghosts: { k: 0.6, n: 3 }, extra: streaks(0.6) } }),
+  // Coiled low behind the shield, the light gathering.
+  pose(S, { x: -8, y: 14, lean: 20, twist: 8, head: -4, footF: [9, 0, 5.4], footB: [-18, 0, 4.8], handF: [-6, 12, 12], weapon: -84, roll: 0, yaw: -28, big: 1.06, handB: [7, 12, 1], elbowB: [0.2, -0.3, 1], yawB: -10, rollB: 0, bigB: 1.1, face: 'grit', wind: 0.15, sway: -0.3, fx: { aura: 0.8, runeB: 0.4, dust: 0.7 } }),
+  // Launch: the back leg drives off, a flash of light off the shield.
+  pose(DASH, { x: 10, y: 6, footF: [18, -7, 5], footB: [-17, 0, 5], phase: 0.1, fx: { aura: 1, runeB: 0.7, impactB: 2, dust: 1, speed: 1, ghosts: { k: 0.8, n: 3, gap: 15 }, extra: both(streaks(0.75), prow(0.8, 0)) } }),
   // The dash: long bounding strides, barely touching the ground.
-  pose(DASH, { y: 0, footF: [23, -4, 5], footB: [-14, -10, 5], phase: 0.3, fx: { aura: 1, runeB: 0.35, speed: 1, ghosts: { k: 1, n: 3 }, extra: streaks(1) } }),
-  pose(DASH, { y: 4, footF: [8, 0, 5], footB: [12, -11, 5], phase: 0.5, fx: { aura: 1, runeB: 0.3, speed: 1, dust: 0.7, ghosts: { k: 0.9, n: 3 }, extra: streaks(0.9) } }),
-  pose(DASH, { y: 0, footF: [-14, -10, 5], footB: [22, -4, 5], phase: 0.7, fx: { aura: 0.9, runeB: 0.25, speed: 1, ghosts: { k: 0.8, n: 3 }, extra: streaks(1) } }),
+  pose(DASH, { y: 0, footF: [28, -4, 5], footB: [-17, -10, 5], phase: 0.3, fx: { aura: 1, runeB: 0.55, speed: 1, ghosts: { k: 1, n: 4, gap: 15 }, extra: both(streaks(1), prow(1, 0.5)) } }),
+  pose(DASH, { y: 4, footF: [9, 0, 5], footB: [14, -11, 5], phase: 0.5, fx: { aura: 1, runeB: 0.5, speed: 1, dust: 1, ghosts: { k: 1, n: 4, gap: 14 }, extra: both(streaks(0.92), prow(0.95, 1)) } }),
+  pose(DASH, { y: 0, footF: [-17, -10, 5], footB: [27, -4, 5], phase: 0.7, fx: { aura: 1, runeB: 0.45, speed: 1, ghosts: { k: 0.9, n: 4, gap: 14 }, extra: both(streaks(1), prow(0.9, 0.35)) } }),
   // The braced stop: the lead leg thrust out straight, heel dug in, the shield still forward.
-  pose(S, { x: 11, y: 11, lean: -6, twist: 8, head: -2, look: -4, footF: [26, 0, 6], footB: [3, 0, 5.4], handF: [0, 12, 11], weapon: -60, roll: 10, yaw: -20, handB: [10, 10, -1], elbowB: [0.3, -0.3, 1], yawB: -2, rollB: 4, face: 'grit', wind: 0, lift: 0.2, sway: 0.4, phase: 0.85, fx: { aura: 0.5, runeB: 0.2, dust: 1, ghosts: { k: 0.3, n: 2 }, extra: skid(1) } }),
-  pose(S, { x: 8, y: 7, lean: 4, twist: 0, head: 1, footF: [19, 0, 6], footB: [-4, 0, 5.4], handF: [3, 11, 10], weapon: 30, roll: 22, face: 'stern', wind: 0.15, phase: 1, fx: { aura: 0.2, dust: 0.5, extra: skid(0.4) } }),
-  settle(pose(S, { x: 3, y: 5, lean: 8, handF: [4, 11, 9.5], weapon: 44 }), 0.85, { phase: 1.1 }),
+  pose(S, { x: 11, y: 12, lean: -12, twist: 14, head: -2, look: -6, footF: [29, 0, 6], footB: [-1, 0, 5.4], handF: [-4, 10, 13], weapon: -66, roll: 10, yaw: -24, big: 1.08, handB: [10, 11, 3], elbowB: [0.3, -0.3, 1], yawB: -10, rollB: 4, bigB: 1.15, face: 'grit', wind: -0.1, lift: 0.35, sway: 0.4, phase: 0.85, fx: { aura: 0.6, runeB: 0.3, dust: 1, ghosts: { k: 0.5, n: 3, gap: 12 }, extra: both(streaks(0.4), skid(1.35)) } }),
+  pose(S, { x: 8, y: 7, lean: 2, twist: 2, head: 1, footF: [20, 0, 6], footB: [-5, 0, 5.4], handF: [1, 9, 11], weapon: 4, roll: 26, face: 'stern', wind: 0.15, lift: 0.1, phase: 1, fx: { aura: 0.2, dust: 0.5, extra: skid(0.6) } }),
+  settle(pose(S, { x: 3, y: 5, lean: 8, handF: [2, 6, 11], weapon: 4 }), 0.85, { phase: 1.1 }),
 ];
 
 // ── Mend ─────────────────────────────────────────────────────────────────────────────────────
@@ -597,38 +710,42 @@ const RAISED: ChibiPose = pose(S, {
   lift: 0.25,
 });
 
-/** The burst, held while the rays wheel: thrust up as high as she can reach, `k` the light's strength, `spin` the rays' turn. */
+/** The burst, held while the rays wheel: thrust up as high as she can reach, the sword swollen with it, `k` the light's strength, `spin` the rays' turn, `spread` how far the light has flooded. */
 const shining = (k: number, spin: number, spread: number, phase: number, over: Partial<ChibiPose> = {}): ChibiPose =>
   pose(RAISED, {
-    y: 1.5,
-    lean: -8,
-    head: -10,
-    handF: [-4, -11, 12],
+    y: 0.5,
+    lean: -12,
+    head: -12,
+    handF: [-4, -12, 12],
     weapon: 0,
+    big: 1 + 0.3 * k,
     lift: 0.45,
     wind: 0.4,
     phase,
     ...over,
-    fx: { rune: 1.3, aura: k, rays: { k: 1.2 * k, n: 16, len: 52, spin }, extra: both(tipRays(k, -spin, 30), flood(spread)), ...over.fx },
+    fx: { rune: 1.3, aura: k, extra: both(sunburst('body', 1.15 * k, spin, 18, 112), flood(spread), sunburst('main', k, -spin, 10, 58)), ...over.fx },
   });
 
+/** The bright cut down that ends it, from high beside her head to low ahead. */
+const LOWERED: ChibiPose = pose(RAISED, { x: 5, y: 7, lean: 16, twist: -10, head: -2, look: 4, footF: [16, 0, 6.5], footB: [-9, 0, 6], handF: [15, 9, 4], weapon: 112, roll: 42, yaw: -20, handB: [3, 13, 13], elbowB: [0.3, -0.3, 0.8], yawB: -26, rollB: 0, face: 'stern', lift: 0, wind: 0.6 });
+
 const luminaire: ChibiPose[] = [
-  // Wind-up (stretched over the server's 0.6 s): she sinks and draws the sword up as light gathers on it...
-  fromReady(pose(RAISED, { y: 6, lean: 6, head: 2, handF: [2, 8, 12], weapon: 20, roll: 14, handB: [6, 10.5, 7], elbowB: [0.2, -0.4, 1], yawB: 6, rollB: 2, face: 'grit', lift: 0.1, fx: { rune: 0.45, aura: 0.25, extra: gather(0.3) } }), 0.6),
-  pose(RAISED, { y: 4, lean: -2, head: -4, handF: [-2, -3, 13], weapon: 0, handB: [5, 10.5, 8.5], elbowB: [0.15, -0.45, 1], yawB: 4, face: 'grit', lift: 0.15, phase: 0.1, fx: { rune: 0.9, aura: 0.45, extra: gather(0.65) } }),
-  pose(RAISED, { phase: 0.2, fx: { rune: 1.4, aura: 0.7, extra: gather(1) } }),
+  // Wind-up (stretched over the server's 0.6 s): she sinks low and draws the sword up as light gathers on it...
+  fromReady(pose(RAISED, { x: -2, y: 11, lean: 10, twist: 12, head: 2, look: -6, footF: [9, 0, 6.5], footB: [-10, 0, 6], handF: [-2, 10, 13], weapon: 28, roll: 16, handB: [6, 10.5, 7], elbowB: [0.2, -0.4, 1], yawB: 6, rollB: 2, face: 'grit', lift: 0.1, fx: { rune: 0.45, aura: 0.25, extra: gather(0.3) } }), 0.7),
+  pose(RAISED, { y: 7, lean: 2, twist: 8, head: -4, footF: [8, 0, 6.5], footB: [-9, 0, 6], handF: [-4, -1, 13], weapon: -4, big: 1.06, handB: [5, 10.5, 8.5], elbowB: [0.15, -0.45, 1], yawB: 4, face: 'grit', lift: 0.15, phase: 0.1, fx: { rune: 0.9, aura: 0.5, extra: gather(0.65) } }),
+  pose(RAISED, { y: 4, big: 1.14, phase: 0.2, fx: { rune: 1.4, aura: 0.8, extra: both(gather(1), sunburst('main', 0.6, 10, 10, 36)) } }),
   // Thrust up: light bursts out all round her and floods over the floor.
-  shining(1.15, 0, 0.1, 0.3, { fx: { impact: 1.3, shock: 0.1, shockAt: [0, 0, 0] } }),
-  shining(1, 8, 0.3, 0.4, { fx: { shock: 0.35, shockAt: [0, 0, 0] } }),
-  shining(1, 16, 0.5, 0.5, { fx: { shock: 0.6, shockAt: [0, 0, 0] } }),
-  shining(0.95, 24, 0.7, 0.6, { fx: { shock: 0.85, shockAt: [0, 0, 0] } }),
-  shining(0.85, 32, 0.85, 0.7),
+  shining(1.15, 0, 0.1, 0.3, { fx: { impact: 2.4, shock: 0.1, shockAt: [0, 0, 0], dust: 1 } }),
+  shining(1.05, 8, 0.32, 0.4, { fx: { impact: 1.4, shock: 0.4, shockAt: [0, 0, 0] } }),
+  shining(1, 16, 0.55, 0.5, { fx: { shock: 0.7, shockAt: [0, 0, 0] } }),
+  shining(0.95, 24, 0.75, 0.6, { fx: { shock: 0.95, shockAt: [0, 0, 0] } }),
+  shining(0.85, 32, 0.9, 0.7),
   shining(0.7, 40, 1, 0.8),
-  // She brings the sword down before her as the light fades.
-  pose(RAISED, { y: 4, lean: 4, head: 0, handF: [8, 3, 10], weapon: 40, roll: 20, handB: [6, 10, 6], elbowB: [0.1, -0.5, 1], yawB: 16, rollB: 0, face: 'stern', lift: 0.25, wind: 0.35, phase: 0.9, fx: { smear: { from: 0, roll: 10, yaw: 0, width: 0.5 }, rune: 0.9, aura: 0.45, rays: { k: 0.5, n: 16, len: 52, spin: 48 } } }),
-  settle(pose(RAISED, { y: 4, lean: 6, head: 1, handF: [6, 8, 10], weapon: 50, roll: 22, handB: [7, 9.5, 2], elbowB: [0.35, -0.3, 1], yawB: 6, rollB: 4, face: 'stern' }), 0.3, { phase: 1, lift: 0.15, wind: 0.3, fx: { rune: 0.6, aura: 0.25, rays: { k: 0.25, n: 16, len: 52, spin: 56 } } }),
-  settle(pose(RAISED, { y: 4, lean: 6, head: 1, handF: [6, 8, 10], weapon: 50, roll: 22, handB: [7, 9.5, 2], elbowB: [0.35, -0.3, 1], yawB: 6, rollB: 4, face: 'stern' }), 0.6, { phase: 1.1, lift: 0.15, wind: 0.25, fx: { rune: 0.35 } }),
-  settle(pose(RAISED, { y: 4, lean: 6, head: 1, handF: [6, 8, 10], weapon: 50, roll: 22, handB: [7, 9.5, 2], elbowB: [0.35, -0.3, 1], yawB: 6, rollB: 4, face: 'stern' }), 0.85, { phase: 1.2, fx: { rune: 0.15 } }),
+  // She sweeps the sword down before her in one bright arc as the light fades.
+  pose(LOWERED, { big: 1.2, phase: 0.9, fx: { smear: { from: -26, roll: 40, yaw: -8, width: 0.85, reach: 1.6 }, rune: 0.9, aura: 0.45, dust: 0.5, extra: sunburst('body', 0.5, 48, 18, 112) } }),
+  pose(LOWERED, { y: 8, lean: 18, handF: [14, 11, 2], weapon: 124, big: 1.1, wind: 0.5, lift: 0.1, phase: 1, fx: { smear: { from: -14, roll: 40, yaw: -10, width: 0.7, reach: 1.7, alpha: 0.42 }, rune: 0.6, aura: 0.25, extra: sunburst('body', 0.22, 56, 18, 112) } }),
+  settle(LOWERED, 0.35, { phase: 1.1, lift: 0.15, wind: 0.35, fx: { rune: 0.35 } }),
+  settle(LOWERED, 0.8, { phase: 1.2, fx: { rune: 0.15 } }),
   settle(READY, 1, { phase: 1.3, wind: 0.22 }),
 ];
 
