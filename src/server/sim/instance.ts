@@ -575,7 +575,8 @@ export class Instance {
     // What a wind-up holds ends when it does, not a moment before: a parry must still know what it
     // kept off when its slash goes off, later this very tick.
     const held = a.team === 'party' ? heldByCast(a as Player) : [];
-    const over = (s: StatusInst): boolean => s.expires <= this.now && !held.includes(s.id);
+    // (The clock adds up twentieths, so it can be a hair short of the moment.)
+    const over = (s: StatusInst): boolean => s.expires <= this.now + 1e-6 && !held.includes(s.id);
     const ending = a.statuses.filter(over);
     if (ending.length) a.statuses = a.statuses.filter((s) => !over(s));
     for (const s of ending) if (STATUSES[s.id]?.form) formEnded(this, a, s.id);

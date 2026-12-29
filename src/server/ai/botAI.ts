@@ -38,7 +38,7 @@ import { STATUSES } from '../../shared/content/statuses.js';
 import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, findPath, lineOfSight, moveCircle, segmentClear } from '../../shared/map.js';
 import { AGGRO } from '../sim/aggro.js';
-import { basicChain, chainStep, committedTo, dodge, enemiesIn, formOf, getStatus, isGleaming, isMonsterImmune, isStunned, missChance, skillBlocker, skillShape, speedOf, statSum, useSkill } from '../sim/combat.js';
+import { basicChain, chainStep, committedTo, dodge, enemiesIn, formOf, getStatus, isGleaming, isMonsterImmune, isStunned, missChance, skillBlocker, skillShape, speedOf, takenBy, useSkill } from '../sim/combat.js';
 import type { Instance } from '../sim/instance.js';
 import type { Monster, Player, Telegraph } from '../sim/types.js';
 
@@ -727,7 +727,7 @@ function friendsInPeril(ctx: Ctx, radius: number, seconds: number): number {
       const m = inst.monsters.get(t.ownerId);
       if (!m || (t.style === 'spread' && t.followId !== o.id)) continue;
       const share = t.style === 'stack' ? Math.max(1, ctx.allies.filter((a) => shapeHits(t.shape, a, a.radius)).length) : 1;
-      hurt += ((t.ability.potency / share) * m.power * o.defense) * Math.max(0.1, 1 + statSum(o, 'dmgTaken'));
+      hurt += ((t.ability.potency / share) * m.power * o.defense) * takenBy(o);
     }
     return hurt > o.hp * 0.85;
   }).length;
@@ -827,7 +827,7 @@ function incoming(ctx: Ctx, seconds: number): number {
     if (t.style === 'buster' && t.followId === p.id) total += t.ability.potency * 0.55 * m.power * inst.focusDamage;
     else if (t.style === 'raidwide' || (t.style === 'aoe' && shapeHits(t.shape, p, p.radius))) total += t.ability.potency * m.power * (aimed ? inst.focusDamage : 1);
   }
-  return total * p.defense * Math.max(0.1, 1 + statSum(p, 'dmgTaken'));
+  return total * p.defense * takenBy(p);
 }
 
 /**

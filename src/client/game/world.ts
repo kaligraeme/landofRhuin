@@ -156,6 +156,11 @@ export class World {
         if (form && (!seen || seen.endedAt !== null || seen.id !== form)) this.forms.set(e.id, { id: form, at: now - 60, endedAt: null });
         else if (!form && seen && seen.endedAt === null) seen.endedAt = now;
       }
+      // Someone already holding a parry, or in the air, when we first see them (we joined or reloaded).
+      if (first && s.c) {
+        const [, start, end, , id] = s.c;
+        if (SKILLS[id]?.commit) this.actBegan(e.id, { at: start - (this.offset ?? 0), k: 'sk', d: end - start, s: id });
+      }
       // Thrown into the air (Gravebreaker): it comes down as the status runs out.
       for (const [id, left] of s.s ?? []) if (STATUSES[id]?.airborne) this.thrown(e, left);
       e.snap = s;

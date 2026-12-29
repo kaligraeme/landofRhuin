@@ -149,6 +149,16 @@ export function spreadAuras(inst: Instance): void {
 }
 const AURA_LINGER = 0.2;
 
+/** How much of their usual damage an actor deals (1 is all of it): what adds up, then what multiplies. */
+export function dealtBy(a: Actor): number {
+  return a.statuses.reduce((n, s) => n * (STATUSES[s.id]?.timesDealt ?? 1), Math.max(0.1, 1 + statSum(a, 'dmgDealt')));
+}
+
+/** How much of the usual damage an actor takes (1 is all of it), before their armour. */
+export function takenBy(a: Actor): number {
+  return a.statuses.reduce((n, s) => n * (STATUSES[s.id]?.timesTaken ?? 1), Math.max(0.1, 1 + statSum(a, 'dmgTaken')));
+}
+
 export function speedOf(a: Actor): number {
   return a.speed * Math.max(0.3, 1 + statSum(a, 'speed'));
 }
@@ -167,7 +177,7 @@ const variance = (inst: Instance): number => 0.95 + inst.rng.next() * 0.1;
  */
 export function outgoingDamage(inst: Instance, src: Actor, potency: number, canCrit: boolean, focused = false): { amount: number; crit: boolean } {
   const scale = src.team === 'party' ? src.power / 100 : src.power * (focused ? inst.focusDamage : 1);
-  let amount = potency * scale * Math.max(0.1, 1 + statSum(src, 'dmgDealt')) * variance(inst);
+  let amount = potency * scale * dealtBy(src) * variance(inst);
   const crit = canCrit && inst.rng.chance(CRIT_CHANCE);
   if (crit) amount *= CRIT_MULT;
   return { amount, crit };
@@ -208,7 +218,7 @@ export function applyDamage(inst: Instance, src: Actor | null, target: Actor, ra
     inst.emit({ e: 'fx', k: 'evade', t: target.id });
     return 0;
   }
-  let amount = raw * Math.max(0.1, 1 + statSum(target, 'dmgTaken'));
+  let amount = raw * takenBy(target);
   if (target.team === 'party') amount *= (target as Player).defense;
   amount = Math.max(1, Math.round(amount));
   let absorbed = 0;
@@ -356,18 +366,21 @@ export function isGleaming(inst: Instance, p: Player): boolean {
   return inst.now <= p.gleamUntil + GLEAM_GRACE;
 }
 
+/** Whether a foe within a skill's area is one it reaches: a blast that goes by sight stops at walls. */
+const inSightOf = (inst: Instance, p: Player, skill: SkillDef, m: Monster): boolean => skill.delivery.kind !== 'self' || !skill.delivery.sight || lineOfSight(inst.map, p, m);
+
 /** Whether an attack sent toward `aim` now would find no foe (a projectile's flight is not foreseen). */
 function strikesNobody(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
-  if (!skill.effects.some((e) => e.kind === 'damage')) return false;
+  if (!skill.effects.some((e) => e.kind === 'damage' || (e.kind === 'status' && e.to === 'hit'))) return false;
   const d = skill.delivery;
   const shape = d.kind === 'dash' ? dashLane(inst, p, d, angleTo(p, aim)).shape : d.kind === 'leap' ? leapLanding(inst, p, d, aim).shape : skillShape(inst, p, skill, aim);
-  return !!shape && enemiesIn(inst, shape).length === 0;
+  return !!shape && !enemiesIn(inst, shape).some((m) => inSightOf(inst, p, skill, m));
 }
 
 /**
- * The skill as it goes off now: with its Gleam bonus if the weapon gleams. An attack that would
- * strike nobody goes off plain and keeps the Gleam, as a miss keeps the place in the combo, so
- * dashing or vaulting out of trouble never wastes it.
+ * The skill as it goes off now: with its Gleam bonus if the weapon gleams. An attack (or a light
+ * meant to blind) that would strike nobody goes off plain and keeps the Gleam, as a miss keeps the
+ * place in the combo, so dashing or vaulting out of trouble never wastes it.
  */
 function gleamNow(inst: Instance, p: Player, plain: SkillDef, aim: Vec): SkillDef {
   if (!plain.gleam || !isGleaming(inst, p)) return plain;
@@ -570,7 +583,7 @@ function releaseSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boo
     case 'self': {
       const shape = skillShape(inst, p, skill, aim) as Shape;
       // Blasts as wide as the battlefield reach only what the user can see, not packs in the next room.
-      const hits = enemiesIn(inst, shape).filter((m) => d.kind !== 'self' || !d.sight || lineOfSight(inst.map, p, m));
+      const hits = enemiesIn(inst, shape).filter((m) => inSightOf(inst, p, skill, m));
       // A spin (a combo's, or a skill's) shows as a sweep all the way round; any other skill around the user as a blast.
       const spin = d.kind === 'self' && (skill.slot === 'basic' || !!skill.spin);
       const fxKind = d.kind === 'arc' || spin ? 'arc' : d.kind === 'thrust' ? 'thrust' : 'burst';

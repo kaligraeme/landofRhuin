@@ -146,6 +146,24 @@ describe('what the client keeps of them', () => {
     expect(world.acts.has(1)).toBe(false);
   });
 
+  it('someone first seen in the middle of a wind-up is drawn in the middle of it', () => {
+    const { world, snap } = stage();
+    // Server time 0 is client time 100: he raised his guard a second ago, or leapt 0.2s ago.
+    world.applySnapshot(50, [{ ...snap(1, [['parry', 2, 1]]), c: ['Parry', 49, 52, 0, 'parry'] }], []);
+    expect(world.guards.get(1)).toMatchObject({ kept: 0 });
+    expect(world.guards.get(1)!.at).toBeCloseTo(99, 5);
+    expect(world.acts.get(1)).toMatchObject({ s: 'parry', d: 3 });
+    // Once seen, only what happens to them counts: a guard you broke off does not go up again
+    // because the server has yet to hear of it.
+    world.windupBroken(1, 100);
+    world.applySnapshot(50.05, [{ ...snap(1, [['parry', 1.95, 1]]), c: ['Parry', 49, 52, 0, 'parry'] }], []);
+    expect(world.guards.has(1)).toBe(false);
+    const other = stage().world;
+    other.applySnapshot(50, [{ ...snap(1), c: ['Gravebreaker', 49.8, 50.4, 0, 'gravebreaker'] }], []);
+    expect(other.flights.get(1)).toMatchObject({ kind: 'aloft' });
+    expect(other.flights.get(1)!.at).toBeCloseTo(99.8, 5);
+  });
+
   it('a wind-up that has gone off cannot be broken any more', () => {
     const { world } = stage();
     world.actBegan(1, act('gravebreaker', 100));

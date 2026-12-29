@@ -6,7 +6,7 @@
  * miss, foes in the air, and an aura.
  */
 import { describe, expect, it } from 'vitest';
-import { applyDamage, applyStatus, dodge, getStatus, isMonsterImmune, isStunned, missChance, spreadAuras, useSkill } from '../src/server/sim/combat.js';
+import { applyDamage, applyStatus, dealtBy, dodge, getStatus, isMonsterImmune, isStunned, missChance, spreadAuras, useSkill } from '../src/server/sim/combat.js';
 import { surgeOf } from '../src/server/sim/aggro.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import { startAbility } from '../src/server/sim/mechanics.js';
@@ -15,7 +15,7 @@ import { COMBO_HOLD, GLEAM_WINDOW } from '../src/shared/constants.js';
 import { gleamed, SKILLS, WEAPONS, type Effect } from '../src/shared/content/classes.js';
 import type { AbilityDef, MobKind, Pattern } from '../src/shared/content/monsters.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
-import { T_FLOOR, T_WALL } from '../src/shared/map.js';
+import { T_FLOOR, T_GATE, T_WALL } from '../src/shared/map.js';
 import type { GameEvent, ServerMsg } from '../src/shared/protocol.js';
 
 const DK = 'tank_greatsword';
@@ -99,8 +99,8 @@ describe('the Tanks’ skills', () => {
       for (const s of [kit[q]!, kit[e]!]) expect((s.aggro ?? 1) > 2 || s.effects.some((x) => x.kind === 'aggro'), s.name).toBe(true);
     }
     expect(dk![r]!.cooldown).toBe(guardian![r]!.cooldown);
-    expect(STATUSES.deathless!.dmgDealt).toBe(0.5);
-    expect(STATUSES[STATUSES.shieldsUp!.aura!.status]!.dmgTaken).toBe(-0.5);
+    expect(STATUSES.deathless!.timesDealt).toBe(1.5);
+    expect(STATUSES[STATUSES.shieldsUp!.aura!.status]!.timesTaken).toBe(0.5);
     expect(SKILLS.parry).toMatchObject({ windup: 3, commit: true });
     expect(STATUSES.parry!.absorb).toBe(0.9);
   });
@@ -234,7 +234,8 @@ describe('a wind-up the user is committed to', () => {
         expect(step()).toBe(0);
       });
 
-      it('is not broken by what throws the user about', () => {
+      // (In the air a shockwave passes beneath him: see Gravebreaker.)
+      if (skill.id === 'parry') it('is not broken by what throws the user about', () => {
         const f = fight(DK);
         use(f, skill.id);
         f.inst.tick();
@@ -338,6 +339,18 @@ describe('Gravebreaker', () => {
     expect(blow(f, 5000)).toBe(5000);
   });
 
+  it('lets a shockwave pass beneath him: he comes down where he leapt from', () => {
+    const f = fight(DK);
+    const { x, y } = f.p;
+    use(f, 'gravebreaker');
+    f.inst.tick();
+    startAbility(f.inst, f.foe, ability({ kind: 'knockback', distance: 6 }));
+    ticks(f, 11);
+    expect(f.p.cast).toBeNull();
+    expect({ x: f.p.x, y: f.p.y }).toEqual({ x, y });
+    expect(damageTo(f.inst.drainEvents(), f.foe.id)).toHaveLength(1);
+  });
+
   it('strikes what is around him as he lands, not what was when he leapt', () => {
     const f = fight(DK, [{ x: 3 }, { x: -9 }]);
     const [leaves, comes] = f.foes as [Monster, Monster];
@@ -373,6 +386,14 @@ describe('Gravebreaker', () => {
     ticks(f, 4);
     expect(getStatus(f.foe, 'airborne')).toBeUndefined();
     expect(f.foe.x).not.toBe(x);
+  });
+
+  it('leaves them to be struck as hard as ever while they are up', () => {
+    const f = fight(DK);
+    const struck = (): number => applyDamage(f.inst, f.p, f.foe, 1000);
+    const before = struck();
+    applyStatus(f.inst, f.foe, 'airborne', 1, f.p.id);
+    expect(struck()).toBe(before);
   });
 
   it('never lifts a boss, whose stagger builds instead, nor a foe no stun holds', () => {
@@ -501,6 +522,36 @@ describe('the parry', () => {
     }
   });
 
+  it('goes on when the player drops out and comes back, or the arena seals behind them, and forgets nothing', () => {
+    const f = fight(DK);
+    use(f, 'parry');
+    f.inst.tick();
+    blow(f, 1000);
+    f.inst.setBotControl('h-0', true);
+    f.inst.tick();
+    f.inst.setBotControl('h-0', false);
+    // The arena seals: whoever is outside is brought in, wind-up and all.
+    const entry = { x: f.p.x - 3, y: f.p.y };
+    (f.inst as unknown as { sealArena(rs: object): void }).sealArena({ plan: { shape: 'circle', center: { x: f.p.x + 8, y: f.p.y }, radius: 4, entry } });
+    expect(f.p.cast?.skillId).toBe('parry');
+    f.foe.x = f.p.x + 2;
+    f.foe.y = f.p.y;
+    f.p.aim = { x: f.foe.x, y: f.foe.y };
+    f.inst.drainEvents();
+    ticks(f, 60);
+    expect(damageTo(f.inst.drainEvents(), f.foe.id)).toEqual([900]);
+  });
+
+  it('is there for others to see from the snapshot: the wind-up, whose it is and what it is', () => {
+    const f = fight(DK);
+    use(f, 'parry');
+    ticks(f, 10);
+    const seen = f.inst.takeSnapshot().ents.find((e) => e.i === f.p.id)!;
+    expect(seen.c?.[4]).toBe('parry');
+    expect(seen.c![2] - seen.c![1]).toBeCloseTo(3, 1);
+    expect(seen.s?.some(([id]) => id === 'parry')).toBe(true);
+  });
+
   it('leaves a barrier only the tenth that gets through to absorb', () => {
     const f = fight(DK);
     applyStatus(f.inst, f.p, 'barrier', 60, f.p.id, 0, 250);
@@ -609,6 +660,20 @@ describe('the gap-closers', () => {
     expect(f.foes.map((m) => m.hp < m.maxHp)).toEqual([true, true, false]);
   });
 
+  it('stop at walls and closed gates, however thin', () => {
+    for (const [weapon, id] of [[DK, 'dreadLeap'], [GUARDIAN, 'dawnglide']] as const) {
+      for (const tile of [T_WALL, T_GATE]) {
+        const f = fight(weapon, [{ x: 6 }]);
+        const { map } = f.inst;
+        const wall = Math.floor(f.p.x) + 3;
+        for (let y = 1; y < map.h - 1; y++) map.tiles[y * map.w + wall] = tile;
+        use(f, id, { x: f.p.x + 7, y: f.p.y });
+        ticks(f, 10);
+        expect(f.p.x, `${id} against ${tile}`).toBeLessThan(wall);
+      }
+    }
+  });
+
   it('cannot be hurt on the way, for a moment', () => {
     for (const [weapon, id] of [[DK, 'dreadLeap'], [GUARDIAN, 'dawnglide']] as const) {
       const f = fight(weapon);
@@ -650,6 +715,43 @@ describe('Deathless and Shield’s Up!', () => {
       use(f, id);
       expect(getStatus(f.p, id)!.expires - f.inst.now).toBeCloseTo(5, 5);
       expect(gleamed(SKILLS[id]!).effects.length).toBe(SKILLS[id]!.effects.length + 1);
+    }
+  });
+});
+
+describe('half the damage, and half as much again', () => {
+  it('are just that, whatever else is on the hero', () => {
+    for (const others of [[], ['vuln', 'vuln'], ['bulwark'], ['bulwark', 'echo', 'echo', 'echo'], ['bloodrush', 'rhuinWard']]) {
+      const f = fight(GUARDIAN);
+      const ally = f.others[0]!;
+      for (const id of others) applyStatus(f.inst, ally, id, 60, 0);
+      const plain = applyDamage(f.inst, f.foe, ally, 2000);
+      applyStatus(f.inst, ally, 'sheltered', 60, f.p.id);
+      expect(applyDamage(f.inst, f.foe, ally, 2000) / plain, others.join()).toBeCloseTo(0.5, 2);
+    }
+    for (const others of [[], ['echo', 'echo', 'echo'], ['weakness'], ['bloodrush']]) {
+      const f = fight(DK);
+      for (const id of others) applyStatus(f.inst, f.p, id, 60, 0);
+      const plain = dealtBy(f.p);
+      applyStatus(f.inst, f.p, 'deathless', 60, f.p.id);
+      expect(dealtBy(f.p) / plain, others.join()).toBeCloseTo(1.5, 6);
+      applyStatus(f.inst, f.p, 'unbound', 60, f.p.id);
+      expect(dealtBy(f.p) / plain, others.join()).toBeCloseTo(1.75, 6);
+    }
+  });
+
+  it('last five seconds to the tick, whenever they begin', () => {
+    for (const [weapon, id] of [[DK, 'deathless'], [GUARDIAN, 'shieldsUp']] as const) {
+      const spans = new Set<number>();
+      const f = fight(weapon);
+      for (let i = 0; i < 12; i++) {
+        ticks(f, 7 + i * 3);
+        use(f, id);
+        let n = 0;
+        for (; isMonsterImmune(f.p); n++) f.inst.tick();
+        spans.add(n);
+      }
+      expect([...spans]).toEqual([100]);
     }
   });
 });
@@ -781,6 +883,24 @@ describe('Flash', () => {
     ['a shot', { kind: 'shot', speed: 40, radius: 0.4 }],
     ['a tank-buster', { kind: 'tankbuster', radius: 2.5 }],
   ];
+
+  it('keeps its Gleam when there is nobody it can reach, and spends it when there is', () => {
+    const f = fight(GUARDIAN, [{ x: 12 }]);
+    gleam(f);
+    use(f, 'flash');
+    expect(f.p.gleamUntil).toBeGreaterThan(f.inst.now);
+    // Near enough, but behind a wall.
+    f.foe.x = f.p.x + 5;
+    const { map } = f.inst;
+    const wall = Math.floor(f.p.x) + 2;
+    for (let y = 1; y < map.h - 1; y++) map.tiles[y * map.w + wall] = T_WALL;
+    use(f, 'flash');
+    expect(f.p.gleamUntil).toBeGreaterThan(f.inst.now);
+    f.foe.x = f.p.x - 5;
+    use(f, 'flash');
+    expect(f.p.gleamUntil).toBe(-1);
+    expect(getStatus(f.foe, 'dazzled')).toBeDefined();
+  });
 
   it('makes two in five of a monster’s aimed blows miss, and one in five of a boss’s', () => {
     for (const [kind, chance] of [['brute', 0.4], ['boss', 0.2]] as const) {

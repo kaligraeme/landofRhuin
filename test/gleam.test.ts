@@ -140,7 +140,7 @@ describe('the Gleam’s bonuses', () => {
     /** Whether a status keeps its bearer from harm. */
     const guards = (id: string): boolean => {
       const s = STATUSES[id]!;
-      return (s.dmgTaken ?? 0) < 0 || !!(s.absorb || s.monsterImmune || s.invulnerable || s.barrier || s.hot || s.lifesteal);
+      return (s.dmgTaken ?? 0) < 0 || (s.timesTaken ?? 1) < 1 || !!(s.absorb || s.monsterImmune || s.invulnerable || s.barrier || s.hot || s.lifesteal);
     };
     const TANKS = LIT.filter((s) => s.role === 'tank');
     /** What a skill does for its user's own safety. */
@@ -195,7 +195,7 @@ describe('the Gleam’s bonuses', () => {
     for (const { skill } of LIT) {
       const text = skill.gleam!.text;
       /** How much more damage a skill's own statuses let its user deal, in percent. */
-      const stronger = (effects: Effect[]): number => Math.round(effects.reduce((n, e) => n + (e.kind === 'status' && e.to === 'self' ? (STATUSES[e.status]!.dmgDealt ?? 0) : 0), 0) * 100);
+      const stronger = (effects: Effect[]): number => Math.round((effects.reduce((n, e) => n * (e.kind === 'status' && e.to === 'self' ? (STATUSES[e.status]!.timesDealt ?? 1) : 1), 1) - 1) * 100);
       if (stronger(skill.gleam!.effects ?? [])) expect(text, skill.name).toContain(`${stronger(gleamed(skill).effects)}% more damage instead of ${stronger(skill.effects)}%`);
       for (const e of skill.gleam!.effects ?? []) for (const s of shown(e)) expect(text, skill.name).toContain(s);
       const d = skill.gleam!.delivery;
@@ -318,8 +318,8 @@ describe('gleaming', () => {
     expect(isGleaming(f.inst, f.p)).toBe(true);
   });
 
-  it('goes into a skill that deals no damage whether or not a foe is near', () => {
-    for (const { weapon, id } of LIT.filter((s) => !s.skill.effects.some((e) => e.kind === 'damage'))) {
+  it('goes into a skill that does nothing to foes, or not at once, whether or not one is near', () => {
+    for (const { weapon, id } of LIT.filter((s) => !s.skill.effects.some((e) => e.kind === 'damage' || (e.kind === 'status' && e.to === 'hit')))) {
       const f = fight(weapon);
       landCombo(f);
       f.foe.x += 18;

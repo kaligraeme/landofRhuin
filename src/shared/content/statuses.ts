@@ -1,4 +1,4 @@
-/** Buffs and debuffs. Percentages add up per stack and across statuses. */
+/** Buffs and debuffs. Percentages add up per stack and across statuses, except where a status says `times`. */
 
 export interface StatusDef {
   id: string;
@@ -12,6 +12,13 @@ export interface StatusDef {
   dmgDealt?: number;
   /** -0.2 means the bearer takes 20% less damage; +0.25 is a vulnerability. */
   dmgTaken?: number;
+  /**
+   * What the bearer deals and takes is multiplied by these, after everything that adds up. So half
+   * the damage is half of what would have landed, and half as much again is half of what would have
+   * been dealt, whatever else the bearer has on them.
+   */
+  timesDealt?: number;
+  timesTaken?: number;
   /** +0.3 means 30% faster movement. */
   speed?: number;
   /** 0.1 means attacks and skills recover 10% faster. */
@@ -75,10 +82,10 @@ const list: StatusDef[] = [
   // Tank
   { id: 'parry', name: 'Parry', description: 'Blade raised: only 10% of every blow gets through, and the slash that follows gives back the rest.', glyph: '⟋', color: '#8fb8ff', debuff: false, absorb: 0.9 },
   { id: 'aloft', name: 'Aloft', description: 'High in the air, out of reach of everything.', glyph: '⇧', color: '#c9b3ff', debuff: false, invulnerable: true, hidden: true },
-  { id: 'deathless', name: 'Deathless', description: 'No monster can hurt the bearer, whose attacks deal 50% more damage.', glyph: '♆', color: '#e0566f', debuff: false, monsterImmune: true, dmgDealt: 0.5 },
-  { id: 'unbound', name: 'Unbound', description: 'Deathless with a gleaming blade: another 25% more damage dealt.', glyph: '✦', color: '#ff8a9c', debuff: false, dmgDealt: 0.25 },
+  { id: 'deathless', name: 'Deathless', description: 'No monster can hurt the bearer, whose attacks deal 50% more damage.', glyph: '♆', color: '#e0566f', debuff: false, monsterImmune: true, timesDealt: 1.5 },
+  { id: 'unbound', name: 'Unbound', description: 'Deathless with a gleaming blade: 75% more damage dealt instead of 50%.', glyph: '✦', color: '#ff8a9c', debuff: false, timesDealt: 1.75 / 1.5 },
   { id: 'shieldsUp', name: 'Shield’s Up!', description: 'No monster can hurt the bearer, and every ally within 8 tiles takes 50% less damage.', glyph: '⛉', color: '#ffd76a', debuff: false, monsterImmune: true, aura: { status: 'sheltered', radius: 8 } },
-  { id: 'sheltered', name: 'Sheltered', description: 'Close behind the Guardian’s shield: 50% less damage taken. Stay near.', glyph: '◈', color: '#ffe38a', debuff: false, dmgTaken: -0.5 },
+  { id: 'sheltered', name: 'Sheltered', description: 'Close behind the Guardian’s shield: 50% less damage taken. Stay near.', glyph: '◈', color: '#ffe38a', debuff: false, timesTaken: 0.5 },
   { id: 'bulwark', name: 'Rallying Bulwark', description: 'Protected by the Tank’s rally: 20% less damage taken.', glyph: '⛨', color: '#9cc4ff', debuff: false, dmgTaken: -0.2 },
   { id: 'dazzled', name: 'Dazzled', description: 'Reeling from the Guardian’s light: 10% less damage dealt.', glyph: '✷', color: '#fff3b0', debuff: true, dmgDealt: -0.1 },
   { id: 'blinded', name: 'Blinded', description: 'Blinded by the Guardian’s light: 40% of the blows and shots it aims at heroes miss (20% for a boss).', glyph: '⊘', color: '#fffbe0', debuff: true, miss: 0.4, missBoss: 0.2 },

@@ -3,7 +3,7 @@ import type { AbilityDef, MobKind } from '../../shared/content/monsters.js';
 import { angleTo, dist, fromAngle, shapeHits, type Shape } from '../../shared/geometry.js';
 import { moveCircle, nearestFree } from '../../shared/map.js';
 import type { TelegraphStyle } from '../../shared/protocol.js';
-import { applyDamage, applyStatus, goesWide, hasteMult, missChance, outgoingDamage } from './combat.js';
+import { applyDamage, applyStatus, getStatus, goesWide, hasteMult, missChance, outgoingDamage } from './combat.js';
 import type { Instance } from './instance.js';
 import type { Monster, Player } from './types.js';
 
@@ -188,7 +188,8 @@ export function startAbility(inst: Instance, m: Monster, ability: AbilityDef, ca
         for (const p of alive(inst)) {
           const { amount } = outgoingDamage(inst, m, ability.potency, false);
           applyDamage(inst, m, p, amount, { name: ability.name });
-          if (p.dead) continue;
+          // A hero high in the air (Gravebreaker) is above it: it passes under them.
+          if (p.dead || getStatus(p, 'aloft')) continue;
           const a = angleTo(m, p);
           const to = moveCircle(inst.map, p, Math.cos(a) * pat.distance, Math.sin(a) * pat.distance, p.radius);
           inst.forceMove(p, to.x, to.y);
