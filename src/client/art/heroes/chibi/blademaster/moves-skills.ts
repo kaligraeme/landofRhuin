@@ -132,8 +132,8 @@ const crossGleam =
   (x: FxContext): void => {
     const { c, rig, aura } = x;
     // Where the blades cross: about two-thirds of the way up each, between them.
-    const a = add(rig.weapon.o, rig.weapon.u, 16);
-    const b = add(rig.offhand.o, rig.offhand.u, 16);
+    const a = add(rig.weapon.o, rig.weapon.u, 32);
+    const b = add(rig.offhand.o, rig.offhand.u, 32);
     const at: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
     const [px, py] = x.proj(at);
     // Behind her head (seen from behind) it shines out round it rather than over it.
@@ -429,7 +429,7 @@ const e: ChibiPose[] = [
 // ── Executioner ──────────────────────────────────────────────────────────────────────────────
 
 /** Both blades raised high and crossed over her head, her back arched, up on her toes. */
-const RAISED: ChibiPose = pose(S, { x: -4, y: 0, lean: -16, twist: 0, head: -2, look: 0, footF: [9, -4, 5.8], footB: [-10, -1, 5.2], handF: [-6, -12, 12], weapon: 24, roll: -32, yaw: 0, big: 1.25, handB: [-6, -12, 12], weaponB: -30, rollB: -32, yawB: 0, bigB: 1.25, face: 'grit', wind: 0.2, lift: 0.6 });
+const RAISED: ChibiPose = pose(S, { x: -4, y: 0, lean: -16, twist: 0, head: -2, look: 0, footF: [9, -4, 5.8], footB: [-10, -1, 5.2], handF: [-5, -13, 17], weapon: 20, roll: -30, yaw: 0, big: 1.25, handB: [-5, -13, 17], weaponB: -26, rollB: -30, yawB: 0, bigB: 1.25, face: 'grit', wind: 0.2, lift: 0.6 });
 /** Brought down: both blades crossing low in front of her, dropped into the deepest of lunges. */
 const CHOP: ChibiPose = pose(S, { x: 13, y: 17, lean: 44, twist: 0, head: -30, look: -2, footF: [32, 0, 8], footB: [-13, 0, 7], handF: [15, 15, 3], weapon: 128, roll: 40, yaw: 0, big: 1.35, handB: [15, 15, 3], weaponB: 128, rollB: 40, yawB: 0, bigB: 1.35, face: 'shout', wind: 1.1, lift: 0.2, flare: 0.3 });
 /** Where the X hangs: well ahead of her, its arms from high over her head to the floor, nearly as far out as the chop reaches. */
@@ -445,7 +445,7 @@ const r: ChibiPose[] = [
   // ...raised and crossed over her head on her toes, a gleam where they cross...
   pose(RAISED, { phase: 0.1, fx: { rune: 0.9, runeB: 0.9, aura: 0.5, extra: crossGleam(1) } }),
   // ...and a leap up off the floor, stretched tall, the gleam and the aura gathering.
-  pose(RAISED, { x: -2, y: -14, lean: -20, head: -4, footF: [10, -20, 5.8], footB: [-9, -14, 5.2], handF: [-7, -13, 12], handB: [-7, -13, 12], weapon: 20, weaponB: -36, big: 1.4, bigB: 1.4, lift: 1, flare: 0.3, phase: 0.2, face: 'shout', fx: { rune: 1, runeB: 1, aura: 1, extra: crossGleam(2) } }),
+  pose(RAISED, { x: -2, y: -14, lean: -20, head: -4, footF: [10, -20, 5.8], footB: [-9, -14, 5.2], handF: [-6, -14, 17], handB: [-6, -14, 17], weapon: 16, weaponB: -32, big: 1.45, bigB: 1.45, lift: 1, flare: 0.3, phase: 0.2, face: 'shout', fx: { rune: 1, runeB: 1, aura: 1, extra: crossGleam(2) } }),
   // The chop: dropped from the leap, both at once, a giant crimson X from high over her head to the
   // floor, white-hot where its strokes cross, a spray of crimson and a shock along the floor.
   pose(CHOP, { phase: 0.35, fx: { rune: 1, runeB: 1, dust: 1, extra: rend(1, 0, 0.12, 1) } }),
