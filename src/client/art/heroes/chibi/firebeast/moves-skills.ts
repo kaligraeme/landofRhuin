@@ -19,12 +19,12 @@
  *               ring round its feet, climbing it as it curls down, into that same column, which
  *               hides all of it (the game then swaps the Warden back in)
  *
- * The effects painters are fire.ts's (`column`, `flare`, `slash`) and the jaws' fire (moves-core.ts
+ * The effects painters are fire.ts's (`column`, `flare`, `rake`) and the jaws' fire (moves-core.ts
  * `jaws`); the fire's level (`fire`) rises with every roar.
  */
 import type { FxContext } from '../rig.js';
 import { type BeastPose, column, flare } from './fire.js';
-import { beast, blend, both, fromReady, jaws, READY, settle, swipe } from './moves-core.js';
+import { beast, blend, both, fromReady, jaws, READY, settle, swipeBoth } from './moves-core.js';
 
 /** A burst of flame from its chest, `k` 0 to 1 (fire.ts `flare`). */
 const burst =
@@ -74,7 +74,7 @@ const q: BeastPose[] = [
   fromReady(CROUCH, 0.75, { phase: 0.05 }),
   beast(LEAP, { y: -2, phase: 0.2, fx: { ghosts: { k: 0.9, n: 3, gap: 9 }, speed: 1 } }),
   beast(FLIGHT, { fx: { ghosts: { k: 0.8, n: 3, gap: 10 }, speed: 1 } }),
-  beast(RAKED, { fx: { dust: 1, impact: 1, extra: both(swipe([FLIGHT, RAKED], 0.9, false, 14), swipe([FLIGHT, RAKED], 0.9, true, 14)) } }),
+  beast(RAKED, { fx: { dust: 1, impact: 1, extra: swipeBoth([FLIGHT, RAKED], { reach: 84, seed: 31 }) } }),
   beast(LAND, { x: 6, y: 12, phase: 0.65, wind: 0.6, fx: { dust: 0.8, ghosts: { k: 0.3, n: 1 } } }),
   settle(LAND, 0.4, { phase: 0.8, fx: { dust: 0.4 } }),
   settle(LAND, 0.72, { phase: 0.95 }),

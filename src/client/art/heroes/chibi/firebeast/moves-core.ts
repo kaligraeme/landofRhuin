@@ -12,25 +12,30 @@
  *              on its hocks
  *   move    8  a loping run on two legs, the body pitched forward, the arms swinging long, the mane
  *              and tail streaming
- *   atk1    7  (1 wind-up) the right claw reared back high, then raked down across in front: a
- *              falling crescent over it
- *   atk2    7  (1 wind-up) a rising backhand with the left claw, scooped from low behind its hip
- *              along the floor and up ahead of it: a crescent under and ahead of it, rising
- *   atk3    9  (2 wind-up) rearing up and back, both arms high over its head, then a lunging maul:
- *              both claws raked down from above its shoulders into the floor, fire bursting up
- *              there with a pale violet shock ring
+ *   atk1    7  (1 wind-up) the right claw reared right back, its chest wound up after it, then
+ *              raked down across in front in a deep lunge: four great gashes over and ahead of it,
+ *              falling
+ *   atk2    7  (1 wind-up) bent right down, then a rising backhand with the left claw, scooped from
+ *              low behind its hip along the floor and up ahead of it as its body springs open: four
+ *              gashes under and ahead of it, rising
+ *   atk3    9  (2 wind-up) rearing right up and back, both arms high behind its head, then a falling
+ *              maul: both claws raked down from above its shoulders into the floor far ahead, three
+ *              gashes to a hand from the front and behind, a great burst of fire where they strike
+ *              with a pale violet shock ring
  *
  * Each strike has an anticipation, a smear frame, an impact frame and a recovery into the battle
- * stance's first frame, short enough that the chain can run a strike every 0.45 s. Its slash of
- * fire (`swipe`, fire.ts `slash`) sweeps round the striking shoulder from where the claws were at
- * the start of the swing to where they are, so the whole stroke shows as one great arc of fire
- * that then fades. The fire burns higher as it strikes (`fire`).
+ * stance's first frame, short enough that the chain can run a strike every 0.45 s. Its gashes of
+ * fire (`swipe`, fire.ts `rake`), one to a claw, sweep round its body from where the claws were at
+ * the start of the swing to where they are, flung out near as far as the strike hits, so the whole
+ * stroke shows as one great rake that then burns out. The claws swell as they strike (`big`, `bigB`)
+ * and its fire burns higher (`fire`).
  */
 import type { RGB, Vec } from '../../paint.js';
 import { puff as puffC } from '../fx.js';
-import { add3, type ChibiPose, type FxContext, mix, norm3, rad, solveRig, sub3, type V3, wave } from '../rig.js';
+import { faceCamera } from '../flameWarden/fire.js';
+import { add3, type ChibiPose, clamp, dot3, type FxContext, lerp3, mix, mul3, norm3, rad, solveRig, sub3, type V3, wave } from '../rig.js';
 import { FIREBEAST } from './design.js';
-import { type BeastPose, dither, FIRE_RAMP, flare, lick as lickC, slash } from './fire.js';
+import { type BeastPose, dither, FIRE_RAMP, flare, lick as lickC, rake } from './fire.js';
 
 /** The fire ramp (the Warden's), hottest first, and the smoke a gout breaks up into. */
 const [W_HOT_C, GOLD_C, FLAME_C, ORANGE_C, RED_C] = FIRE_RAMP;
@@ -239,23 +244,96 @@ export const puff =
 /** How far along the claws their points are, from the fist. */
 const CLAW_TIP = 17;
 
+/** How a strike's gashes are painted (fire.ts `rake`). */
+interface Rake {
+  /** How far out from its middle they reach, in pixels, and how many there are. */
+  reach: number;
+  gashes?: 3 | 4;
+  /**
+   * Seen from ahead or behind, where the claws' own path is foreshortened to a stub: the degrees
+   * round it they sweep, from and to, 0 straight up and + round toward its right hand. So the two
+   * views mirror each other and every frame of a swing turns the same way.
+   */
+  round?: readonly [number, number];
+  /** How far they have burnt out (0 to 1). */
+  cool?: number;
+  seed?: number;
+}
+
+/** Where a rake turns round: halfway from the hips up to a shoulder (the right, the left or, `both`, between them). */
+const pivot = (r: FxContext['rig'], hand: 'right' | 'left' | 'both'): V3 => {
+  const s = hand === 'right' ? r.armR.root : hand === 'left' ? r.armL.root : lerp3(r.armR.root, r.armL.root, 0.5);
+  return lerp3(r.pelvis.o, s, 0.55);
+};
+
+/** Which way the claws lie from `centre` in each pose of `path` (the swing's start, then on to this pose, last), and evenly round between them. */
+function sweep(path: readonly ChibiPose[], centre: V3, hand: 'right' | 'left' | 'both'): V3[] {
+  const last = path[path.length - 1] as ChibiPose;
+  const at = path.map((p) => {
+    const r = solveRig(BUILD, p, 0);
+    const tip = (g: { o: V3; u: V3 }): V3 => add3(g.o, g.u, CLAW_TIP);
+    const point = hand === 'right' ? tip(r.weapon) : hand === 'left' ? tip(r.offhand) : lerp3(tip(r.weapon), tip(r.offhand), 0.5);
+    return norm3(sub3(turnPoint(point, (p.turn ?? 0) - (last.turn ?? 0)), centre));
+  });
+  const dirs: V3[] = [];
+  for (let i = 0; i + 1 < at.length; i++) {
+    const a = at[i] as V3;
+    const b = at[i + 1] as V3;
+    const om = Math.acos(clamp(dot3(a, b), -1, 1));
+    for (let j = i ? 1 : 0; j <= 12; j++) {
+      const t = j / 12;
+      dirs.push(om < 1e-3 ? a : norm3(add3(mul3(a, Math.sin((1 - t) * om) / Math.sin(om)), b, Math.sin(t * om) / Math.sin(om))));
+    }
+  }
+  return dirs;
+}
+
 /**
- * The slash of fire a strike leaves (fire.ts `slash`): round the striking shoulder through where
- * the claws' points were in each pose of `path` (the swing's start, then on to this pose, last),
- * the right hand's or the left's (`off`), `k` its strength and `thick` its depth.
+ * The gashes a strike's claws tear (fire.ts `rake`), one to a claw, through where the claws were in
+ * each pose of `path`: the right hand's, or the left's with `off`. Flung out far past the claws, and
+ * swept round the body (`round`) when the swing comes at the viewer or goes away from them.
  */
 export const swipe =
-  (path: readonly ChibiPose[], k: number, off = false, thick = 15, over = 1.3) =>
+  (path: readonly ChibiPose[], o: Rake, off = false) =>
   (x: FxContext): void => {
-    const last = path[path.length - 1] as ChibiPose;
-    const tips = path.map((p) => {
-      const r = solveRig(BUILD, p, 0);
-      const g = off ? r.offhand : r.weapon;
-      return turnPoint(add3(g.o, g.u, CLAW_TIP), (p.turn ?? 0) - (last.turn ?? 0));
-    });
-    const arm = off ? x.rig.armL : x.rig.armR;
-    const head = x.proj(x.rig.head.o);
-    slash(x, arm.root, tips, { k, thick: thick * 1.42, over: over * 1.2, seed: off ? 7 : 0, skip: (px, py) => Math.hypot(px - head[0], py - head[1]) < 15 });
+    const hand = off ? 'left' : 'right';
+    const centre = pivot(x.rig, hand);
+    const toward = x.cam.facing([1, 0, 0]);
+    if (o.round && Math.abs(toward) > 0.7) {
+      const [from, to] = o.round;
+      const dirs = Array.from({ length: 25 }, (_, i): V3 => {
+        const a = rad(from + (to - from) * (i / 24));
+        return x.cam.local([-Math.sin(a) * Math.sign(toward), Math.cos(a), 0]);
+      });
+      rake(x, centre, dirs, { ...o, under: toward < 0 });
+      return;
+    }
+    rake(x, centre, faceCamera(x, sweep(path, centre, hand)), o);
+  };
+
+/**
+ * Both hands' gashes at once, as they rake down together. Side on the two hands fall as one, so it
+ * is one broad rake of them; toward or away from the viewer each hand tears its own three, out round
+ * its own side of the body and in again at the floor, `down` (0 to 1) of the way.
+ */
+export const swipeBoth =
+  (path: readonly ChibiPose[], o: Rake, down = 1) =>
+  (x: FxContext): void => {
+    const centre = pivot(x.rig, 'both');
+    const toward = x.cam.facing([1, 0, 0]);
+    if (Math.abs(toward) < 0.7) {
+      rake(x, centre, faceCamera(x, sweep(path, centre, 'both')), o);
+      return;
+    }
+    for (const s of [1, -1]) {
+      // Round a point well over on its other side, so the two rakes are broad and shallow and never close up into a ring.
+      const far = add3(centre, x.cam.local([-s, 0, 0]), 44);
+      const dirs = Array.from({ length: 25 }, (_, i): V3 => {
+        const a = rad(-56 + 108 * down * (i / 24));
+        return x.cam.local([Math.cos(a) * s, -Math.sin(a), 0]);
+      });
+      rake(x, far, dirs, { ...o, reach: o.reach * 1.36, gashes: 3, under: toward < 0, seed: (o.seed ?? 0) + (s > 0 ? 0 : 5) });
+    }
   };
 
 /** Paints several effects painters in turn. */
@@ -347,56 +425,59 @@ const move = Array.from({ length: 8 }, (_, i): BeastPose => {
 
 // ── The strikes ──────────────────────────────────────────────────────────────────────────────
 
-/** A strike's frame: its slash of fire swept from the swing's start (`path`) to this pose. */
-const strike = (path: readonly BeastPose[], p: BeastPose, k: number, off = false, thick = 15): BeastPose => ({ ...p, fx: { ...p.fx, rune: 1, runeB: 1, extra: swipe([...path, p], k, off, thick) } });
+/** A strike's frame: the gashes its claws have torn from the swing's start (`path`) to this pose. */
+const strike = (path: readonly BeastPose[], p: BeastPose, o: Rake, off = false): BeastPose => ({ ...p, fx: { ...p.fx, rune: 1, runeB: 1, extra: swipe([...path, p], o, off) } });
 
-// atk1: the right claw reared back high behind its shoulder, raked down across in front.
-const A1_COCK = beast(READY, { x: -2, y: 6, lean: 18, twist: 28, head: -20, look: 4, handF: [-4, -4, 16], handB: [14, 12, 8], weapon: -30, roll: 30, yaw: 0, wind: 0.25, lift: 0.2, sway: 0.3, phase: 0.1, face: 'grit', fire: 1.2 });
-const A1_SWING = beast(READY, { x: 3, y: 7, lean: 30, twist: 0, head: -24, handF: [16, 4, 10], handB: [12, 15, 8], weapon: 70, roll: 36, yaw: 0, wind: 0.5, phase: 0.25, face: 'shout', fire: 1.35 });
-const A1_HIT = beast(READY, { x: 7, y: 10, lean: 40, twist: -22, head: -30, look: -4, footF: [15, 0, 8.4], footB: [-11, 0, 7.4], handF: [20, 20, -2], handB: [10, 16, 9], weapon: 140, roll: 40, yaw: 0, wind: 0.85, phase: 0.4, face: 'shout', fire: 1.45, fx: { impact: 1.1, dust: 0.7 } });
-const A1_FOLLOW = beast(A1_HIT, { y: 11, lean: 42, twist: -26, handF: [19, 23, -4], weapon: 152, wind: 0.95, lift: 0.2, phase: 0.55, face: 'grit', fire: 1.3, fx: { dust: 0.4 } });
+// atk1: the right claw reared right back behind its shoulder, its chest wound up after it, raked down
+// across in front to low on its left, all its weight falling into the lunge.
+const A1_COCK = beast(READY, { x: -8, y: 10, lean: 8, twist: 46, head: -14, look: -22, footF: [7, 0, 8], footB: [-16, 0, 7.4], handF: [-13, -13, 15], handB: [18, 8, 5], weapon: -48, roll: 30, yaw: 0, big: 1.15, wind: 0.25, lift: 0.2, sway: 0.4, phase: 0.1, face: 'grit', fire: 1.3 });
+const A1_SWING = beast(READY, { x: 4, y: 10, lean: 32, twist: 4, head: -26, footF: [18, 0, 8], footB: [-14, 0, 7.4], handF: [20, 0, 10], handB: [8, 14, 10], weapon: 70, roll: 36, yaw: 0, big: 1.28, wind: 0.6, phase: 0.25, face: 'shout', fire: 1.45, fx: { dust: 0.8 } });
+const A1_HIT = beast(READY, { x: 12, y: 16, lean: 48, twist: -40, head: -36, look: 14, footF: [27, 0, 8.4], footB: [-14, 0, 7.4], handF: [23, 21, -6], handB: [-6, 12, 14], weapon: 142, roll: 40, yaw: 0, big: 1.32, wind: 1.1, phase: 0.4, face: 'shout', fire: 1.6, fx: { impact: 1.6, dust: 1.2 } });
+const A1_FOLLOW = beast(A1_HIT, { y: 17, lean: 51, twist: -50, handF: [17, 26, -12], weapon: 164, big: 1.2, wind: 1.2, lift: 0.25, phase: 0.55, face: 'grit', fire: 1.4, fx: { dust: 0.6 } });
 
 const atk1: BeastPose[] = [
   A1_COCK,
-  strike([A1_COCK], A1_SWING, 0.9, false, 16),
-  strike([A1_COCK, A1_SWING], A1_HIT, 1, false, 24),
-  strike([A1_COCK, A1_SWING, A1_HIT], A1_FOLLOW, 0.55, false, 20),
-  beast(A1_FOLLOW, { y: 10, lean: 38, twist: -18, handF: [18, 19, 0], weapon: 140, wind: 0.6, lift: 0.4, phase: 0.7, face: 'grit', fire: 1.2, fx: undefined }),
-  settle(A1_FOLLOW, 0.55, { wind: 0.35, lift: 0.25, phase: 0.85, fx: undefined }),
-  settle(A1_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
+  strike([A1_COCK], A1_SWING, { reach: 88, round: [92, -18], seed: 1 }),
+  strike([A1_COCK, A1_SWING], A1_HIT, { reach: 96, round: [58, -132], seed: 2 }),
+  strike([A1_COCK, A1_SWING, A1_HIT], A1_FOLLOW, { reach: 98, round: [40, -146], cool: 0.6, seed: 3 }),
+  beast(A1_FOLLOW, { x: 10, y: 14, lean: 42, twist: -28, handF: [18, 21, -4], weapon: 146, big: 1.08, wind: 0.7, lift: 0.45, phase: 0.7, face: 'grit', fire: 1.25, fx: undefined }),
+  settle(A1_FOLLOW, 0.55, { big: 1, wind: 0.35, lift: 0.25, phase: 0.85, fx: undefined }),
+  settle(A1_FOLLOW, 0.88, { big: 1, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
-// atk2: a rising backhand with the left claw: from low behind its hip, scooped forward along the
-// floor and flung up ahead of it, so its slash is a bowl under and ahead of it rising to its head
-// (atk1's is a dome over it, falling).
-const A2_COCK = beast(READY, { x: -1, y: 10, lean: 36, twist: -24, head: -26, look: -4, handF: [14, 10, 14], handB: [-8, 26, 8], weaponB: 210, rollB: -20, yawB: 0, weapon: 40, wind: 0.25, lift: 0.1, sway: -0.3, phase: 0.1, face: 'grit', fire: 1.2 });
-const A2_SWING = beast(READY, { x: 4, y: 11, lean: 40, twist: -4, head: -26, handF: [12, 12, 13], handB: [12, 30, 8], weaponB: 120, rollB: -20, yawB: 0, weapon: 50, wind: 0.5, phase: 0.25, face: 'shout', fire: 1.35 });
-const A2_HIT = beast(READY, { x: 7, y: 6, lean: 22, twist: 22, head: -22, look: 4, footF: [15, 0, 8.4], footB: [-11, -1, 7.4], handF: [10, 14, 13], handB: [20, 2, 12], weaponB: 40, rollB: -20, yawB: 0, weapon: 60, wind: 0.8, lift: 0.3, phase: 0.4, face: 'shout', fire: 1.45, fx: { impactB: 1 } });
-const A2_FOLLOW = beast(A2_HIT, { y: 5, lean: 16, twist: 26, handB: [14, -8, 14], weaponB: 10, wind: 0.9, lift: 0.5, phase: 0.55, face: 'grit', fire: 1.3 });
+// atk2: a rising backhand with the left claw: bent right down and wound up the other way, the claw
+// far back behind its hip, then scooped forward along the floor and flung up ahead of it as its whole
+// body springs up and open, so its gashes are a bowl under and ahead of it rising past its head
+// (atk1's are a dome over it, falling).
+const A2_COCK = beast(READY, { x: -7, y: 16, lean: 46, twist: -44, head: -34, look: 18, footF: [8, 0, 8], footB: [-16, 0, 7.4], handF: [18, 8, 8], handB: [-15, 24, 9], weaponB: 226, rollB: -20, yawB: 0, bigB: 1.15, weapon: 40, wind: 0.25, lift: 0.1, sway: -0.4, phase: 0.1, face: 'grit', fire: 1.3 });
+const A2_SWING = beast(READY, { x: 4, y: 15, lean: 44, twist: -8, head: -30, footF: [20, 0, 8.4], footB: [-13, 0, 7.4], handF: [6, 14, 14], handB: [12, 32, 8], weaponB: 130, rollB: -20, yawB: 0, bigB: 1.28, weapon: 60, wind: 0.6, phase: 0.25, face: 'shout', fire: 1.45, fx: { dust: 0.9 } });
+const A2_HIT = beast(READY, { x: 12, y: 5, lean: 12, twist: 38, head: -14, look: -12, footF: [22, 0, 8.4], footB: [-12, -3, 7.4], handF: [-4, 16, 14], handB: [19, -9, 21], weaponB: 28, rollB: 12, yawB: 0, bigB: 1.32, weapon: 110, wind: 1.05, lift: 0.4, phase: 0.4, face: 'shout', fire: 1.6, fx: { impactB: 1.5, dust: 1 } });
+const A2_FOLLOW = beast(A2_HIT, { y: 3, lean: 2, twist: 48, head: -8, handB: [8, -19, 21], weaponB: -6, bigB: 1.2, wind: 1.15, lift: 0.6, phase: 0.55, face: 'grit', fire: 1.4, fx: { dust: 0.5 } });
 
 const atk2: BeastPose[] = [
   A2_COCK,
-  strike([A2_COCK], A2_SWING, 0.9, true, 16),
-  strike([A2_COCK, A2_SWING], A2_HIT, 1, true, 24),
-  strike([A2_COCK, A2_SWING, A2_HIT], A2_FOLLOW, 0.55, true, 20),
-  beast(A2_FOLLOW, { y: 7, lean: 24, twist: 20, handB: [12, 0, 14], weaponB: 30, wind: 0.55, lift: 0.5, phase: 0.7, face: 'grit', fire: 1.2, fx: undefined }),
-  settle(A2_FOLLOW, 0.55, { wind: 0.35, lift: 0.25, phase: 0.85, fx: undefined }),
-  settle(A2_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
+  strike([A2_COCK], A2_SWING, { reach: 90, round: [112, 222], seed: 11 }, true),
+  strike([A2_COCK, A2_SWING], A2_HIT, { reach: 100, round: [150, 338], seed: 12 }, true),
+  strike([A2_COCK, A2_SWING, A2_HIT], A2_FOLLOW, { reach: 102, round: [168, 352], cool: 0.6, seed: 13 }, true),
+  beast(A2_FOLLOW, { x: 9, y: 5, lean: 14, twist: 30, head: -14, handB: [13, -6, 15], weaponB: 20, bigB: 1.08, wind: 0.7, lift: 0.6, phase: 0.7, face: 'grit', fire: 1.25, fx: undefined }),
+  settle(A2_FOLLOW, 0.55, { bigB: 1, wind: 0.35, lift: 0.25, phase: 0.85, fx: undefined }),
+  settle(A2_FOLLOW, 0.88, { bigB: 1, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
-// atk3: rearing up and back on its haunches, both arms raised high over its head, elbows out and
-// claws spread, then a lunging maul: both claws raked down together from above its shoulders into
-// the floor ahead of it, fire bursting up there with the Warden's pale violet shock ring.
-const A3_REAR = beast(READY, { x: -4, y: 4, lean: 2, twist: 0, head: -16, look: 0, footF: [7, 0, 8], footB: [-10, 0, 7.4], handF: [-8, -25, 16], handB: [-8, -25, 16], elbowF: [-0.3, 0.2, 1], elbowB: [-0.3, 0.2, 1], weapon: -8, roll: 34, yaw: 0, weaponB: -12, rollB: 24, yawB: 0, wind: 0.3, lift: 0.3, phase: 0.05, face: 'shout', fire: 1.3 });
-const A3_TOP = beast(A3_REAR, { x: -5, y: 2, lean: -6, head: -10, handF: [-10, -28, 16], handB: [-10, -28, 16], weapon: -20, weaponB: -20, roll: 40, rollB: 40, lift: 0.5, phase: 0.15, fire: 1.5, fx: { aura: 0.3 } });
-const A3_DIVE = beast(READY, { x: 5, y: 5, lean: 30, twist: 0, head: -24, footF: [14, 0, 8.4], footB: [-12, -2, 7.4], handF: [12, -6, 14], handB: [12, -6, 14], elbowF: [-0.3, -0.4, 1], elbowB: [-0.3, -0.4, 1], weapon: 50, roll: 20, yaw: 0, weaponB: 50, rollB: 20, yawB: 0, wind: 0.7, lift: 0.1, phase: 0.3, face: 'shout', fire: 1.5 });
-const A3_SLAM = beast(READY, { x: 10, y: 12, lean: 48, twist: 0, head: -34, footF: [18, 0, 8.6], footB: [-12, 0, 7.4], handF: [22, 24, 9], handB: [22, 24, 9], weapon: 150, roll: 10, yaw: 0, weaponB: 150, rollB: 10, yawB: 0, wind: 0.9, lift: 0.4, phase: 0.45, face: 'shout', fire: 1.6, fx: { impact: 1.5, shock: 0.05, dust: 1 } });
-const A3_HOLD = beast(A3_SLAM, { y: 13, lean: 50, handF: [22, 26, 9], handB: [22, 26, 9], weapon: 156, weaponB: 156, wind: 0.6, lift: 0.2, phase: 0.6, face: 'grit', fire: 1.4, fx: { shock: 0.45, dust: 0.7 } });
+// atk3, the heaviest: rearing right up and back on its haunches, chest to the sky, a forefoot off the
+// floor and both arms high behind its head, elbows out and claws spread, then a falling maul: all of
+// it comes down behind both claws, raked from above its shoulders into the floor far ahead of it,
+// fire bursting up there with the Warden's pale violet shock ring.
+const A3_REAR = beast(READY, { x: -7, y: 4, lean: -8, twist: 0, head: -8, look: 0, footF: [9, 0, 8], footB: [-14, 0, 7.4], handF: [-9, -26, 16], handB: [-9, -26, 16], elbowF: [-0.3, 0.2, 1], elbowB: [-0.3, 0.2, 1], weapon: -14, roll: 34, yaw: 0, weaponB: -18, rollB: 24, yawB: 0, big: 1.12, bigB: 1.12, wind: 0.3, lift: 0.3, phase: 0.05, face: 'shout', fire: 1.4 });
+const A3_TOP = beast(A3_REAR, { x: -10, y: 2, lean: -20, head: 2, footF: [10, -7, 8], handF: [-14, -28, 16], handB: [-14, -28, 16], weapon: -34, weaponB: -34, roll: 40, rollB: 40, big: 1.18, bigB: 1.18, lift: 0.6, phase: 0.15, fire: 1.7, fx: { aura: 0.4 } });
+const A3_DIVE = beast(READY, { x: 6, y: 3, lean: 28, twist: 0, head: -24, footF: [22, -4, 8.4], footB: [-13, 0, 7.4], handF: [16, -10, 14], handB: [16, -10, 14], elbowF: [-0.3, -0.4, 1], elbowB: [-0.3, -0.4, 1], weapon: 46, roll: 20, yaw: 0, weaponB: 46, rollB: 20, yawB: 0, big: 1.35, bigB: 1.35, wind: 0.9, lift: 0.1, phase: 0.3, face: 'shout', fire: 1.7 });
+const A3_SLAM = beast(READY, { x: 15, y: 17, lean: 54, twist: 0, head: -40, footF: [29, 0, 8.6], footB: [-13, 0, 7.4], handF: [24, 24, 9], handB: [24, 24, 9], weapon: 150, roll: 10, yaw: 0, weaponB: 150, rollB: 10, yawB: 0, big: 1.38, bigB: 1.38, wind: 1.2, lift: 0.5, phase: 0.45, face: 'shout', fire: 1.8, fx: { impact: 1.8, shock: 0.05, dust: 1.6 } });
+const A3_HOLD = beast(A3_SLAM, { y: 19, lean: 57, handF: [24, 27, 9], handB: [24, 27, 9], weapon: 156, weaponB: 156, big: 1.22, bigB: 1.22, wind: 0.8, lift: 0.3, phase: 0.6, face: 'grit', fire: 1.5, fx: { shock: 0.45, dust: 1 } });
 
-/** Both claws' slashes at once, and (`burst`, 0 to 1 as it flies out) fire bursting up where they strike the floor. */
-const maul = (path: readonly BeastPose[], p: BeastPose, k: number, thick: number, burst = 0): BeastPose => ({
+/** Both hands' gashes at once (`down` how far they have come), and (`burst`, 0 to 1 as it flies out) fire bursting up where they strike the floor. */
+const maul = (path: readonly BeastPose[], p: BeastPose, o: Rake, down: number, burst = 0): BeastPose => ({
   ...p,
-  fx: { ...p.fx, rune: 1, runeB: 1, extra: both(swipe([...path, p], k, false, thick, 1.14), swipe([...path, p], k, true, thick, 1.14), struck(burst)) },
+  fx: { ...p.fx, rune: 1, runeB: 1, extra: both(swipeBoth([...path, p], o, down), struck(burst)) },
 });
 
 /** Fire bursting up from the floor between its claws as they strike it (fire.ts `flare`), `k` 0 to 1 as it flies out. */
@@ -406,18 +487,18 @@ const struck =
     if (k <= 0) return;
     const { armR, armL } = x.rig;
     const head = x.proj(x.rig.head.o);
-    flare(x, [(armR.end[0] + armL.end[0]) / 2 + 4, 3, (armR.end[2] + armL.end[2]) / 2], k, { n: 12, len: 44, ring: 1, skip: (px, py) => Math.hypot(px - head[0], py - head[1]) < 12 });
+    flare(x, [(armR.end[0] + armL.end[0]) / 2 + 4, 3, (armR.end[2] + armL.end[2]) / 2], k, { n: 16, len: 62, ring: 1.35, skip: (px, py) => Math.hypot(px - head[0], py - head[1]) < 14 });
   };
 
 const atk3: BeastPose[] = [
   A3_REAR,
   A3_TOP,
-  maul([A3_TOP], A3_DIVE, 0.9, 16),
-  maul([A3_TOP, A3_DIVE], A3_SLAM, 1, 24, 0.12),
-  maul([A3_TOP, A3_DIVE, A3_SLAM], A3_HOLD, 0.5, 20, 0.42),
-  beast(A3_HOLD, { y: 12, lean: 46, phase: 0.75, face: 'grit', fire: 1.3, fx: { shock: 0.85, dust: 0.3, extra: struck(0.75) } }),
-  settle(A3_HOLD, 0.45, { phase: 0.85, wind: 0.35, lift: 0.2, fx: undefined }),
-  settle(A3_HOLD, 0.75, { phase: 0.95, wind: 0.28, lift: 0.1, fx: undefined }),
+  maul([A3_TOP], A3_DIVE, { reach: 94, seed: 21 }, 0.55),
+  maul([A3_TOP, A3_DIVE], A3_SLAM, { reach: 98, seed: 22 }, 1, 0.12),
+  maul([A3_TOP, A3_DIVE, A3_SLAM], A3_HOLD, { reach: 100, cool: 0.6, seed: 23 }, 1, 0.42),
+  beast(A3_HOLD, { x: 13, y: 16, lean: 50, big: 1.1, bigB: 1.1, phase: 0.75, face: 'grit', fire: 1.35, fx: { shock: 0.85, dust: 0.4, extra: struck(0.75) } }),
+  settle(A3_HOLD, 0.45, { big: 1, bigB: 1, phase: 0.85, wind: 0.35, lift: 0.2, fx: undefined }),
+  settle(A3_HOLD, 0.75, { big: 1, bigB: 1, phase: 0.95, wind: 0.28, lift: 0.1, fx: undefined }),
   settle(A3_HOLD, 0.92, { phase: 1.05, wind: 0.22, fx: undefined }),
 ];
 

@@ -4,15 +4,16 @@
  * so they take 0.06 s each and the rest share the clip's seconds. A weapon skill's clip is named
  * after its hotbar slot.
  *
- *   special   7  (1 wind-up) Blazing Crescent: coiled low with the blade blazing behind him, then
- *                a rising slash, a white-hot star at the blade's tip and a crescent of flame born
- *                off its edge on the first frame after the wind-up; it is gone a frame later,
- *                leaving embers and the blade's afterglow, as the game's own crescent flies on
- *   q         8  (1 wind-up) Flashfire: a crouch, then a low dash in place, the blade trailing,
- *                afterimages in his fire behind him and a lane of fire on the floor, then a skid
- *                to a stop in a spray of embers
- *   e         9  (1 wind-up) Inferno Burst: the blade drawn back, then thrust ahead; a fireball
- *                blooms at its point, a pale violet shock ring flies out round it, and it burns out
+ *   special   7  (1 wind-up) Blazing Crescent: coiled low with the blade blazing far behind him,
+ *                then a rising slash that throws his whole body up after it, a white-hot star at the
+ *                blade's tip and a crescent of flame taller than he is born off its edge on the first
+ *                frame after the wind-up; it thins a frame later and is gone, leaving embers and the
+ *                blade's afterglow, as the game's own crescent flies on
+ *   q         8  (1 wind-up) Flashfire: a deep crouch, then a low dash in place, the blade trailing,
+ *                a bow wave of fire driven before him, afterimages in his fire behind him and a
+ *                lane of fire on the floor, then a skid to a stop in a spray of embers
+ *   e         9  (1 wind-up) Inferno Burst: the blade drawn right back, then thrust ahead in a long
+ *                lunge; a great whirling fireball blooms at its point, a pale violet shock ring flies out round it, and it burns out
  *                into smoke
  *   r        10  (1 wind-up) Kindle: hunched with his fists clenched, then thrown upright, a gold
  *                starburst of rays round him and a ring of fire at his feet, his hair and coat
@@ -29,7 +30,7 @@
  * His skill clips paint his hair lit by his fire (hero.ts).
  */
 import { type ChibiPose, pose } from '../rig.js';
-import { both, crescent, embers, fireArc, fireball, flames, flare, ghosts, kindle, pillar, trailFire } from './fire.js';
+import { both, bowWave, crescent, embers, fireball, flames, flare, ghosts, kindle, pillar, trailFire } from './fire.js';
 import { fromReady, plus, READY, settle, smear } from './moves-core.js';
 
 const S = READY;
@@ -39,68 +40,69 @@ const withFx = (p: ChibiPose, fx: NonNullable<ChibiPose['fx']>): ChibiPose => ({
 
 // ── Blazing Crescent ─────────────────────────────────────────────────────────────────────────
 
-/** Coiled to throw it: low, the right shoulder drawn far back, the blade low behind him and ablaze. */
-const SP_COIL = pose(S, { x: -3, y: 9, lean: 24, twist: 32, head: 6, look: -2, footF: [12, 0, 5.6], footB: [-13, 0, 5.2], handF: [-9, 15, 12], weapon: -128, roll: -4, yaw: -30, handB: [11, 6, 0], face: 'grit', wind: 0.3, lift: 0.2, phase: 0.1, fx: { rune: 1, extra: flames(1.1, 21) } });
-/** The release: a rising slash, the blade swept up through his front to high ahead of him. */
-const SP_THROW = pose(S, { x: 6, y: 4, lean: 4, twist: -22, head: -2, look: 0, footF: [16, 0, 5.8], footB: [-11, -1, 5.2], handF: [14, 1, 8], weapon: -326, roll: 28, yaw: 0, handB: [-2, 11, 12], face: 'shout', wind: 0.8, lift: 0.3, phase: 0.3, fx: { rune: 1, dust: 0.5 } });
+/** Coiled to throw it: down on his back foot, the right shoulder drawn far back, the blade right back behind him and ablaze. */
+const SP_COIL = pose(S, { x: -8, y: 13, lean: 28, twist: 48, head: 2, look: -18, footF: [11, 0, 5.6], footB: [-20, 0, 5.6], handF: [-14, 12, 13], weapon: -108, roll: -4, yaw: -34, big: 1.15, handB: [14, 4, -1], face: 'grit', wind: 0.35, lift: 0.3, sway: 0.4, phase: 0.1, fx: { rune: 1, dust: 0.5, extra: flames(1.3, 21) } });
+/** The release: a rising slash, the blade flung up through his front to high ahead of him, his whole body thrown up after it off his front foot. */
+const SP_THROW = pose(S, { x: 12, y: 8, lean: -8, twist: -38, head: 2, look: 8, footF: [28, 0, 6], footB: [-8, -2, 5.4], handF: [18, -4, 8], weapon: -330, roll: 28, yaw: 0, big: 1.35, handB: [-10, 9, 15], face: 'shout', wind: 1.2, flare: 0.3, lift: 0.4, phase: 0.3, fx: { rune: 1, dust: 1.2 } });
 
 const special: ChibiPose[] = [
-  fromReady(SP_COIL, 0.6),
+  fromReady(SP_COIL, 0.75, { big: 1.12 }),
   // The release, on the first frame after the wind-up as the game's crescent leaves: the rising
   // slash, a white-hot star at the blade's tip and the crescent born off its edge.
-  plus(withFx(smear(SP_COIL, SP_THROW, 0.55, 1, 21), { impact: 1.1 }), both(crescent(0, 1, 1), flames(1, 22))),
-  // Follow-through: the swoosh fading, the crescent a moment further on and thinning.
-  plus(pose(SP_THROW, { y: 3.5, lean: 0, twist: -26, handF: [15, -1, 9], weapon: -338, wind: 0.95, lift: 0.4, phase: 0.45, fx: { rune: 0.8 } }), both(fireArc({ from: -220, roll: 28, yaw: 0, width: 0.45, alpha: 0.4 }, 22), crescent(24, 0.5, 2), flames(0.8, 23))),
+  plus(withFx(smear(SP_COIL, SP_THROW, { reach: 66, width: 0.4 }, 21), { impact: 1.8 }), both(flames(1, 22), crescent(0, 0, 1))),
+  // Follow-through: the swoosh burning out, the crescent a moment further on and thinning.
+  plus(smear(SP_COIL, pose(SP_THROW, { y: 6, lean: -14, twist: -46, handF: [16, -9, 7.5], weapon: -340, big: 1.2, wind: 1.3, lift: 0.6, phase: 0.45, fx: { rune: 0.9, dust: 0.5 } }), { reach: 68, width: 0.4, cool: 0.7 }, 22), both(flames(0.9, 23), crescent(20, 0.42, 2))),
   // The crescent is gone (the game's flies on): only embers and the afterglow on the blade.
-  plus(pose(SP_THROW, { y: 4, lean: 4, twist: -20, handF: [13, 3, 10], weapon: 46, roll: 24, wind: 0.6, lift: 0.5, phase: 0.6, face: 'smirk', fx: { rune: 0.7 } }), both(flames(0.7, 24), embers(0.9, 24, [44, 40, 0], 26, 12))),
-  plus(pose(SP_THROW, { y: 5, lean: 10, twist: -10, handF: [9, 7, 10], weapon: 74, roll: 8, wind: 0.45, lift: 0.4, phase: 0.75, face: 'smirk', fx: { rune: 0.55 } }), both(flames(0.55, 25), embers(0.6, 25, [50, 44, 0], 26, 8))),
-  settle(pose(SP_THROW, { weapon: -160, roll: 0, yaw: -20 }), 0.6, { wind: 0.32, lift: 0.2, phase: 0.85, face: 'smirk', fx: { rune: 0.4, extra: flames(0.5, 26) } }),
-  settle(pose(SP_THROW, { weapon: -140, roll: 0, yaw: -24 }), 0.9, { wind: 0.27, lift: 0.05, phase: 1, fx: { rune: 0.4, extra: flames(0.5, 27) } }),
+  plus(pose(SP_THROW, { x: 10, y: 6, lean: -4, twist: -30, footF: [25, 0, 5.8], handF: [15, 0, 10], weapon: 34, roll: 24, big: 1.1, wind: 0.8, lift: 0.6, phase: 0.6, face: 'smirk', fx: { rune: 0.7 } }), both(flames(0.8, 24), embers(1, 24, [70, 44, 0], 56, 22))),
+  plus(pose(SP_THROW, { x: 7, y: 6, lean: 6, twist: -14, footF: [20, 0, 5.8], handF: [10, 6, 10], weapon: 70, roll: 8, big: 1.04, wind: 0.5, flare: 0, lift: 0.45, phase: 0.75, face: 'smirk', fx: { rune: 0.55 } }), both(flames(0.6, 25), embers(0.7, 25, [80, 50, 0], 50, 12))),
+  settle(pose(SP_THROW, { weapon: -160, roll: 0, yaw: -20 }), 0.6, { big: 1, flare: 0, wind: 0.32, lift: 0.2, phase: 0.85, face: 'smirk', fx: { rune: 0.4, extra: flames(0.5, 26) } }),
+  settle(pose(SP_THROW, { weapon: -140, roll: 0, yaw: -24 }), 0.9, { big: 1, flare: 0, wind: 0.27, lift: 0.05, phase: 1, fx: { rune: 0.4, extra: flames(0.5, 27) } }),
 ];
 
 // ── Flashfire ────────────────────────────────────────────────────────────────────────────────
 
-/** The dash: bent low and flat out, the blade trailing level behind him, the left arm swept back. */
-const DASH: ChibiPose = pose(S, { x: 10, y: 6, lean: 38, twist: 8, head: -18, look: -4, handF: [-8, 13, 11], weapon: -100, roll: 0, yaw: -30, handB: [-6, 11, 10], face: 'shout', wind: 1.1, lift: 0.1 });
+/** The dash: bent right down and flat out, the blade trailing level far behind him, the left arm swept back. */
+const DASH: ChibiPose = pose(S, { x: 14, y: 8, lean: 48, twist: 14, head: -26, look: -8, handF: [-13, 11, 11], weapon: -98, roll: 0, yaw: -30, big: 1.2, handB: [-9, 10, 11], face: 'shout', wind: 1.35, lift: 0.1 });
 
-/** The rush round him (strength k): afterimages in his fire, a lane of fire behind, speed lines. */
-const rush = (k: number, seed: number): ChibiPose['fx'] => ({ speed: k, rune: 1, extra: both(ghosts(k, 12), trailFire(k, 76, seed), flames(0.9 * k, seed)) });
+/** The rush round him (strength k): afterimages in his fire, a lane of fire behind, the fire he drives before him, speed lines. */
+const rush = (k: number, seed: number): ChibiPose['fx'] => ({ speed: k * 1.2, rune: 1, extra: both(ghosts(k, 17), bowWave(1 - k, seed), trailFire(k, 112, seed), flames(1.1 * k, seed)) });
 
 const flashfire: ChibiPose[] = [
-  // Coiled low, weight forward over the front foot, the blade low behind him, flames at his feet.
-  fromReady(pose(S, { x: -3, y: 11, lean: 30, twist: 14, head: -6, footF: [10, 0, 5.6], footB: [-14, 0, 5.2], handF: [-6, 14, 11], weapon: -118, roll: 0, yaw: -28, handB: [4, 12, 8], face: 'grit', wind: 0.3, fx: { dust: 0.5, rune: 0.8, extra: both(flames(0.8, 31), embers(0.8, 31, [0, 4, 0], 20, 8)) } }), 0.6),
+  // Coiled right down, weight on the back foot, the blade far back behind him, flames at his feet.
+  fromReady(pose(S, { x: -7, y: 14, lean: 36, twist: 30, head: -8, look: -12, footF: [9, 0, 5.6], footB: [-20, 0, 5.4], handF: [-12, 12, 12], weapon: -110, roll: 0, yaw: -30, big: 1.12, handB: [7, 11, 6], face: 'grit', wind: 0.35, fx: { dust: 0.8, rune: 1, extra: both(flames(1, 31), embers(1, 31, [0, 6, 0], 34, 16)) } }), 0.75, { big: 1.1 }),
   // Launch: the back leg drives off, the front knee comes through.
-  pose(DASH, { x: 6, y: 6, footF: [15, -7, 5], footB: [-17, 0, 5], phase: 0.1, fx: { ...rush(0.7, 32), dust: 1 } }),
+  pose(DASH, { x: 9, y: 9, footF: [22, -8, 5], footB: [-14, 0, 5], phase: 0.1, fx: { ...rush(0.85, 32), dust: 1.3 } }),
   // The dash: long, low strides barely touching the floor.
-  pose(DASH, { y: 2, footF: [24, -4, 5], footB: [-15, -9, 5], phase: 0.3, fx: rush(1, 33) }),
-  pose(DASH, { y: 6, footF: [9, 0, 5], footB: [12, -12, 5], phase: 0.5, fx: { ...rush(1, 34), dust: 0.6 } }),
-  pose(DASH, { y: 2, footF: [-14, -10, 5], footB: [23, -4, 5], phase: 0.7, fx: rush(0.9, 35) }),
-  // The skid: the lead leg thrust out, heel dug in, body thrown back, embers sprayed ahead.
-  pose(S, { x: 12, y: 12, lean: -4, twist: 10, head: -2, look: -4, footF: [26, 0, 6], footB: [3, 0, 5.6], handF: [-4, 14, 12], weapon: -112, roll: 0, yaw: -32, handB: [9, 8, 5], face: 'grit', wind: 0, lift: 0.4, sway: 0.4, phase: 0.85, fx: { dust: 1, rune: 0.8, extra: both(trailFire(0.5, 76, 36), embers(1.3, 36, [30, 4, 0], 22, 14), flames(0.6, 36)) } }),
-  pose(S, { x: 9, y: 8, lean: 10, twist: 12, head: 2, footF: [19, 0, 6], footB: [-5, 0, 5.6], handF: [-3, 15, 11], weapon: -118, roll: 0, yaw: -26, handB: [8, 9, 4], face: 'smirk', wind: 0.15, phase: 1, fx: { dust: 0.5, rune: 0.6, extra: both(trailFire(0.2, 76, 37), embers(0.7, 37, [30, 4, 0], 22, 8)) } }),
+  pose(DASH, { y: 4, footF: [32, -5, 5], footB: [-13, -9, 5], phase: 0.3, fx: rush(1, 33) }),
+  pose(DASH, { y: 8, footF: [14, 0, 5], footB: [14, -13, 5], phase: 0.5, fx: { ...rush(1, 34), dust: 0.8 } }),
+  pose(DASH, { y: 4, footF: [-13, -10, 5], footB: [30, -5, 5], phase: 0.7, fx: rush(0.95, 35) }),
+  // The skid: the lead leg thrust far out, heel dug in, body thrown back, embers sprayed ahead.
+  pose(S, { x: 13, y: 15, lean: -14, twist: 16, head: 2, look: -8, footF: [33, 0, 6], footB: [0, 0, 5.6], handF: [-8, 11, 13], weapon: -100, roll: 0, yaw: -32, big: 1.12, handB: [11, 5, 6], face: 'grit', wind: -0.1, lift: 0.5, sway: 0.5, phase: 0.85, fx: { dust: 1.5, rune: 0.9, extra: both(trailFire(0.55, 112, 36), embers(1.4, 36, [46, 8, 0], 44, 26), flames(0.8, 36)) } }),
+  pose(S, { x: 10, y: 10, lean: 6, twist: 14, head: 2, footF: [24, 0, 6], footB: [-6, 0, 5.6], handF: [-5, 14, 12], weapon: -114, roll: 0, yaw: -26, big: 1.04, handB: [9, 8, 4], face: 'smirk', wind: 0.15, lift: 0.2, phase: 1, fx: { dust: 0.7, rune: 0.6, extra: both(trailFire(0.25, 112, 37), embers(0.8, 37, [44, 8, 0], 38, 14)) } }),
   settle(pose(S, { x: 4, y: 6 }), 0.85, { phase: 1.1, fx: { rune: 0.4, extra: flames(0.5, 38) } }),
 ];
 
 // ── Inferno Burst ────────────────────────────────────────────────────────────────────────────
 
-/** Where the fireball blooms: ahead of him at chest height, a little past the thrust's point. */
-const BURST: [number, number, number] = [62, 30, -2];
+/** Where the fireball blooms: ahead of him at chest height, past the thrust's point. */
+const BURST: [number, number, number] = [76, 34, -4];
 
-/** The thrust: lunging, the blade driven straight ahead, the left hand flung back. */
-const THRUST: ChibiPose = pose(S, { x: 8, y: 8, lean: 22, twist: -18, head: 0, look: -2, footF: [17, 0, 5.8], footB: [-12, 0, 5.2], handF: [16, 7, 2], weapon: 90, roll: 0, yaw: -4, handB: [-6, 10, 12], face: 'shout', wind: 0.6 });
+/** The thrust: a long lunge, the blade driven straight ahead at the arm's full stretch, the left hand flung back. */
+const THRUST: ChibiPose = pose(S, { x: 12, y: 13, lean: 30, twist: -34, head: -8, look: 12, footF: [31, 0, 6], footB: [-10, 0, 5.6], handF: [21, 6, 2], weapon: 88, roll: 0, yaw: -6, big: 1.28, handB: [-12, 6, 13], face: 'shout', wind: 0.9 });
 
 const inferno: ChibiPose[] = [
-  // Drawn back: the blade pulled back level by his hip, point ahead, the left hand aiming.
-  fromReady(pose(S, { x: -2, y: 8, lean: 12, twist: 30, head: 2, look: -2, footF: [12, 0, 5.6], footB: [-12, 0, 5.2], handF: [-6, 12, 10], weapon: -266, roll: 0, yaw: -6, handB: [13, 6, 1], face: 'grit', wind: 0.3, fx: { rune: 1, extra: flames(1, 41) } }), 0.6, { weapon: -258 }),
-  // The thrust: a spark of fire at the point, swelling.
-  pose(THRUST, { phase: 0.15, fx: { rune: 1, dust: 0.6, impact: 0.8, extra: both(fireball(BURST, 0.25), flames(1, 42)) } }),
-  pose(THRUST, { x: 9, y: 9, lean: 24, phase: 0.3, wind: 0.8, lift: 0.3, fx: { rune: 1, extra: both(fireball(BURST, 0.7, 0, 22, 0.2), flames(0.9, 43)) } }),
-  pose(THRUST, { x: 9, y: 9, lean: 23, phase: 0.45, wind: 0.9, lift: 0.5, fx: { rune: 1, extra: both(fireball(BURST, 1, 0, 22, 0.45), flames(0.8, 44)) } }),
-  pose(THRUST, { y: 8.5, lean: 20, phase: 0.6, wind: 0.7, lift: 0.5, face: 'grit', fx: { rune: 0.8, extra: both(fireball(BURST, 1, 0.3, 22, 0.7), flames(0.7, 45)) } }),
-  pose(THRUST, { y: 8, lean: 18, twist: -12, handF: [14, 9, 4], phase: 0.75, wind: 0.5, lift: 0.4, face: 'smirk', fx: { rune: 0.6, extra: both(fireball(BURST, 1, 0.6, 22, 0.9), flames(0.6, 46)) } }),
-  pose(THRUST, { y: 7, lean: 16, twist: -6, handF: [11, 11, 6], weapon: 110, phase: 0.85, wind: 0.4, lift: 0.3, face: 'smirk', fx: { rune: 0.5, extra: fireball(BURST, 1, 0.85, 22, 1) } }),
-  settle(pose(THRUST, { weapon: -160, yaw: -20 }), 0.6, { phase: 0.95, fx: { rune: 0.4, extra: flames(0.5, 47) } }),
-  settle(pose(THRUST, { weapon: -140, yaw: -24 }), 0.9, { phase: 1.05, fx: { rune: 0.4, extra: flames(0.5, 48) } }),
+  // Drawn back: the blade pulled right back level by his hip, point ahead, the left hand aiming.
+  fromReady(pose(S, { x: -8, y: 11, lean: 4, twist: 46, head: 4, look: -20, footF: [10, 0, 5.6], footB: [-19, 0, 5.4], handF: [-13, 10, 11], weapon: -266, roll: 0, yaw: -6, big: 1.12, handB: [15, 4, 1], face: 'grit', wind: 0.3, lift: 0.2, fx: { rune: 1, extra: flames(1.2, 41) } }), 0.78, { weapon: -260, big: 1.1 }),
+  // The thrust: a ball of fire bursting from the point, swelling.
+  pose(THRUST, { phase: 0.15, fx: { rune: 1, dust: 1.1, speed: 0.8, impact: 1.3, extra: both(flames(1, 42), fireball(BURST, 0.4, 0, 34, 0.1, 1)) } }),
+  pose(THRUST, { x: 13, y: 14, lean: 32, phase: 0.3, wind: 1.1, lift: 0.3, fx: { rune: 1, dust: 0.6, extra: both(flames(0.9, 43), fireball(BURST, 0.8, 0, 34, 0.2, 2)) } }),
+  // The blast throws him back on his heels.
+  pose(THRUST, { x: 11, y: 13, lean: 25, phase: 0.45, wind: 1.2, lift: 0.6, fx: { rune: 1, extra: both(flames(0.8, 44), fireball(BURST, 1, 0, 34, 0.45, 3)) } }),
+  pose(THRUST, { x: 10, y: 12, lean: 21, big: 1.2, phase: 0.6, wind: 0.9, lift: 0.6, face: 'grit', fx: { rune: 0.8, extra: both(flames(0.7, 45), fireball(BURST, 1, 0.3, 34, 0.7, 4)) } }),
+  pose(THRUST, { x: 9, y: 11, lean: 19, twist: -22, footF: [28, 0, 6], handF: [17, 8, 4], big: 1.12, phase: 0.75, wind: 0.6, lift: 0.5, face: 'smirk', fx: { rune: 0.6, extra: both(flames(0.6, 46), fireball(BURST, 1, 0.6, 34, 0.9, 5)) } }),
+  pose(THRUST, { x: 7, y: 9, lean: 17, twist: -10, footF: [23, 0, 5.8], handF: [12, 11, 6], weapon: 110, big: 1.05, phase: 0.85, wind: 0.4, lift: 0.35, face: 'smirk', fx: { rune: 0.5, extra: fireball(BURST, 1, 0.85, 34, 1, 6) } }),
+  settle(pose(THRUST, { weapon: -160, yaw: -20 }), 0.6, { big: 1, phase: 0.95, fx: { rune: 0.4, extra: flames(0.5, 47) } }),
+  settle(pose(THRUST, { weapon: -140, yaw: -24 }), 0.9, { big: 1, phase: 1.05, fx: { rune: 0.4, extra: flames(0.5, 48) } }),
 ];
 
 // ── Kindle ───────────────────────────────────────────────────────────────────────────────────

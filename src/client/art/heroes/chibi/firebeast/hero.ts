@@ -62,9 +62,9 @@ for (const [clip, poses] of Object.entries(MOVES) as [ChibiClip, readonly ChibiP
 /**
  * Frames, each fitted round everything any of its clips paints with at least five pixels to spare
  * (the canvas is painted whole for every frame, so a tight one paints faster): side on there is
- * room ahead of it for its slashes and the gout of fire from its jaws and behind for its tail;
- * toward the viewer, room either side for the crescents of its strikes opened round its body and
- * below for the shockwaves rolling toward the viewer; all are tall enough for the column of fire
+ * room ahead of it for the gashes its claws tear (about 120 px) and the gout of fire from its jaws
+ * and behind for its tail; toward and away from the viewer, room either side for those gashes swept
+ * round its body and below for where they rake down past its feet; all are tall enough for the column of fire
  * it emerges from and collapses into (as tall in tiles as the one the Warden's `ult` ends on, about
  * 3.6 tiles side on and toward the viewer, 3.2 away). It stands about 113 px tall to the tips of
  * its mane: 2.56 tiles in game, a head taller than the heroes.
@@ -74,9 +74,9 @@ export const FIREBEAST_HERO: ChibiHero = chibiHero(
   POSES,
   TIMING,
   {
-    side: { w: 222, h: 214, ax: 80, ay: 161 },
-    front: { w: 240, h: 228, ax: 120, ay: 164 },
-    back: { w: 190, h: 176, ax: 96, ay: 145 },
+    side: { w: 210, h: 234, ax: 82, ay: 162 },
+    front: { w: 230, h: 266, ax: 114, ay: 165 },
+    back: { w: 218, h: 244, ax: 116, ay: 160 },
   },
   2.56 / 113,
   113,
