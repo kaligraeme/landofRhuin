@@ -472,16 +472,16 @@ burn crimson with a violet edge (`heroes/chibi/darkKnight/`):
 | `idle` | 8 | Breathing, the greatsword on his shoulder, the coat swaying |
 | `battle` | 8 | A low, wide guard, the blade held forward and across, bouncing |
 | `move` | 8 | A sprint, the blade trailing low behind him, the coat and his spikes streaming |
-| `atk1` | 7 | Heavy Slash: a heavy diagonal cut from high behind his shoulder |
-| `atk2` | 8 | Spinning Slash: a full turn on one foot, the greatsword held out level, its trail a ring round him |
-| `atk3` | 9 | Kick-Slash: the boot driven out straight at chest height with a flash at its toe, then a rising cut out of the kick's turn |
-| `atk4` | 8 | Cross Slash: two diagonal cuts, one each way, that leave an X of light hanging in front |
-| `atk5` | 8 | Guillotine: the sword hoisted upright in a hop, then dropped dead straight down in a slab of light, with a shockwave |
+| `atk1` | 7 | Heavy Slash: a heavy diagonal cut from high behind his shoulder, a great crescent coming over the top with it |
+| `atk2` | 8 | Spinning Slash: a full turn on one foot, the greatsword held out level, a broad band of light sweeping all the way round him |
+| `atk3` | 9 | Kick-Slash: the boot driven out high and straight, a pale spearhead and a ring bursting off it, then a wide rising crescent out of the kick's turn |
+| `atk4` | 8 | Cross Slash: two diagonal cuts, one each way, that leave an X of light taller than he is hanging in front |
+| `atk5` | 8 | Guillotine: the sword towering overhead in a leap, then dropped dead straight down in a slab of light twice his height, with a shockwave and a crown of shards |
 | `special` | 5 | Parry: the blade up across his body, a clang, sparks, a braced skid |
 | `q` | 8 | Stalwart Charge: a shoulder-first dash with crimson afterimages and a skidding stop |
 | `e` | 10 | Eclipse: a full turn with the blade held out level inside a ring of steel |
 | `r` | 10 | Drain: the blade plunged into the ground, wisps of stolen life drawn into him |
-| `ult` | 16 | Ruination: a mist of blood, a leap, four blows as he falls and a ground slam |
+| `ult` | 16 | Ruination: a mist of blood, a leap, four blows as he falls, each crescent larger than the last, and a ground slam |
 | `cast` | 8 | A roar, the blade thrown high, an aura burst over a rune circle |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the coat flicked forward; on one knee leaning on the planted blade, panting; a stagger, onto his knees and onto his back; the blade twirled overhead, then rested on his shoulder with a smirk |
 
@@ -498,16 +498,16 @@ is gold and white with a pale blue edge (`heroes/chibi/guardian/`):
 | `idle` | 8 | Upright, the sword hanging point down, the shield resting point down by her foot, the cape and her tail swaying |
 | `battle` | 8 | On guard behind the shield, its face to you, the sword cocked high over her shoulder to cut over its rim |
 | `move` | 8 | A sprint, the shield carried forward, the sword trailing low behind her, the cape streaming |
-| `atk1` | 7 | Oath Slash: a diagonal cut over the shield's rim |
-| `atk2` | 7 | Rising Edge: a backhand from a low crouch up the same line, ending tall with the sword high |
-| `atk3` | 7 | Shield Bash: a lunge with the whole body behind the shield, light bursting off its face |
-| `atk4` | 8 | Halo Sweep: a full turn with the sword level at the waist, its trail closing into a halo that spreads and fades |
-| `atk5` | 9 | Dawnfall: light gathers on the raised sword, then it comes down in a half sun of rays and a fan of light along the floor |
+| `atk1` | 7 | Oath Slash: a diagonal cut over the shield's rim out of a deep lunge, a great crescent coming down with it |
+| `atk2` | 7 | Rising Edge: a backhand from a low crouch up the same line, its crescent taller than she is, ending with the sword high |
+| `atk3` | 7 | Shield Bash: hurled in behind the shield, light bursting off its face and waves in the shield's own shape flying ahead |
+| `atk4` | 8 | Halo Sweep: a full turn with sword and shield flung out level, a very broad arc closing into a thick gold halo with sun rays pointing in |
+| `atk5` | 9 | Dawnfall: a leap with the sword blazing behind her head, then a towering moon of light falling with it into a half sun of rays and a wide fan along the floor |
 | `special` | 6 | Aegis: the shield swung up square before her and set, a gold glint running down its face |
 | `q` | 8 | Flash: a dash shield first in a flash of light, gold afterimages, a skid and a braced stop |
 | `e` | 10 | Mend: the sword raised point up before her face, eyes closed, a column of gold light pouring down on her |
 | `r` | 10 | Shield's Up!: a dome of gold hexagons rises over her and holds, then breaks outward in gold shards |
-| `ult` | 14 | Luminaire: light gathers on the raised sword, then rays of light burst out all round her and flood the floor |
+| `ult` | 14 | Luminaire: light gathers on the raised sword, then long tapering rays burst out all round her and flood the floor far and wide |
 | `cast` | 8 | The sword's flat struck on the shield's rim with a ring of light, then raised high, rays off its point |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the shield arm flung wide; on one knee behind the shield planted on its point; a stagger and a fall onto her back, the shield flat beside her; the sword wheeled round and raised beside her head with a glint and a smile |
 
@@ -547,12 +547,12 @@ are gold runes, violet lightning and green-gold healing light (`heroes/chibi/spe
 | `idle` | 8 | At ease, weight on her back foot, the sword hanging point down, a blink and a little twirl of the wand |
 | `battle` | 8 | A light fencer's guard side on: the sword up and forward, the wand low and ahead with its crystal pulsing, bouncing on her toes |
 | `move` | 8 | A quick, light sprint, the sword trailing low behind her and the wand held ahead, the hair streaming and swinging |
-| `atk1`, `atk2`, `atk3` | 7, 7, 9 | A diagonal cut from high behind her shoulder; a flat backhand sweep from a coil; then the wand charges the blade and a lunging sweep throws a crescent wave of violet force |
+| `atk1`, `atk2`, `atk3` | 7, 7, 9 | A fencer's lunge under a great violet crescent; a flat backhand sweep from a coil, its arc nearly all the way round her; then the wand charges the blade and a lunging sweep throws a crescent wave of violet force near as tall as she is |
 | `special` | 7 | Runic Ward: the wand raised ahead of her face drawing a circle of light, a ring of her own gold runes spinning up round her and closing over her as a dome |
-| `q` | 8 | Spellblade Rush: coiled low, then a dash with the point thrust ahead, violet afterimages and streaks of speed, a braced skid |
+| `q` | 8 | Spellblade Rush: coiled low, then a low dash with the point thrust ahead, driving a long spear of light, violet afterimages and streaks of speed, a braced skid |
 | `e` | 8 | Arc Lightning: the wand drawn back by her shoulder, then thrust ahead as lightning crackles from its crystal |
 | `r` | 10 | Lifebinding Sigil: the sword driven point down into the floor; a green-gold rosette blooms round her and petals of light spiral up |
-| `ult` | 14 | Astral Cleave: the sword raised high while the wand pours light into it and a great translucent blade grows from its point, then a two-handed cleave and a rift of light running on the way she faces |
+| `ult` | 14 | Astral Cleave: the sword raised high while the wand pours light into it and a translucent blade half as long again as she is tall grows from its point, then a two-handed cleave in a starlit arc and a wide rift of light and crystal running on the way she faces |
 | `cast` | 8 | The wand twirled in an arc of light and flung up high in a flourish, a quick spell circle and sparkles spiralling up |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the coat and cape flicked forward; on one knee by the planted sword, the wand hand on her chest; a stagger and a crumple onto her back, the hair fanned out over the floor; the sword held out high to her right, a hand on her hip and a wink |
 
@@ -625,16 +625,16 @@ and a white-hot core (`heroes/chibi/dragoon/`):
 | `idle` | 8 | The lance shouldered, sloping up and back past his head, a thumb in his belt, sparks drifting off the point |
 | `battle` | 8 | A low, bladed spear stance, left foot and hand leading, the point forward and up, bouncing on his toes |
 | `move` | 8 | A sprint, the lance carried low at his hip with its point trailing, the cape and ponytail streaming |
-| `atk1` | 7 | Lance Thrust: a quick low jab from the hip |
-| `atk2` | 8 | Rising Talon: the lance's head swept up from the floor to high in front, its trail hooked like a claw |
-| `atk3` | 8 | Haft Sweep: the lance held long and swung level round the front, a thin flat fan of light under it |
-| `atk4` | 10 | Fang Flurry: three quick thrusts, high, low and between, each leaving a fang of light |
-| `atk5` | 10 | Wyrmfall: a low leap with the lance overhead, then driven into the floor, a ridge of violet shards breaking out along the line ahead |
-| `special` | 7 | Sweeping Strike: the lance swung round low and wide, a level violet arc and a gust |
-| `q` | 8 | Piercing Thrust: drawn far back while the point gathers its glow, then a deep lunge and a long spiral of violet energy |
-| `e` | 11 | Vault Strike, the dragoon's jump: a crouch, a launch straight up and out of the frame, then a dive back point first with the cape spread like wings, landing in a burst of rays and a ring |
-| `r` | 10 | Whirling Lance: two fast turns with the haft held level, a violet ring round him |
-| `ult` | 12 | Skewer: the lance couched, a charge in long bounding strides with violet echoes behind him and a spearhead of light at the point, a great burst and a skidding stop |
+| `atk1` | 7 | Lance Thrust: a deep, quick lunge from the hip, a spearhead of light and two rings at the point |
+| `atk2` | 8 | Rising Talon: wound right round, then the lance's head raked up from the floor to high in front in three claws of light |
+| `atk3` | 8 | Haft Sweep: the lance held long and swung level round the front, a wide ribbed fan of light under it |
+| `atk4` | 10 | Fang Flurry: three quick thrusts, high, low and between, each leaving a longer and wider fang of light than the last |
+| `atk5` | 10 | Wyrmfall: a towering leap with the lance overhead, then driven into the floor, a ridge of tall violet shards breaking out along the line ahead |
+| `special` | 7 | Sweeping Strike: the lance swung round low and wide, a broad level crescent and a gust |
+| `q` | 8 | Piercing Thrust: drawn far back while the point gathers its glow, then a deep lunge behind a broad spearhead of light, five rings opening round it |
+| `e` | 11 | Vault Strike, the dragoon's jump: a crouch, a launch straight up and out of the frame, then a dive back point first with the cape spread like wings, landing in a burst of rays, a ring and a crown of shards |
+| `r` | 10 | Whirling Lance: two fast turns with the haft held level, a very broad violet band sweeping round him and a slimmer one chasing it |
+| `ult` | 12 | Skewer: the lance couched, a charge in long bounding strides inside a giant spearhead of light with violet echoes behind him, a great burst and a skidding stop |
 | `cast` | 8 | The lance spun once round his hips and planted upright, a flare of violet rays |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the lance jerked up and back; on one knee leaning on the planted lance; a fall, the lance clattering down and the cape spilling; the lance twirled in a violet wheel and planted, a hip cocked and a grin |
 
@@ -651,16 +651,16 @@ whirlwind (`heroes/chibi/blademaster/`):
 | `idle` | 8 | A hip cocked, one sabre resting on her shoulder and the other held reversed along her forearm |
 | `battle` | 8 | Low and coiled like a cat about to spring, one sabre forward at eye height, the other reversed and low |
 | `move` | 8 | A fast, low sprint, both sabres trailing back from her hips like wings |
-| `atk1` | 7 | Sabre Slash: a cut ripped down across her body |
-| `atk2` | 7 | Backhand Slash: the other blade's rising reverse answer |
-| `atk3` | 7 | Scissor Slash: both blades flung wide, then snapped shut across each other in front |
-| `atk4` | 8 | Cyclone Slash: one full turn with both blades out level, their trails making a ring |
-| `atk5` | 10 | Twin Moons: both blades raised, then brought down together, each leaving a tall crescent |
-| `special` | 7 | Rising Slash: a deep crouch, then both sabres ripped up in rising crimson arcs as she springs off the floor |
-| `q` | 10 | Whirlwind: two full turns with both blades level inside bands of violet-blue wind |
-| `e` | 8 | Blademaster's Lunge: a lunge so low her body is nearly level, crimson afterimages behind her, the blades whipped forward in a scissor as she skids to a stop |
-| `r` | 10 | Executioner: both blades crossed high, a hop, then a giant crimson X slammed down through the floor |
-| `ult` | 14 | Cataclysm Blades: a huge violet-blue funnel of wind gathers round her, then a ruinous spin inside it, crimson slash marks cut all round her |
+| `atk1` | 7 | Sabre Slash: a cut ripped down across her body in a deep lunge, a giant crescent going over the top to the floor |
+| `atk2` | 7 | Backhand Slash: the other blade's rising reverse answer, its giant crescent coming from below |
+| `atk3` | 7 | Scissor Slash: both blades flung wide, then snapped shut across each other in front, two broad level moons closing with them |
+| `atk4` | 8 | Cyclone Slash: one full turn with both blades out level, two vast crimson arcs chasing each other round her |
+| `atk5` | 10 | Twin Moons: both blades raised, then brought down together, each leaving a standing moon twice her height |
+| `special` | 7 | Rising Slash: a deep crouch, then both sabres ripped up in giant rising crescents, like wings, as she springs off the floor |
+| `q` | 10 | Whirlwind: two full turns with both blades level, two very broad bands of wind, violet-blue and rose, sweeping right round her |
+| `e` | 8 | Blademaster's Lunge: a lunge so low her body is nearly level, a giant spearhead of light before her and crimson afterimages behind, a broad level cut as she skids to a stop |
+| `r` | 10 | Executioner: both blades crossed high, a leap, then a towering crimson X slammed down through the floor |
+| `ult` | 14 | Cataclysm Blades: a huge violet-blue funnel of wind gathers round her, then a ruinous spin, a crimson ring and a ring of wind tipped against each other round her, slash marks cut all round and a shock rolling out over the floor |
 | `cast` | 8 | The blades crossed under her chin, a crimson flare climbing her body from a sigil on the floor |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, both blades flung out; on one knee, one sabre planted ahead, the other held back ready; a fall onto her back, both sabres clattering down; both blades twirled, then crossed behind her back with a smirk and a wink |
 
@@ -679,14 +679,14 @@ a gold edge and a white-hot heart, his blasts ringed in pale violet shock, his b
 | `idle` | 8 | Weight on his back foot, the sword hanging at his side, a fist on his hip and a smirk, embers rising off the blade |
 | `battle` | 8 | A low, forward-leaning crouch, always about to spring, the blade trailing low behind him, its edge glowing |
 | `move` | 8 | A sprint, leaning hard, the blade trailing low, the coat streaming |
-| `atk1` | 7 | Ember Slash: a rising slash in a blazing arc |
-| `atk2` | 7 | Searing Cut: a downward diagonal cut |
-| `atk3` | 7 | Flare Thrust: a long, low lunge, a lance of fire running on past the point |
-| `atk4` | 9 | Ring of Fire: a fast full turn with the blade low, the fire it draws closing into a ring of standing flames |
-| `atk5` | 9 | Pyre Drop: a short hop with the sword overhead, then a drop that bursts into a fan of tall flames in front |
-| `special` | 7 | Blazing Crescent: a rising slash that throws a crescent of flame off the blade's edge |
-| `q` | 8 | Flashfire: a low dash in place, afterimages in his fire and a lane of fire on the floor, a skid in a spray of embers |
-| `e` | 9 | Inferno Burst: the blade thrust ahead, a fireball blooming at its point with a pale violet shock ring |
+| `atk1` | 7 | Ember Slash: a rising slash out of a deep coil, a great crescent of living fire under and ahead of him |
+| `atk2` | 7 | Searing Cut: a downward diagonal cut into a deep lunge, a broader crescent of fire falling with it |
+| `atk3` | 7 | Flare Thrust: a very long, low lunge, a jet of fire bursting on past the point through a ring of fire |
+| `atk4` | 9 | Ring of Fire: a fast full turn with the blade low, the broad band of fire it draws closing into a ring of tall standing flames |
+| `atk5` | 9 | Pyre Drop: a hop with the sword far behind his head, then a towering crescent falling into a blaze of seven tall fires in front |
+| `special` | 7 | Blazing Crescent: a rising slash that throws a crescent of flame taller than he is off the blade's edge |
+| `q` | 8 | Flashfire: a low dash in place, a bow wave of fire before him, afterimages in his fire and a lane of fire on the floor, a skid in a spray of embers |
+| `e` | 9 | Inferno Burst: the blade thrust ahead, a whirling ball of flame blooming at its point with a pale violet shock ring |
 | `r` | 10 | Kindle: fists clenched, then thrown upright in a gold starburst of rays, his hair and coat lifting in the heat |
 | `ult` | 10 | Firebeast: fire rises from a ring at his feet up his body as he roars, engulfing him in a pillar of flame |
 | `cast` | 8 | A hand raised high, a flare of fire in it ringed with green light of healing |
@@ -704,7 +704,7 @@ claw chain, `ult` and `cast`; the rest exist as every chibi's must:
 | Clip | Frames | The Firebeast |
 | --- | --- | --- |
 | `idle`, `battle`, `move` | 8, 8, 8 | Hunched and breathing fire between breaths; a low crouched snarl, both claws up; a loping run on two legs, the mane and tail streaming |
-| `atk1`, `atk2`, `atk3` | 7, 7, 9 | The claw chain: a raking claw down across in front; a rising backhand scooped up from the floor; rearing up, then a lunging maul of both claws into the floor, fire bursting up with a pale violet shock ring |
+| `atk1`, `atk2`, `atk3` | 7, 7, 9 | The claw chain, each blow tearing great gashes of fire through the air, one for each claw: a raking claw down across in front; a rising backhand scooped up from the floor; rearing up, then a lunging maul of both claws into the floor, fire bursting up with a pale violet shock ring |
 | `ult` | 7 | It emerges: the column of fire the Warden's `ult` ended on bursts open round it as it roars, arms flung wide |
 | `cast` | 8 | It collapses back into flame, curling down into the same column, which hides it as the Warden returns |
 | `special`, `q`, `e`, `r` | 6, 8, 8, 8 | A roar breathing a gout of fire; a pounce in fiery afterimages; both fists hammered into the floor; a flexing roar in a gold starburst |
