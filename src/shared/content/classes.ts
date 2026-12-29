@@ -54,6 +54,14 @@ export type Effect =
   | { kind: 'knockback'; distance: number }
   | { kind: 'pull'; distance: number }
   | { kind: 'stun'; duration: number }
+  /** Throws the foes it strikes into the air, where they are helpless. Bosses and foes no stun holds stay on the ground: a boss's stagger builds instead. */
+  | { kind: 'knockup'; duration: number }
+  /**
+   * Gives back what the user's parry kept off them (StatusDef.absorb): this share of all of it to
+   * every foe struck. No crit and no bonus to the user's damage raises it; what a foe takes more or
+   * less of still counts. A parry that kept nothing off deals nothing.
+   */
+  | { kind: 'reprisal'; pct: number }
   | { kind: 'taunt' }
   /** Extra aggro on every enemy struck, on top of what the damage builds. */
   | { kind: 'aggro'; amount: number }
@@ -81,8 +89,20 @@ export interface SkillDef {
   cooldown: number;
   mp: number;
   stamina: number;
-  /** Seconds the user stands still winding up before it fires. Moving cancels it. */
+  /** Seconds the user stands still winding up before it fires. Moving cancels it, unless it is a `commit`. */
   windup: number;
+  /**
+   * The wind-up is part of the move. The user cannot walk or use anything else until it is over, and
+   * haste does not shorten it; walking does not cancel it. A dodge roll breaks out of it, and so do a
+   * stun and a fall: the skill is lost. It is paid for at the press, its cooldown and its Gleam too.
+   */
+  commit?: boolean;
+  /** Statuses the user has for exactly as long as the wind-up lasts, however it ends. */
+  during?: { status: string }[];
+  /** It goes off toward where the user aims as the wind-up ends, not where they aimed at the press. */
+  liveAim?: boolean;
+  /** How many tiles into the air the user goes during the wind-up (only drawn). */
+  aloft?: number;
   delivery: Delivery;
   effects: Effect[];
   /** The user spins, weapon out: its blow shows as a sweep all the way round rather than a blast. */
@@ -234,20 +254,20 @@ const tgBasic = combo('tank_greatsword', 350, [
 ]);
 const tgSkills: WeaponDef['skills'] = [
   def({
-    id: 'parry', name: 'Parry', glyph: '⟋', hue: 215, slot: 'special', cooldown: 7, description: 'Raise your blade for 1s: 75% less damage taken.', effects: [{ kind: 'status', status: 'parry', duration: 1, to: 'self' }],
-    gleam: { plate: 'BREAK', text: 'The parry rocks every foe within 4 tiles: a 1s stun, and it builds a boss’s stagger.', delivery: { kind: 'self', radius: 4 }, effects: [{ kind: 'stun', duration: 1 }, { kind: 'stagger', amount: 15 }] },
+    id: 'parry', name: 'Parry', glyph: '⟋', hue: 215, slot: 'special', cooldown: 12, windup: 3, commit: true, liveAim: true, during: [{ status: 'parry' }], aggro: 1.5, delivery: sweep(4.5, 180), description: 'Plant your feet and parry for 3s: you take only 10% of all damage. Then a great slash over your shoulder, toward your aim as it is by then: every foe in a wide sweep 4.5 tiles ahead takes damage equal to everything the parry kept off you, each of them all of it. A dodge roll breaks the parry off, and the slash is lost.', effects: [{ kind: 'reprisal', pct: 1 }],
+    gleam: { plate: 'BREAK', text: 'The slash also stuns every foe it strikes for 1.5s, and builds a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }, { kind: 'stagger', amount: 15 }] },
   }),
   def({
-    id: 'stalwartCharge', name: 'Stalwart Charge', glyph: '⇶', hue: 265, slot: 'q', cooldown: 10, iframes: 0.2, aggro: 3, delivery: { kind: 'dash', distance: 7, width: 2.6 }, description: 'Charge 7 tiles, crashing through every foe in your path: potency 260, a 0.5s stun and a great deal of aggro. You take 35% less damage for 5s.', effects: [dmg(260), { kind: 'stun', duration: 0.5 }, { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 15 }, { kind: 'status', status: 'stalwart', duration: 5, to: 'self' }],
-    gleam: { plate: 'STUN', text: 'The stun lasts 1.5s instead of 0.5s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
+    id: 'gravebreaker', name: 'Gravebreaker', glyph: '⇓', hue: 285, slot: 'q', cooldown: 9, windup: 0.6, commit: true, during: [{ status: 'aloft' }], aloft: 3, aggro: 3, delivery: { kind: 'self', radius: 4.5 }, description: 'Leap high into the air, where nothing can touch you, and come down blade first 0.6s later: potency 300 to every foe within 4.5 tiles, and they are thrown into the air, helpless, for 1s. Builds a great deal of aggro.', effects: [dmg(300), { kind: 'knockup', duration: 1 }, { kind: 'stagger', amount: 20 }],
+    gleam: { plate: 'GATHER', text: 'Reaches 7 tiles instead of 4.5 and drags the foes it lifts up to 5 tiles toward you.', delivery: { kind: 'self', radius: 7 }, effects: [{ kind: 'pull', distance: 5 }] },
   }),
   def({
-    id: 'eclipse', name: 'Eclipse', glyph: '◐', hue: 270, slot: 'e', cooldown: 8, aggro: 1.5, spin: true, delivery: { kind: 'self', radius: 4.8 }, description: 'Swing the greatsword all the way around you: potency 305 to every foe within 4.8 tiles, and they are slowed for 5s.', effects: [dmg(305), { kind: 'status', status: 'slow', duration: 5, to: 'hit' }],
-    gleam: { plate: 'GATHER', text: 'Reaches 7 tiles instead of 4.8 and drags the foes it strikes up to 5 tiles toward you.', delivery: { kind: 'self', radius: 7 }, effects: [{ kind: 'pull', distance: 5 }] },
+    id: 'dreadLeap', name: 'Dread Leap', glyph: '⤵', hue: 265, slot: 'e', cooldown: 8, iframes: 0.3, aggro: 1.5, delivery: { kind: 'leap', range: 8, radius: 3 }, description: 'Leap up to 8 tiles to your aim and crash down among your foes: potency 240 to everything within 3 tiles of where you land, and a great deal of aggro.', effects: [dmg(240), { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 10 }],
+    gleam: { plate: 'STUN', text: 'Stuns the foes where you land for 1.5s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({
-    id: 'drain', name: 'Drain', glyph: '♆', hue: 300, slot: 'r', cooldown: 12, aggro: 1.5, delivery: { kind: 'self', radius: 5 }, description: 'Tear the life out of every foe within 5 tiles: potency 280, and you heal for 60% of the damage dealt.', effects: [dmg(280), { kind: 'drain', pct: 0.6 }],
-    gleam: { plate: 'LIFE', text: 'Heals you for 120% of the damage dealt instead of 60%.', effects: [{ kind: 'drain', pct: 1.2 }] },
+    id: 'deathless', name: 'Deathless', glyph: '♆', hue: 345, slot: 'r', cooldown: 45, description: 'Refuse to die: for 5s no monster can hurt you, and your attacks deal 50% more damage. The slash of a Parry gives back what it kept off you and no more.', effects: [{ kind: 'status', status: 'deathless', duration: 5, to: 'self' }],
+    gleam: { plate: 'POWER', text: 'Your attacks deal 75% more damage instead of 50% for those 5s.', effects: [{ kind: 'status', status: 'unbound', duration: 5, to: 'self' }] },
   }),
   def({ id: 'ruination', name: 'Ruination', glyph: '☄', hue: 285, slot: 'ult', cooldown: 45, hpCost: 0.5, aggro: 1.5, delivery: { kind: 'ground', radius: 6, range: 10, delay: 0.4, repeat: 4, every: 0.3 }, description: 'Ultimate. Sacrifice 50% of your maximum health to rain four massive strikes on your aim: potency 825 each to every foe within 6 tiles.', effects: [dmg(825), { kind: 'stagger', amount: 25 }] }),
 ];
@@ -262,20 +282,20 @@ const ssBasic = combo('sword_shield', 48, [
 ]);
 const ssSkills: WeaponDef['skills'] = [
   def({
-    id: 'aegis', name: 'Aegis', glyph: '◈', hue: 48, slot: 'special', cooldown: 8, description: 'Raise your shield for 2s: 60% less damage taken.', effects: [{ kind: 'status', status: 'aegis', duration: 2, to: 'self' }],
+    id: 'flash', name: 'Flash', glyph: '✧', hue: 52, slot: 'special', cooldown: 12, delivery: { kind: 'self', radius: 8, sight: true }, description: 'Raise your blade in a blaze of blinding light. For 6s every foe in sight within 8 tiles is slowed, and 40% of the blows and shots it aims miss (20% for a boss). It draws those in the fight to you.', effects: [{ kind: 'status', status: 'slow', duration: 6, to: 'hit' }, { kind: 'status', status: 'blinded', duration: 6, to: 'hit' }, { kind: 'aggro', amount: 2500 }],
+    gleam: { plate: 'DAZZLE', text: 'Dazzles them too, bosses as well: they deal 10% less damage for 6s.', effects: [{ kind: 'status', status: 'dazzled', duration: 6, to: 'hit' }] },
+  }),
+  def({
+    id: 'dawnbreak', name: 'Dawnbreak', glyph: '✹', hue: 45, slot: 'q', cooldown: 9, aggro: 3, delivery: { kind: 'self', radius: 4.5 }, description: 'Drive your sword into the ground and light bursts out around you: potency 280 to every foe within 4.5 tiles and a 1s stun. Builds a great deal of aggro.', effects: [dmg(280), { kind: 'stun', duration: 1 }, { kind: 'stagger', amount: 20 }],
+    gleam: { plate: 'STUN', text: 'The stun lasts 2s instead of 1s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 2 }] },
+  }),
+  def({
+    id: 'dawnglide', name: 'Dawnglide', glyph: '⇝', hue: 48, slot: 'e', cooldown: 8, iframes: 0.25, aggro: 1.5, delivery: { kind: 'dash', distance: 8, width: 2.4 }, description: 'Glide 8 tiles on a wake of light, through every foe in your path: potency 230 to each, and a great deal of aggro.', effects: [dmg(230), { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 10 }],
     gleam: { plate: 'SHIELD', text: `Everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles gains a barrier of 6% of their max HP.`, effects: [{ kind: 'barrier', pct: 0.06, to: 'allies' }] },
   }),
   def({
-    id: 'flash', name: 'Flash', glyph: '✧', hue: 52, slot: 'q', cooldown: 10, iframes: 0.2, aggro: 3, delivery: { kind: 'dash', distance: 7, width: 2.6 }, description: 'Charge 7 tiles in a flash of light: potency 235 to every foe in your path, a 0.5s stun and a great deal of aggro. You take 35% less damage for 5s.', effects: [dmg(235), { kind: 'stun', duration: 0.5 }, { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 15 }, { kind: 'status', status: 'radiantGuard', duration: 5, to: 'self' }],
-    gleam: { plate: 'DAZZLE', text: 'Dazzles every foe it strikes, bosses too: they deal 10% less damage for 5s.', effects: [{ kind: 'status', status: 'dazzled', duration: 5, to: 'hit' }] },
-  }),
-  def({
-    id: 'mend', name: 'Mend', glyph: '✚', hue: 55, slot: 'e', cooldown: 15, delivery: { kind: 'self', radius: 10 }, description: 'Mend your own wounds: restore 18% of your maximum health. The light draws every foe in the fight within 10 tiles to you.', effects: [{ kind: 'healPct', pct: 0.18, to: 'self' }, { kind: 'aggro', amount: 2500 }],
-    gleam: { plate: 'HEAL', text: `Everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles is healed for 10% of their max HP too.`, effects: [{ kind: 'healPct', pct: 0.1, to: 'allies' }] },
-  }),
-  def({
-    id: 'shieldsUp', name: 'Shield’s Up!', glyph: '⛉', hue: 45, slot: 'r', cooldown: 16, description: 'Brace behind your shield for 3s: it blocks all damage, then bursts, striking every foe within 5 tiles for 30% of what it absorbed.', effects: [{ kind: 'status', status: 'shieldsUp', duration: 3, to: 'self' }],
-    gleam: { plate: 'GATHER', text: 'As the shield goes up, foes within 7 tiles are dragged up to 5 tiles toward you, into the burst, and it builds a boss’s stagger.', delivery: { kind: 'self', radius: 7 }, effects: [{ kind: 'pull', distance: 5 }, { kind: 'stagger', amount: 20 }] },
+    id: 'shieldsUp', name: 'Shield’s Up!', glyph: '⛉', hue: 45, slot: 'r', cooldown: 45, description: 'Raise your shield over the whole line: for 5s no monster can hurt you, and every ally within 8 tiles of you takes 50% less damage for as long as they stay there.', effects: [{ kind: 'status', status: 'shieldsUp', duration: 5, to: 'self' }],
+    gleam: { plate: 'HEAL', text: `Everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles is healed for 10% of their max HP as it goes up.`, effects: [{ kind: 'healPct', pct: 0.1, to: 'allies' }] },
   }),
   def({ id: 'luminaire', name: 'Luminaire', glyph: '☀', hue: 50, slot: 'ult', cooldown: 50, windup: 0.6, aggro: 1.5, delivery: { kind: 'self', radius: 30, sight: true }, description: 'Ultimate. Flood the whole battlefield with light: potency 1295 to every enemy in sight.', effects: [dmg(1295), { kind: 'stagger', amount: 50 }] }),
 ];
@@ -442,7 +462,8 @@ const GLEAMED: Record<string, SkillDef> = Object.fromEntries(
     const g = s.gleam;
     if (!g) return [];
     // A Gleam is spent as the skill goes off: one that wound up first could lose it to a step aside.
-    if (s.windup > 0 && !g.instant) throw new Error(`${s.id} winds up, so its Gleam must make it instant`);
+    // A committed wind-up takes it at the press and holds it (PlayerCast.lit).
+    if (s.windup > 0 && !g.instant && !s.commit) throw new Error(`${s.id} winds up, so its Gleam must make it instant`);
     const more = g.effects ?? [];
     const effects = [...s.effects.map((e) => more.find((m) => sameEffect(m, e)) ?? e), ...more.filter((m) => !s.effects.some((e) => sameEffect(m, e)))];
     return [[s.id, { ...s, effects, delivery: g.delivery ?? s.delivery, windup: g.instant ? 0 : s.windup }] as const];
@@ -478,8 +499,8 @@ export const FORMS: Record<string, FormDef> = {
 export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries(
   (
     [
-      { id: 'tank_greatsword', role: 'tank', name: 'Greatsword', ranged: false, reach: 1, description: 'A dark knight’s greatsword: charge into the crowd, sweep it with Eclipse, drain its life to heal, and spend your own blood on Ruination.', basic: { interval: 1.05, hits: tgBasic, combo: true }, skills: tgSkills },
-      { id: 'sword_shield', role: 'tank', name: 'Sword & Shield', ranged: false, reach: 1, description: 'A paladin’s sword and shield: flash into the fight, mend your own wounds, block everything and throw it back, and flood the field with light.', basic: { interval: 1.05, hits: ssBasic, combo: true }, skills: ssSkills },
+      { id: 'tank_greatsword', role: 'tank', name: 'Greatsword', ranged: false, reach: 1, description: 'A dark knight’s greatsword: leap into the crowd, throw it into the air, parry its blows and give them all back at once, defy death, and spend your own blood on Ruination.', basic: { interval: 1.05, hits: tgBasic, combo: true }, skills: tgSkills },
+      { id: 'sword_shield', role: 'tank', name: 'Sword & Shield', ranged: false, reach: 1, description: 'A paladin’s sword and shield: glide into the fight, blind your foes, burst the ground with light, shelter the party behind your shield, and flood the field with radiance.', basic: { interval: 1.05, hits: ssBasic, combo: true }, skills: ssSkills },
       { id: 'staff', role: 'mage', name: 'Staff', ranged: true, healer: true, reach: 9, description: 'The party’s lifeline: healing circles, a sanctuary, meteors and the power to raise the fallen.', basic: { interval: 0.55, hits: stBasic }, skills: stSkills },
       { id: 'mystic_sword', role: 'mage', name: 'Mystic Sword & Wand', ranged: false, reach: 1.2, description: 'A sword in one hand and a wand in the other: arcane slashes, lightning, wards and a healing sigil.', basic: { interval: 0.55, hits: msBasic }, skills: msSkills },
       { id: 'bow', role: 'ranger', name: 'Longbow', ranged: true, reach: 11, description: 'Long range and huge damage: charged shots, volleys, traps and a fan of arrows.', basic: { interval: 0.5, hits: bwBasic }, skills: bwSkills },

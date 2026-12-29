@@ -1,7 +1,7 @@
 /** Monster behaviour: go for whoever holds its aggro, close in, auto-attack and use abilities. */
 import { angleTo, dist, lerpAngle } from '../../shared/geometry.js';
 import { findPath, lineOfSight, moveCircle, segmentClear } from '../../shared/map.js';
-import { applyDamage, hasteMult, isStunned, outgoingDamage, speedOf } from './combat.js';
+import { applyDamage, goesWide, hasteMult, isStunned, missChance, outgoingDamage, speedOf } from './combat.js';
 import type { Instance } from './instance.js';
 import { emitAct, runBossStep, startAbility } from './mechanics.js';
 import { pickTarget } from './aggro.js';
@@ -99,6 +99,7 @@ export function updateMonster(inst: Instance, m: Monster, dt: number): void {
       emitAct(inst, m, 'atk', end);
     } else {
       inst.emit({ e: 'act', i: m.id, k: 'atk' });
+      if (goesWide(inst, missChance(m), target)) return;
       const { amount } = outgoingDamage(inst, m, m.autoPotency, false, true);
       inst.emit({ e: 'fx', k: 'slash', s: m.id, t: target.id, hue: 0 });
       applyDamage(inst, m, target, amount, { name: 'Attack' });

@@ -1,7 +1,7 @@
 /** Arrows, bolts, orbs, thrown weapons and monster shots: they fly, hit, pierce and explode. */
 import { dist } from '../../shared/geometry.js';
 import { isWalkable } from '../../shared/map.js';
-import { applyDamage, isInvulnerable, projectileImpact } from './combat.js';
+import { applyDamage, goesWide, isInvulnerable, projectileImpact } from './combat.js';
 import type { Instance } from './instance.js';
 import type { Actor, Monster, Player, Projectile } from './types.js';
 
@@ -33,6 +33,7 @@ function advance(inst: Instance, pr: Projectile, dt: number): boolean {
         inst.emit({ e: 'fx', k: 'evade', t: t.id });
         continue; // Rolled through it.
       }
+      if (pr.team === 'enemy' && goesWide(inst, pr.miss ?? 0, t)) continue; // Loosed blind: it flies on past.
       impact(inst, pr, t);
       if (!pr.pierce || pr.explode > 0) return true;
     }

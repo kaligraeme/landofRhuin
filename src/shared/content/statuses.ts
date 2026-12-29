@@ -29,11 +29,23 @@ export interface StatusDef {
   lifesteal?: number;
   /** Hidden from status bars (short technical states). */
   hidden?: boolean;
-  /** Blocks all damage; the amount blocked is kept on the applied status. */
-  block?: boolean;
-  /** When it ends, bursts on enemies within `counterRadius` tiles for this share of what it blocked. */
-  counter?: number;
-  counterRadius?: number;
+  /**
+   * Keeps this share of every blow off the bearer (0.9 leaves a tenth), after all other mitigation
+   * and before any barrier. What it has kept off so far is stored on the applied status, for the
+   * bearer's reprisal (see Effect in classes.ts).
+   */
+  absorb?: number;
+  /** Lifted off their feet: helpless as if stunned, and drawn in the air. */
+  airborne?: boolean;
+  /**
+   * The chance (0.4 is 40%) that a blow or shot the bearer, a monster, aims at a hero misses: its
+   * routine swings and shots, bolts, cleaves, a boss's attacks and tank-busters. What it lays on the
+   * ground or on the whole party never misses. `missBoss` is the chance when the bearer is a boss.
+   */
+  miss?: number;
+  missBoss?: number;
+  /** Every other living hero within `radius` tiles of the bearer has this status for as long as they stay there. */
+  aura?: { status: string; radius: number };
   /** Every foe the bearer strikes catches fire: burning of this potency for this many seconds. */
   ignite?: { potency: number; duration: number };
   /**
@@ -53,6 +65,7 @@ const list: StatusDef[] = [
   { id: 'vuln', name: 'Vulnerability Up', description: 'Struck by an avoidable attack: 25% more damage taken per stack.', glyph: '▼', color: '#ff5d5d', debuff: true, dmgTaken: 0.25, maxStacks: 4 },
   { id: 'weakness', name: 'Weakness', description: 'Recently revived: 25% less damage dealt.', glyph: '☓', color: '#b07cff', debuff: true, dmgDealt: -0.25 },
   { id: 'stun', name: 'Stunned', description: 'Unable to act or move.', glyph: '✶', color: '#ffd84a', debuff: true, stun: true },
+  { id: 'airborne', name: 'Knocked Up', description: 'Thrown into the air: unable to act or move until it comes down.', glyph: '⇡', color: '#ffc27a', debuff: true, stun: true, airborne: true },
   { id: 'slow', name: 'Slowed', description: 'Movement is 35% slower.', glyph: '◒', color: '#9aa4ff', debuff: true, speed: -0.35 },
   { id: 'staggered', name: 'Staggered', description: 'Overwhelmed by crowd control: helpless for 4s and taking 25% more damage.', glyph: '✸', color: '#ffcf4a', debuff: true, stun: true, dmgTaken: 0.25 },
   { id: 'enrage', name: 'Enraged', description: 'Deals 15% more damage and acts faster.', glyph: '☄', color: '#ff3b3b', debuff: false, dmgDealt: 0.15, haste: 0.1 },
@@ -60,13 +73,15 @@ const list: StatusDef[] = [
   { id: 'rhuinWard', name: 'Ward of Rhuin', description: 'The party has no Staff healer: 15% less damage taken, and health slowly returns in combat.', glyph: '❂', color: '#ffd98a', debuff: false, dmgTaken: -0.15, hot: true },
 
   // Tank
-  { id: 'parry', name: 'Parry', description: 'Blade raised to parry: 75% less damage taken.', glyph: '⟋', color: '#8fb8ff', debuff: false, dmgTaken: -0.75 },
-  { id: 'aegis', name: 'Aegis', description: 'Shield raised: 60% less damage taken.', glyph: '◈', color: '#ffe38a', debuff: false, dmgTaken: -0.6 },
-  { id: 'stalwart', name: 'Stalwart', description: 'Charging in: 35% less damage taken.', glyph: '⇶', color: '#b48cff', debuff: false, dmgTaken: -0.35 },
-  { id: 'radiantGuard', name: 'Radiant Guard', description: 'Wreathed in light: 35% less damage taken.', glyph: '✧', color: '#fff0a8', debuff: false, dmgTaken: -0.35 },
-  { id: 'shieldsUp', name: 'Shield’s Up!', description: 'Blocking all damage; it bursts back at nearby foes when the shield comes down.', glyph: '⛉', color: '#ffd76a', debuff: false, block: true, counter: 0.3, counterRadius: 5 },
+  { id: 'parry', name: 'Parry', description: 'Blade raised: only 10% of every blow gets through, and the slash that follows gives back the rest.', glyph: '⟋', color: '#8fb8ff', debuff: false, absorb: 0.9 },
+  { id: 'aloft', name: 'Aloft', description: 'High in the air, out of reach of everything.', glyph: '⇧', color: '#c9b3ff', debuff: false, invulnerable: true, hidden: true },
+  { id: 'deathless', name: 'Deathless', description: 'No monster can hurt the bearer, whose attacks deal 50% more damage.', glyph: '♆', color: '#e0566f', debuff: false, monsterImmune: true, dmgDealt: 0.5 },
+  { id: 'unbound', name: 'Unbound', description: 'Deathless with a gleaming blade: another 25% more damage dealt.', glyph: '✦', color: '#ff8a9c', debuff: false, dmgDealt: 0.25 },
+  { id: 'shieldsUp', name: 'Shield’s Up!', description: 'No monster can hurt the bearer, and every ally within 8 tiles takes 50% less damage.', glyph: '⛉', color: '#ffd76a', debuff: false, monsterImmune: true, aura: { status: 'sheltered', radius: 8 } },
+  { id: 'sheltered', name: 'Sheltered', description: 'Close behind the Guardian’s shield: 50% less damage taken. Stay near.', glyph: '◈', color: '#ffe38a', debuff: false, dmgTaken: -0.5 },
   { id: 'bulwark', name: 'Rallying Bulwark', description: 'Protected by the Tank’s rally: 20% less damage taken.', glyph: '⛨', color: '#9cc4ff', debuff: false, dmgTaken: -0.2 },
-  { id: 'dazzled', name: 'Dazzled', description: 'Blinded by the Guardian’s light: 10% less damage dealt.', glyph: '✷', color: '#fff3b0', debuff: true, dmgDealt: -0.1 },
+  { id: 'dazzled', name: 'Dazzled', description: 'Reeling from the Guardian’s light: 10% less damage dealt.', glyph: '✷', color: '#fff3b0', debuff: true, dmgDealt: -0.1 },
+  { id: 'blinded', name: 'Blinded', description: 'Blinded by the Guardian’s light: 40% of the blows and shots it aims at heroes miss (20% for a boss).', glyph: '⊘', color: '#fffbe0', debuff: true, miss: 0.4, missBoss: 0.2 },
 
   // Mage
   { id: 'sanctuary', name: 'Sanctuary', description: 'Restoring health over time.', glyph: '❀', color: '#8dffb0', debuff: false, hot: true },

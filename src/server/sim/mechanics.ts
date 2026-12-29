@@ -3,7 +3,7 @@ import type { AbilityDef, MobKind } from '../../shared/content/monsters.js';
 import { angleTo, dist, fromAngle, shapeHits, type Shape } from '../../shared/geometry.js';
 import { moveCircle, nearestFree } from '../../shared/map.js';
 import type { TelegraphStyle } from '../../shared/protocol.js';
-import { applyDamage, applyStatus, hasteMult, outgoingDamage } from './combat.js';
+import { applyDamage, applyStatus, goesWide, hasteMult, missChance, outgoingDamage } from './combat.js';
 import type { Instance } from './instance.js';
 import type { Monster, Player } from './types.js';
 
@@ -18,10 +18,12 @@ export function emitAct(inst: Instance, m: Monster, k: 'atk' | 'sk', end: number
 
 function hitPlayers(inst: Instance, m: Monster, shape: Shape, ability: AbilityDef, avoidable = !ability.minor): void {
   // Swings aimed at the target (routine attacks and heavy cleaves) carry the monster's full weight.
-  // A rear cleave (a tail lash) strikes away from the target, so it does not.
+  // A rear cleave (a tail lash) strikes away from the target, so it does not. Only a blow that is
+  // aimed can be aimed wide by a blinded monster: what it lays on the ground never misses.
   const focused = ability.pattern.kind === 'cleave' && !ability.pattern.rear;
   for (const p of alive(inst)) {
     if (!shapeHits(shape, p, p.radius)) continue;
+    if (focused && goesWide(inst, missChance(m), p)) continue;
     const { amount } = outgoingDamage(inst, m, ability.potency, false, focused);
     applyDamage(inst, m, p, amount, { name: ability.name, avoidable });
   }
@@ -119,7 +121,7 @@ export function startAbility(inst: Instance, m: Monster, ability: AbilityDef, ca
         const shape = inst.telegraphShape(id);
         if (!shape) return;
         for (const p of alive(inst)) {
-          if (!shapeHits(shape, p, p.radius)) continue;
+          if (!shapeHits(shape, p, p.radius) || goesWide(inst, missChance(m), p)) continue;
           // Tank-busters were built heavy already: they take only part of the focus weight, so a
           // tank who braces survives one, and anyone else who has stolen aggro does not.
           const { amount } = outgoingDamage(inst, m, ability.potency * 0.55, false, true);
@@ -230,8 +232,9 @@ export function startAbility(inst: Instance, m: Monster, ability: AbilityDef, ca
       at(() => {
         const v = inst.actor(victimId);
         if (!v || v.dead) return;
-        const { amount } = outgoingDamage(inst, m, ability.potency, false, true);
         inst.emit({ e: 'fx', k: 'proj', s: m.id, t: v.id, hue: 280 });
+        if (goesWide(inst, missChance(m), v)) return;
+        const { amount } = outgoingDamage(inst, m, ability.potency, false, true);
         applyDamage(inst, m, v, amount, { name: ability.name });
       });
       break;
@@ -249,7 +252,7 @@ export function startAbility(inst: Instance, m: Monster, ability: AbilityDef, ca
         const dir = angleTo(m, aimAt);
         m.facing = dir;
         const { amount } = outgoingDamage(inst, m, ability.potency, false, true);
-        inst.spawnProjectile({ ownerId: m.id, team: 'enemy', x: m.x + Math.cos(dir) * (m.radius + 0.2), y: m.y + Math.sin(dir) * (m.radius + 0.2), dir, speed, radius, range: 30, pierce: false, explode: 0, look: 'enemy', hue: m.mobKind === 'caster' ? 285 : m.mobKind === 'sentry' ? 200 : 30, skill: null, potency: amount, name: ability.name });
+        inst.spawnProjectile({ ownerId: m.id, team: 'enemy', x: m.x + Math.cos(dir) * (m.radius + 0.2), y: m.y + Math.sin(dir) * (m.radius + 0.2), dir, speed, radius, range: 30, pierce: false, explode: 0, look: 'enemy', hue: m.mobKind === 'caster' ? 285 : m.mobKind === 'sentry' ? 200 : 30, skill: null, potency: amount, miss: missChance(m), name: ability.name });
       });
       break;
     }

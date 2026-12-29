@@ -156,6 +156,8 @@ export interface MeSnap {
   hold?: number;
   /** Your weapon gleams until then (server time): the next special, Q, E or R gets its Gleam bonus. */
   gleam?: number;
+  /** While you parry: how much damage it has kept off you so far, which its slash will give back. */
+  absorbed?: number;
   lock: number;
 }
 
@@ -212,16 +214,21 @@ export interface MemberResult {
 }
 
 export type GameEvent =
+  /** Damage of v, of which ab never reached the target's health: a parry kept it off, or a barrier took it. */
   | { e: 'dmg'; s: number; t: number; v: number; c?: 1; n?: string; ab?: number }
   | { e: 'heal'; s: number; t: number; v: number; c?: 1; n?: string }
-  /** `evade`: a blow missed a rolling hero; `immune`: it struck a hero no monster can hurt (the Firebeast). */
-  | { e: 'fx'; k: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'arc' | 'thrust' | 'roll' | 'evade' | 'immune' | 'stagger' | 'gleam'; s?: number; t?: number; x?: number; y?: number; hue?: number; r?: number; d?: number; a?: number; l?: number }
+  /**
+   * `evade`: a blow passed by a hero it could not touch (rolling, high in the air); `immune`: it
+   * struck a hero no monster can hurt (the Firebeast, Deathless, Shield's Up!); `miss`: a blinded
+   * monster's blow or shot at hero t went wide.
+   */
+  | { e: 'fx'; k: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'arc' | 'thrust' | 'roll' | 'evade' | 'immune' | 'miss' | 'stagger' | 'gleam'; s?: number; t?: number; x?: number; y?: number; hue?: number; r?: number; d?: number; a?: number; l?: number }
   | { e: 'death'; i: number }
   /**
    * An actor attacks (atk) or uses a skill (sk), winding up for d seconds first. Drives animation.
    * For heroes, s is the skill used and c which hit of the basic attack's combo this is, from 0; a
    * transformed hero's basic attack also names the form's hit in s (a Firebeast claw). g marks a
-   * skill that goes off with its Gleam bonus.
+   * skill that goes off with its Gleam bonus, or begins a committed wind-up that will.
    */
   | { e: 'act'; i: number; k: 'atk' | 'sk'; d?: number; s?: string; c?: number; g?: 1 }
   | { e: 'raise'; i: number }

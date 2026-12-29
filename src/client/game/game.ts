@@ -16,6 +16,7 @@ import { music } from '../audio/music.js';
 import { Effects } from './fx.js';
 import { Hud } from './hud.js';
 import { PendingForm } from './pendingForm.js';
+import { Rooted, roots } from './rooted.js';
 import { Renderer } from './renderer.js';
 import { World } from './world.js';
 
@@ -42,6 +43,8 @@ export class Game {
   private roll: { dx: number; dy: number; until: number } | null = null;
   /** A form (the Firebeast) asked for and not yet confirmed: no roll is predicted meanwhile. */
   private pendingForm = new PendingForm();
+  /** A wind-up you are committed to (a parry): no step is predicted until it is over. */
+  private rooted = new Rooted();
   private targetId: number | null = null;
   private hoverId: number | null = null;
   private followId: number | null = null;
@@ -116,6 +119,7 @@ export class Game {
       }
       case 'skillFail':
         this.pendingForm.refused(msg.id);
+        this.rooted.refused(msg.id);
         if (msg.reason !== 'Not ready yet') this.hud.error(msg.reason);
         break;
       case 'chat':
@@ -233,6 +237,8 @@ export class Game {
         break;
       case 'interrupt': {
         const p = pos(ev.i);
+        this.windupBroken(ev.i);
+        if (ev.i === this.world.meId) this.rooted.interrupted();
         if (p) this.fx.text('Interrupted', p.x, p.y, '#9fd6ff', 12);
         break;
       }
@@ -286,14 +292,19 @@ export class Game {
         if (ev.x !== undefined && ev.l) this.fx.add({ ...base, kind: 'dash', x: ev.x, y: ev.y as number, x2: ev.x + Math.cos(base.d) * ev.l, y2: (ev.y as number) + Math.sin(base.d) * ev.l, life: ev.a ? 0.42 : 0.35 });
         break;
       case 'roll':
+        if (ev.s !== undefined) this.windupBroken(ev.s);
         if (ev.x !== undefined) this.fx.add({ ...base, kind: 'roll', x: ev.x, y: ev.y as number, follow: ev.s ?? null, life: 0.4 });
         break;
       case 'evade':
         if (t) this.fx.text('Evade', t.x, t.y, '#bfe6ff', 12);
         break;
       case 'immune':
-        // A blow on a hero no monster can hurt (the Firebeast).
+        // A blow on a hero no monster can hurt (the Firebeast, Deathless, Shield's Up!).
         if (t) this.fx.text('Immune', t.x, t.y, '#ffb35c', ev.t === this.world.meId ? 14 : 11);
+        break;
+      case 'miss':
+        // A blinded monster struck wide of a hero.
+        if (t) this.fx.text('Miss', t.x, t.y, '#fff3b0', ev.t === this.world.meId ? 14 : 11);
         break;
       case 'stagger':
         if (t) {
@@ -318,6 +329,12 @@ export class Game {
       default:
         break;
     }
+  }
+
+  /** A hero's wind-up came to nothing (a roll, a stun): their sprite drops it at once. */
+  private windupBroken(id: number): void {
+    const act = this.world.acts.get(id);
+    if (act && performance.now() / 1000 - act.at < act.d) this.world.acts.delete(id);
   }
 
   // ── Input ────────────────────────────────────────────────────────────────────────────────
@@ -476,9 +493,23 @@ export class Game {
     if (def.slot === 'basic') return; // Hold the left mouse button instead.
     this.hud.pressed(index);
     if (def.slot === 'dodge') return this.dodge();
+    const now = performance.now() / 1000;
+    const cooldown = (this.world.me?.cds[id] ?? 0) - this.world.serverNow();
+    // Where you plant your feet is where you are now, not where you were when you last told the
+    // server; a roll stops there too.
+    if (roots(id) && this.canWindUp() && this.rooted.sent(id, cooldown, now)) {
+      this.roll = null;
+      this.sendMove(performance.now());
+    }
     this.net.send({ t: 'skill', id, ax: round(this.aim.x), ay: round(this.aim.y) });
     // A form skill off cooldown is as good as taken until the server says otherwise.
-    if ((this.world.me?.cds[id] ?? 0) <= this.world.serverNow()) this.pendingForm.sent(id, performance.now() / 1000);
+    if (cooldown <= 0) this.pendingForm.sent(id, now);
+  }
+
+  /** Whether the server could let you begin a wind-up now: you are up, free to act, and not in one already. */
+  private canWindUp(): boolean {
+    const snap = this.world.meEntity()?.snap;
+    return !!snap && !snap.d && !this.rooted.current(snap.c, performance.now() / 1000) && !this.world.formOf(this.world.meId) && !(snap.s ?? []).some(([id]) => STATUSES[id]?.stun);
   }
 
   private dodge(): void {
@@ -500,6 +531,9 @@ export class Game {
     dx /= len;
     dy /= len;
     this.roll = { dx, dy, until: performance.now() / 1000 + ROLL_TIME };
+    // A roll breaks out of a wind-up.
+    this.rooted.rolled(this.world.meEntity()?.snap.c, performance.now() / 1000);
+    this.windupBroken(this.world.meId);
     me.stamina -= ROLL_STAMINA; // Predicted; the next snapshot corrects it.
     this.net.send({ t: 'dodge', dx: round(dx), dy: round(dy) });
   }
@@ -546,7 +580,8 @@ export class Game {
     if (!snap) return;
     const statuses = snap.s ?? [];
     const stunned = statuses.some(([id]) => STATUSES[id]?.stun);
-    const casting = !!snap.c && snap.c[2] - this.world.serverNow() > 0.1;
+    const rooted = this.rooted.holds(snap.c, this.world.serverNow(), performance.now() / 1000);
+    const casting = rooted || (!!snap.c && !roots(snap.c[4]) && snap.c[2] - this.world.serverNow() > 0.1);
     const speedMod = statuses.reduce((s, [id, , stacks]) => s + (STATUSES[id]?.speed ?? 0) * stacks, 0);
     const speed = this.roleSpeed() * Math.max(0.3, 1 + speedMod);
     const now = performance.now() / 1000;
@@ -595,11 +630,15 @@ export class Game {
       Math.abs(this.aim.x - this.sent.ax) > 0.25 ||
       Math.abs(this.aim.y - this.sent.ay) > 0.25 ||
       atk !== this.sent.atk;
-    if (changed && (t - this.lastSend > 50 || atk !== this.sent.atk)) {
-      this.lastSend = t;
-      this.sent = { x: this.local.x, y: this.local.y, f: this.local.f, ax: this.aim.x, ay: this.aim.y, atk };
-      this.net.send({ t: 'move', x: round(this.local.x), y: round(this.local.y), f: Math.round(this.local.f * 100) / 100, ep: this.epoch, ax: round(this.aim.x), ay: round(this.aim.y), atk: atk as 0 | 1 });
-    }
+    if (changed && (t - this.lastSend > 50 || atk !== this.sent.atk)) this.sendMove(t);
+  }
+
+  /** Tells the server where you are, where you aim and whether you hold the attack button. */
+  private sendMove(t: number): void {
+    const atk = this.attacking && !this.world.meEntity()?.snap.d ? 1 : 0;
+    this.lastSend = t;
+    this.sent = { x: this.local.x, y: this.local.y, f: this.local.f, ax: this.aim.x, ay: this.aim.y, atk };
+    this.net.send({ t: 'move', x: round(this.local.x), y: round(this.local.y), f: Math.round(this.local.f * 100) / 100, ep: this.epoch, ax: round(this.aim.x), ay: round(this.aim.y), atk });
   }
 
   private roleSpeed(): number {
