@@ -36,20 +36,23 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of her for the sword, the crescent wave, Arc Lightning and
- * the rift of her ultimate, and behind for her hair and coat; toward and away from the viewer she
- * stands centred, with room below her toward the viewer for the rift running down the screen. All
- * are tall enough for the astral blade of her ultimate raised overhead. The game crops every frame to
- * what is painted, so the spare room costs nothing there. She stands about 86 px tall, 2 tiles in game.
+ * Frames: side on there is room ahead of her for the rift of her ultimate (its shards run some
+ * 255 px out) and Spellblade Rush's spear of light, and behind for the astral blade raised back over
+ * her shoulder (152 px); toward and away from the viewer she stands centred, as wide as the arcs of
+ * her combo and the ultimate's cleave sweep to either side. All are tall enough for the astral blade
+ * going over the top (220 px above the ground side on), and deep enough below the ground point for
+ * the sparks off her cuts and, toward the viewer, the cleave and its rift running down the screen
+ * (101 px). The game crops every frame to what is painted, so the spare room costs nothing there.
+ * She stands about 86 px tall, 2 tiles in game.
  */
 export const SPELLBLADE_HERO: ChibiHero = chibiHero(
   SPELLBLADE,
   { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 272, h: 232, ax: 112, ay: 180 },
-    front: { w: 224, h: 260, ax: 112, ay: 172 },
-    back: { w: 224, h: 240, ax: 112, ay: 172 },
+    side: { w: 420, h: 296, ax: 156, ay: 224 },
+    front: { w: 248, h: 274, ax: 124, ay: 168 },
+    back: { w: 292, h: 256, ax: 148, ay: 212 },
   },
   2 / 86,
   86,

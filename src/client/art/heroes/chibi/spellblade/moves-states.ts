@@ -20,7 +20,7 @@
  */
 import type { RGB } from '../../paint.js';
 import { DUST, DUST_DARK } from '../fx.js';
-import { AT_EASE, fromReady, READY, settle } from './moves-core.js';
+import { AT_EASE, both, deepen, fromReady, READY, settle } from './moves-core.js';
 import { SPELLBLADE } from './design.js';
 import { add3, type ChibiPose, type FxContext, lerp3, pose, solveRig, type V3, wave } from '../rig.js';
 
@@ -231,25 +231,26 @@ const twirl = (turn: number, phase: number): ChibiPose =>
   pose(S, { x: 0, y: 3, lean: 4, twist: 0, turn, head: -2, look: -10, footF: [3, -2, 4], footB: [-3, 0, 4], handF: [5, 6, 14], weapon: 90, roll: 0, yaw: 70, handB: [4, 6, 14], weaponB: 90, rollB: 0, yawB: 70, face: 'smirk', wind: 0.4, flare: 0.9, sway: -0.6, lift: 0.25, phase, fx: { rune: 0.6, runeB: 0.6 } });
 
 /**
- * The twirl's arc: a level sweep of light round her at the sword's height from where its point
- * was (`from`, degrees round her as `turn` is) to where it is, with sparkles shed along it.
+ * The twirl's arc: a wide level ribbon of light swept round her at the sword's height, half as far
+ * again out as its point, from where the point was (`from`, degrees round her as `turn` is) to
+ * where it is, with sparkles shed along it.
  */
 const twirlArc =
   (from: number, to: number): ChibiPose['fx'] => ({
     rune: 0.8,
     runeB: 0.6,
-    ring: { from, to, height: 36, radius: 36 },
-    extra: ({ c, rig, aura, proj, hash, behind }: FxContext): void => {
-      for (let i = 0; i < 7; i++) {
+    ring: { from, to, height: 36, radius: 66, band: 0.42 },
+    extra: both(deepen, ({ c, rig, aura, proj, hash, behind }: FxContext): void => {
+      for (let i = 0; i < 9; i++) {
         const a = ((from + (to - from) * hash(i, 501) - (rig.pose.turn ?? 0)) * Math.PI) / 180;
-        const r = 30 + hash(i, 502) * 12;
+        const r = 46 + hash(i, 502) * 24;
         const p3: V3 = [rig.pelvis.o[0] + Math.cos(a) * r, 30 + hash(i, 503) * 16, rig.pelvis.o[2] + Math.sin(a) * r];
         const [x, y] = proj(p3);
         const under = behind(p3);
         c.glow(x, y, WHITE, 1, under);
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) c.glow(x + dx, y + dy, aura.core, 0.8, under);
       }
-    },
+    }),
   });
 
 /** Raised high out to her right with a glint at the point, the wand hand on her hip. */
@@ -266,8 +267,8 @@ const victory: ChibiPose[] = [
   fromReady(pose(S, { y: 6, lean: 6, twist: -10, head: 2, look: 4, handF: [6, 9, 12], weapon: 90, roll: 0, yaw: 40, handB: [5, 8, 12], weaponB: 90, rollB: 0, yawB: 40, face: 'smirk', wind: 0.25 }), 0.6),
   // A full twirl, the hair and coat swinging out and lagging behind her, the sword's point
   // sweeping an arc of light round her.
-  pose(twirl(120, 0.1), { fx: twirlArc(40, 190) }),
-  pose(twirl(240, 0.25), { fx: twirlArc(190, 310) }),
+  pose(twirl(120, 0.1), { fx: twirlArc(-10, 190) }),
+  pose(twirl(240, 0.25), { fx: twirlArc(80, 310) }),
   // Round to face front again, the sword thrown up high: a glint.
   pose(RAISED, { turn: 360, phase: 0.4, flare: 0.35, sway: -0.4, wind: 0.45, lift: 0.25, fx: { rune: 1, extra: glint(1) } }),
   pose(RAISED, { turn: 360, phase: 0.6, flare: 0.25, sway: -0.25, handB: [-1, 15, 13], fx: { rune: 0.7, extra: glint(0.6) } }),

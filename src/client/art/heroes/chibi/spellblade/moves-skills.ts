@@ -6,11 +6,12 @@
  *   special  7  (1 wind-up) Runic Ward: the wand drawn in, then raised up ahead of her face, its
  *               tip drawing a circle of light in the air; a ring of her own gold runes spins up
  *               round her off the floor and closes over her as a dome of light
- *   q        8  (1 wind-up) Spellblade Rush: coiled low, the sword drawn back, then a dash with the
- *               point thrust ahead and down, angled out to her right so it shows in every view;
- *               side on violet afterimages and speed lines trail her, toward and away from the
- *               viewer streaks burst out round her; a braced skid to a stop, thrown back with the
- *               sword trailing low, boots ploughing the floor
+ *   q        8  (1 wind-up) Spellblade Rush: coiled low and wound right back, the sword drawn back,
+ *               then a long, low dash with the point thrust level ahead, driving a slim spear of
+ *               light three tiles before it with ribbons of violet and cyan wound round it; side on
+ *               violet afterimages and speed lines trail her, toward and away from the viewer
+ *               streaks burst out round her; a braced skid to a stop, thrown back with the sword
+ *               trailing low, boots ploughing the floor, the spear flying on and dying
  *   e        8  (1 wind-up) Arc Lightning: the wand drawn back by her shoulder, then thrust ahead as
  *               lightning crackles from its crystal, the sword held back low
  *   r       10  (2 wind-up) Lifebinding Sigil: the sword driven point down into the floor before her,
@@ -19,11 +20,12 @@
  *               as she breathes
  *   ult     14  (4 wind-up, stretched over the server's half second) Astral Cleave: the sword
  *               raised high on her right while the wand, raised ahead of her face, pours light over
- *               her head into it and a translucent astral blade grows from its point; then both
- *               hands on the hilt, a cleave down and forward, the astral blade slammed along the
- *               floor and a rift of light running on from it the way she faces (level side on,
- *               straight down or up the screen toward or away from the viewer), where the
- *               server's long blade of force lands
+ *               her head into it and a colossal astral blade, half as long again as she is tall,
+ *               grows from its point; then both hands on the hilt, a cleave over the top and down
+ *               in a deep lunge, its great starlit arc filling the frame, the astral blade slammed
+ *               along the floor and a rift of light running on from it the way she faces, crystal
+ *               shards bursting up along it (level side on, straight down or up the screen toward
+ *               or away from the viewer), where the server's long blade of force lands
  *   cast     8  (2 wind-up) role skills (Arcane Blink, Mana Font) and the Elixir: the wand twirled
  *               in a short arc of light, then flung up high ahead of her in a flourish, her back
  *               arched and the sword hand swept open behind her; a quick spell circle under her
@@ -39,7 +41,7 @@ import { hex, type RGB, type Vec } from '../../paint.js';
 import { afterimages, DUST, DUST_DARK, glowLine, lightning, puff, ward } from '../fx.js';
 import { mixc } from '../raster.js';
 import { add3, type ChibiPose, clamp, type FxContext, len3, lerp, type P2, pose, rad, sub3, type V3, weaponAxes } from '../rig.js';
-import { fromReady, READY, settle } from './moves-core.js';
+import { both, deepen, DUSK, fromReady, READY, settle } from './moves-core.js';
 
 const S = READY;
 
@@ -47,15 +49,8 @@ const S = READY;
 
 type Extra = (x: FxContext) => void;
 
-/** A deep violet: the farther of the dash's afterimages, and the inner rim of the ultimate's great arc. */
+/** A deep violet: the farther of the dash's afterimages. */
 const GHOST_FAR: RGB = [74, 44, 140];
-
-/** Runs several extra painters in turn. */
-const both =
-  (...fs: Extra[]): Extra =>
-  (x) => {
-    for (const f of fs) f(x);
-  };
 
 /** Fills a screen polygon (convex or not, even-odd) on an effects layer. */
 function fill(c: FxContext['c'], q: readonly Vec[], col: RGB, a: number, under = false): void {
@@ -196,92 +191,113 @@ const sparkles =
     }
   };
 
+/** A blade of light on screen from `S` along `d`, `L` long and `W` broad to either side at its shoulders, tapering to a point; `k` its strength: a white-hot spine, the aura's violet body, a deeper violet edge and a pale cyan rim. */
+function lightBlade(x: FxContext, S: Vec, d: Vec, L: number, W: number, k: number, under: boolean): void {
+  const { c, aura } = x;
+  const at = (t: number, w: number): Vec => [S[0] + d[0] * L * t - d[1] * w, S[1] + d[1] * L * t + d[0] * w];
+  const pts = (s: number): Vec[] => {
+    const w = W * s;
+    return [at(0, w * 0.35), at(0.1, w), at(0.3, w * 0.86), at(0.72, w * 0.72), at(1, 0), at(0.72, -w * 0.72), at(0.3, -w * 0.86), at(0.1, -w), at(0, -w * 0.35)];
+  };
+  fill(c, pts(1.18), aura.edge, 0.5 * k, under);
+  fill(c, pts(1), mixc(aura.core, DUSK, 0.6), 0.8 * k, under);
+  fill(c, pts(0.72), aura.core, 0.9 * k, under);
+  fill(c, pts(0.42), mixc(aura.core, aura.hot, 0.6), 0.95 * k, under);
+  fill(c, pts(0.16), aura.hot, k, under);
+  glowLine(c, at(0, 0), at(1, 0), aura.hot, k, under);
+}
+
 /**
- * The astral blade: a great translucent blade of violet light grown from the sword's point along
- * its line, `len` pixels past the tip at full growth, `k` its strength; a white-hot spine, the
- * aura's violet body and a pale cyan rim, tapering to a point, with a glow sheathing the sword.
- * It is drawn on screen along the sword's line, so it reads in every view.
+ * How the cleave is seen, by view: `reach` how far the astral blade's point runs out from her
+ * hand (as far as the frame has room for), and where its great arc begins and lands, in degrees on
+ * screen (0 right, 90 up), going round clockwise side on and toward the viewer and the other way
+ * away from him, as her swing does. Side on it lands on the floor far ahead of her, toward the
+ * viewer below her feet, away from him down beyond her left.
+ */
+const CLEAVING = {
+  side: { reach: 168, from: 196, to: -15 },
+  front: { reach: 114, from: 178, to: -76 },
+  back: { reach: 146, from: 4, to: 206 },
+} as const;
+
+/**
+ * The astral blade: a colossal blade of violet light grown from the sword's point along its line,
+ * `grown` of the way to its full length (its point then as far out as `CLEAVING` has it), `k` its
+ * strength. It is drawn on screen along the sword's line, so it reads in every view.
  */
 const astral =
-  (len: number, k: number): Extra =>
+  (grown: number, k: number): Extra =>
   (x) => {
-    const { c, rig, aura, tip } = x;
-    if (k <= 0 || len <= 0) return;
+    const { rig, tip } = x;
+    if (k <= 0 || grown <= 0) return;
     const w = rig.weapon;
     // From two thirds of the way up the sword (clear of the hand and the face beside it raised).
+    const G = x.proj(w.o);
     const A = x.proj(add3(w.o, w.u, 26));
     const B = x.proj(tip);
-    let dx = B[0] - A[0];
-    let dy = B[1] - A[1];
-    const dl = Math.hypot(dx, dy) || 1;
-    dx /= dl;
-    dy /= dl;
-    const nx = -dy;
-    const ny = dx;
-    const end: Vec = [B[0] + dx * len, B[1] + dy * len];
-    // Half-width along it: as broad as a greatsword where it leaves the sword, then a long taper.
-    const W = 4.5 + len * 0.04;
-    const pts = (scale: number): Vec[] => [
-      [A[0] + nx * 2 * scale, A[1] + ny * 2 * scale],
-      [B[0] + nx * W * scale, B[1] + ny * W * scale],
-      [B[0] + dx * len * 0.72 + nx * W * 0.8 * scale, B[1] + dy * len * 0.72 + ny * W * 0.8 * scale],
-      [end[0] + dx * 2 * scale, end[1] + dy * 2 * scale],
-      [B[0] + dx * len * 0.72 - nx * W * 0.8 * scale, B[1] + dy * len * 0.72 - ny * W * 0.8 * scale],
-      [B[0] - nx * W * scale, B[1] - ny * W * scale],
-      [A[0] - nx * 2 * scale, A[1] - ny * 2 * scale],
-    ];
-    const under = x.behind(add3(tip, w.u, len * 0.5));
-    fill(c, pts(1.25), aura.edge, 0.35 * k, under);
-    fill(c, pts(1), aura.core, 0.45 * k, under);
-    fill(c, pts(0.45), mixc(aura.core, aura.hot, 0.6), 0.6 * k, under);
-    glowLine(c, A, end, aura.hot, 0.9 * k, under);
+    const dl = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+    const d: Vec = [(B[0] - A[0]) / dl, (B[1] - A[1]) / dl];
+    const from = Math.hypot(A[0] - G[0], A[1] - G[1]);
+    const point = Math.hypot(B[0] - G[0], B[1] - G[1]);
+    const L = lerp(point, CLEAVING[x.cam.view].reach, grown) - from;
+    lightBlade(x, A, d, L, 5 + L * 0.055, k, x.behind(add3(tip, w.u, 30)));
   };
 
 /**
- * The astral blade's great swoosh: a broad crescent swept about the grip by a blade `reach`
- * pixels long, from the sword's angle `from` to the pose's own (as a smear's are given, in the
- * same roll and yaw), white-hot along its outer edge and violet within, deepening toward its
- * inner rim, near solid, fading a little toward its tail.
+ * The astral blade's great arc: a colossal crescent swept round her hand from where the raised
+ * blade stood to where it is now (`landed`: all the way down, see `CLEAVING`), a white-hot cutting
+ * edge, the aura's violet within, deepening toward its inner rim, a loose thread of light outside
+ * it, tapering to a point at its tail and fading a little that way; `k` its strength. Drawn on
+ * screen, so it opens out as broad in every view; it never crosses her face.
  */
 const greatArc =
-  (from: number, reach: number, k: number): Extra =>
+  (landed: boolean, k: number): Extra =>
   (x) => {
     const { c, rig, aura, cam } = x;
-    const w = rig.weapon;
-    const p = rig.pose;
-    const to = p.weapon;
-    const roll = rad(p.roll ?? 0);
-    const yaw = rad(p.yaw ?? 0);
-    // The swing's plane from its roll and yaw, as weaponAxes builds a weapon's direction.
-    const dir = (deg: number): V3 => {
-      const th = rad(deg);
-      const f0 = Math.sin(th);
-      const u0 = Math.cos(th);
-      const u1 = u0 * Math.cos(roll);
-      const r1 = u0 * Math.sin(roll);
-      return [f0 * Math.cos(yaw) - r1 * Math.sin(yaw), u1, f0 * Math.sin(yaw) + r1 * Math.cos(yaw)];
-    };
-    const n = Math.max(4, Math.ceil(Math.abs(to - from) / 5));
-    // Near solid, so it reads violet rather than a grey smear over a dark floor: a white cutting
-    // edge, the aura's violet, and a deeper violet at its inner rim (a pale cyan there, thinned
-    // over the floor, would read grey).
-    const bands: [number, number, RGB, number][] = [
-      [0, 0.1, aura.hot, 1],
-      [0.1, 0.3, mixc(aura.hot, aura.core, 0.5), 1],
-      [0.3, 0.72, aura.core, 0.92],
-      [0.72, 1, mixc(aura.core, GHOST_FAR, 0.5), 0.7],
-    ];
-    const at = (deg: number, r: number): Vec => {
-      const q = add3(w.o, dir(deg), r);
-      return x.proj(q[1] < 0.5 ? [q[0], 0.5, q[2]] : q);
-    };
+    const { reach, from, to } = CLEAVING[cam.view];
+    const G = x.proj(rig.weapon.o);
+    const B = x.proj(x.tip);
+    const now = (Math.atan2(G[1] - B[1], B[0] - G[0]) * 180) / Math.PI;
+    const end = landed ? to : now;
+    const n = Math.max(6, Math.ceil(Math.abs(end - from) / 4));
     const under = cam.view === 'back';
+    const F = x.proj(rig.head.o);
+    const at = (t: number, r: number): Vec => {
+      const a = rad(lerp(from, end, t));
+      return [G[0] + Math.cos(a) * r, G[1] - Math.sin(a) * r];
+    };
+    const bands: [number, number, RGB, number][] = [
+      [-0.08, -0.045, aura.hot, 0.8],
+      [0, 0.12, aura.hot, 1],
+      [0.12, 0.24, mixc(aura.hot, aura.core, 0.5), 1],
+      [0.24, 0.5, aura.core, 0.95],
+      [0.5, 0.76, mixc(aura.core, DUSK, 0.6), 0.85],
+      [0.76, 1, DUSK, 0.62],
+      [1.05, 1.09, aura.core, 0.7],
+    ];
+    // As it dies it thins to its cutting edge; a short sweep is a slim one.
+    const belly = reach * Math.min(k < 0.7 ? 0.2 : 0.46, rad(Math.abs(end - from)) * 0.21);
+    // Broad for most of its length, a point at its tail and another at its head.
+    const wide = (t: number): number => belly * Math.pow(Math.sin(Math.PI * (0.01 + 0.97 * Math.pow(t, 1.35))), 0.75);
+    const out = (t: number): number => reach * (0.9 + 0.1 * Math.sqrt(t));
+    const clear = (p: Vec): boolean => under || Math.hypot((p[0] - F[0]) / 25, (p[1] - F[1]) / 26) > 1;
     for (let i = 0; i < n; i++) {
-      const a0 = lerp(from, to, i / n);
-      const a1 = lerp(from, to, (i + 1) / n);
-      const fade = 0.55 + 0.45 * ((i + 1) / n);
-      const th = reach * 0.55 * Math.sin(((i + 1) / n) * (Math.PI / 2));
-      for (const [f0, f1, col, a] of bands) fill(c, [at(a0, reach - f0 * th), at(a1, reach - f0 * th), at(a1, reach - f1 * th), at(a0, reach - f1 * th)], col, a * k * fade, under);
+      const t0 = i / n;
+      const t1 = (i + 1) / n;
+      const fade = 0.5 + 0.5 * Math.pow(t1, 0.7);
+      for (const [f0, f1, col, a] of bands) {
+        const q = [at(t0, out(t0) - f0 * wide(t0)), at(t1, out(t1) - f0 * wide(t1)), at(t1, out(t1) - f1 * wide(t1)), at(t0, out(t0) - f1 * wide(t0))];
+        if (q.every(clear)) fill(c, q, col, a * k * fade, under);
+      }
+    }
+    // Motes of starlight shed along it.
+    for (let i = 0; i < 16; i++) {
+      const t = 0.12 + 0.86 * x.hash(i, 431);
+      const p = at(t, out(t) - wide(t) * (0.25 + 1.1 * x.hash(i, 432)));
+      if (!clear(p)) continue;
+      c.glow(p[0], p[1], aura.hot, k, under);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) c.glow(p[0] + dx, p[1] + dy, aura.edge, 0.7 * k, under);
+      if (i % 3 === 0) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as const) c.glow(p[0] + dx, p[1] + dy, aura.core, 0.6 * k, under);
     }
   };
 
@@ -296,73 +312,82 @@ function facing(x: FxContext): { d: Vec; k: number } {
   if (Math.abs(fv[0]) > 0.4) return { d: [Math.sign(fv[0]), 0], k: 1 };
   // Away from the viewer it runs up behind her and on past her head, drawn longer so that most
   // of it shows beyond her.
-  return fv[1] >= 0 ? { d: [0, 1], k: 0.6 } : { d: [0, -1], k: 1.6 };
+  return fv[1] >= 0 ? { d: [0, 1], k: 0.36 } : { d: [0, -1], k: 0.86 };
 }
 
 /** Where the sword's point meets the floor (or the floor under it), on screen. */
 const pointOnFloor = (x: FxContext): Vec => x.proj([x.tip[0], 0, x.tip[2]]);
 
 /**
- * The astral blade slammed down along the floor ahead of her: a great translucent blade of light
+ * The astral blade slammed down along the floor ahead of her: the same colossal blade of light
  * from where the sword's point meets the floor, `len` pixels along the way she faces (see
- * `facing`), `k` its strength; a white-hot spine, the aura's violet body and a pale cyan rim,
- * tapering to a point. Away from the viewer it lies beyond her, so it passes behind her and shows
- * running on up the screen past her head.
+ * `facing`), `k` its strength. Away from the viewer it lies beyond her, so it passes behind her
+ * and shows running on up the screen past her head.
  */
 const slam =
   (len: number, k: number): Extra =>
   (x) => {
-    const { c, aura } = x;
     if (k <= 0 || len <= 0) return;
     const { d, k: fk } = facing(x);
-    const L = len * fk;
     const S = pointOnFloor(x);
-    const n: Vec = [-d[1], d[0]];
-    const W = 4.5 + len * 0.03;
-    const at = (t: number, w: number): Vec => [S[0] + d[0] * L * t + n[0] * w, S[1] + d[1] * L * t + n[1] * w];
-    const pts = (s: number): Vec[] => [at(-0.04, W * 0.5 * s), at(0.18, W * s), at(0.72, W * 0.75 * s), at(1 + 2 / Math.max(1, L), 0), at(0.72, -W * 0.75 * s), at(0.18, -W * s), at(-0.04, -W * 0.5 * s)];
-    const under = x.cam.view === 'back';
-    fill(c, pts(1.25), aura.edge, 0.4 * k, under);
-    fill(c, pts(1), aura.core, 0.55 * k, under);
-    fill(c, pts(0.45), mixc(aura.core, aura.hot, 0.6), 0.7 * k, under);
-    glowLine(c, at(0, 0), at(1, 0), aura.hot, 0.95 * k, under);
+    lightBlade(x, [S[0] - d[0] * 8 * fk, S[1] - d[1] * 8 * fk], d, (len + 8) * fk, d[1] === 0 ? 4 + len * 0.05 : 5 + len * 0.07, k, x.cam.view === 'back');
   };
 
 /**
- * A rift of light running on along the floor beyond the slammed blade, the way she faces (see
- * `facing`): `k` how far it has run (0 to 1) and `a` its strength. A jagged crack of white-hot
- * light three pixels wide with a violet glow either side, and shards of light thrown up along it;
- * away from the viewer it passes behind her, as the slammed blade does.
+ * A rift of light torn on along the floor from the sword's point, the way she faces (see
+ * `facing`): `k` how far it has run (0 to 1), `a` its strength and `tall` how high its shards stand
+ * (0 to 1). A jagged crack of white-hot light with a violet glow spilling either side, widest
+ * near her, and crystal shards bursting up along both its banks, leaning out and on, tallest toward
+ * its running end; toward the viewer they are shorter, so they stay clear of her, and away from him
+ * it all passes behind her.
  */
 const rift =
-  (k: number, a: number): Extra =>
+  (k: number, a: number, tall: number): Extra =>
   (x) => {
     const { c, aura, hash } = x;
     const { d, k: fk } = facing(x);
-    const n: Vec = [-d[1], d[0]];
+    const level = d[1] === 0;
     const S = pointOnFloor(x);
-    const len = (22 + 58 * k) * fk;
+    const len = (60 + 130 * k) * fk;
     const under = x.cam.view === 'back';
-    let prev: Vec | null = null;
-    for (let s = 0; s <= 24; s++) {
-      const t = s / 24;
-      const along = 6 + len * t;
-      const off = (hash(s, 401) - 0.5) * 3;
-      const p: Vec = [S[0] + d[0] * along + n[0] * off, S[1] + d[1] * along + n[1] * off];
-      if (prev) {
-        const fade = a * (1 - t * 0.55);
-        // Across the crack: its glow either side of a white-hot core.
-        for (const [o, col, f] of [[-2, aura.edge, 0.35], [-1, aura.core, 0.85], [0, aura.hot, 1], [1, aura.core, 0.85], [2, aura.edge, 0.35]] as [number, RGB, number][]) {
-          const w: Vec = d[1] === 0 ? [0, o] : [o, 0];
-          glowLine(c, [prev[0] + w[0], prev[1] + w[1]], [p[0] + w[0], p[1] + w[1]], col, fade * f, under);
+    const on = (t: number, off: number): Vec => [S[0] + d[0] * len * t - d[1] * off, S[1] + d[1] * len * t + d[0] * off];
+    const jag = (s: number): number => (hash(s, 401) - 0.5) * (level ? 5 : 8);
+    // The crack, one stretch at a time: its glow, then its core.
+    const steps = 22;
+    for (let s = 0; s < steps; s++) {
+      const t0 = s / steps;
+      const t1 = (s + 1) / steps;
+      const w0 = Math.pow(1 - t0, 0.6);
+      const w1 = Math.pow(1 - t1, 0.6);
+      const band = (m: number): Vec[] => [on(t0, jag(s) - m * w0), on(t1, jag(s + 1) - m * w1), on(t1, jag(s + 1) + m * w1), on(t0, jag(s) + m * w0)];
+      const f = a * (1 - t0 * 0.4);
+      const m = level ? 1 : 1.9;
+      fill(c, band(6 * m), DUSK, 0.5 * f, under);
+      fill(c, band(3.6 * m), aura.core, 0.85 * f, under);
+      fill(c, band(1.6 * m), aura.hot, f, under);
+      glowLine(c, on(t0, jag(s)), on(t1, jag(s + 1)), aura.hot, f, under);
+    }
+    // The shards, the far bank's first, each a slim solid spike lit on one side.
+    if (tall <= 0) return;
+    const N = level ? 15 : 10;
+    for (const bank of [-1, 1]) {
+      for (let i = 0; i < N; i++) {
+        if ((i % 2 ? 1 : -1) !== bank) continue;
+        const t = (i + 0.5 + (hash(i, 411) - 0.5) * 0.7) / N;
+        const h = tall * (level ? 46 : 32) * (0.35 + 0.65 * hash(i, 412)) * (0.45 + 0.55 * t);
+        if (h < 3) continue;
+        const foot = on(t, bank * (level ? 3 : 4 + 4 * hash(i, 414)));
+        const lean = level ? d[0] * (0.2 + 0.3 * hash(i, 413)) : -d[1] * bank * (0.22 + 0.3 * hash(i, 413));
+        const wide = (level ? 2 : 2.5) + h * 0.1;
+        for (let r = 0; r <= Math.round(h); r++) {
+          const v = r / h;
+          const mid = foot[0] + lean * r;
+          const w = Math.max(0.5, wide * (1 - v));
+          for (let px = Math.ceil(mid - w - 0.5); px + 0.5 <= mid + w; px++) {
+            const f = (px + 0.5 - mid) / w;
+            c.glow(px, Math.round(foot[1]) - r, f < -0.25 ? aura.hot : f < 0.35 ? aura.core : DUSK, Math.min(1, a * 1.1), under);
+          }
         }
-      }
-      prev = p;
-      if (s % 3 === 1) {
-        // A shard of light standing up off the crack.
-        const h = (3 + hash(s, 402) * 9) * a * (1 - t * 0.5);
-        glowLine(c, p, [p[0], p[1] - h], aura.core, a * 0.8, under);
-        c.glow(p[0], p[1] - h, aura.hot, a, under);
       }
     }
   };
@@ -476,9 +501,9 @@ const runicWard: ChibiPose[] = [
 // ── Spellblade Rush ──────────────────────────────────────────────────────────────────────────
 
 /**
- * The rush of the dash (strength k). Side on, violet afterimages of her trail behind (copies of
+ * The rush of the dash (strength k). Side on, violet afterimages of her trail far behind (copies of
  * her silhouette, under the figure); toward or away from the viewer, where copies would only stack
- * up over her head, streaks burst out all round her instead.
+ * up over her head, long streaks burst out all round her instead.
  */
 const dash =
   (k: number): Extra =>
@@ -488,8 +513,9 @@ const dash =
     if (Math.abs(fv[0]) > 0.4) {
       const dir = fv[0] >= 0 ? 1 : -1;
       const ghosts: [number, RGB, number][] = [
-        [22, GHOST_FAR, 0.45],
-        [11, aura.core, 0.55],
+        [54, GHOST_FAR, 0.28],
+        [36, GHOST_FAR, 0.45],
+        [18, aura.core, 0.55],
       ];
       afterimages(
         c,
@@ -498,37 +524,78 @@ const dash =
       return;
     }
     const C = x.proj(add3(rig.pelvis.o, [0, 16, 0]));
-    for (let i = 0; i < 16; i++) {
-      const th = (i / 16) * Math.PI * 2 + hash(i, 71) * 0.3;
-      const r0 = 22 + hash(i, 72) * 7;
-      const r1 = r0 + (8 + hash(i, 73) * 10) * k;
-      const a: Vec = [C[0] + Math.cos(th) * r0, C[1] + Math.sin(th) * r0 * 1.25];
-      const b: Vec = [C[0] + Math.cos(th) * r1, C[1] + Math.sin(th) * r1 * 1.25];
+    for (let i = 0; i < 18; i++) {
+      const th = (i / 18) * Math.PI * 2 + hash(i, 71) * 0.3;
+      const r0 = 30 + hash(i, 72) * 9;
+      const r1 = r0 + (14 + hash(i, 73) * 20) * k;
+      const a: Vec = [C[0] + Math.cos(th) * r0, C[1] + Math.sin(th) * r0 * 1.2];
+      const b: Vec = [C[0] + Math.cos(th) * r1, C[1] + Math.sin(th) * r1 * 1.2];
       glowLine(c, a, b, i % 2 ? aura.core : aura.hot, 0.85 * k, true);
       glowLine(c, [a[0] + 1, a[1]], [b[0] + 1, b[1]], aura.edge, 0.4 * k, true);
     }
   };
 
 /**
- * The dash: low and long, the point thrust ahead and down in her right hand, angled out to her
- * right so that toward and away from the viewer it shows most of its length beside her rather
- * than pointing straight at him; the wand trailing back.
+ * Two ribbons of light wound round the thrust (strength k, turned `spin` of the way round),
+ * `len` pixels along it from her hand: narrow at the hilt, flaring past the point and drawn in
+ * again to nothing at its end, one the aura's violet and one its pale cyan, the half of each turn
+ * beyond the blade passing under it.
  */
-const DASH: ChibiPose = pose(S, { x: 8, y: 5, lean: 30, twist: -14, head: -14, look: -4, handF: [14, 12, 10], weapon: 128, roll: -34, yaw: 24, handB: [-8, 12, 10], weaponB: 215, rollB: 10, yawB: 0, face: 'grit', wind: 1.1, lift: 0.1 });
+const ribbons =
+  (k: number, len: number, spin: number): Extra =>
+  (x) => {
+    const { c, aura, rig } = x;
+    const w = rig.weapon;
+    const A = x.proj(w.o);
+    const B = x.proj(x.tip);
+    const dl = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+    const d: Vec = [(B[0] - A[0]) / dl, (B[1] - A[1]) / dl];
+    // As the spear of light does, it shows shorter where she thrusts toward or away from the viewer.
+    const L = len * clamp(Math.hypot(...x.cam.vec(w.u)), 0.6, 1);
+    for (const [strand, col] of [[0, aura.edge], [1, aura.core]] as const) {
+      let prev: Vec | null = null;
+      for (let i = 0; i <= 60; i++) {
+        const t = i / 60;
+        const th = (t * 2.1 + spin + strand / 2) * Math.PI * 2;
+        const R = 15 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 1.1);
+        const along = 8 + L * t + Math.cos(th) * R * 0.3;
+        const p: Vec = [A[0] + d[0] * along - d[1] * Math.sin(th) * R, A[1] + d[1] * along + d[0] * Math.sin(th) * R];
+        const near = Math.cos(th) >= 0;
+        if (prev) {
+          const a = k * Math.sin(Math.PI * t) * (near ? 1 : 0.45);
+          glowLine(c, prev, p, near ? mixc(col, aura.hot, 0.5) : col, a, !near);
+          glowLine(c, [prev[0], prev[1] + 1], [p[0], p[1] + 1], col, a * 0.8, !near);
+        }
+        prev = p;
+      }
+    }
+  };
+
+/**
+ * The dash: low and long, the point thrust level ahead in her right hand, angled a little out to
+ * her right so that toward and away from the viewer it shows beside her rather than pointing
+ * straight at him; the wand flung back behind her.
+ */
+const DASH: ChibiPose = pose(S, { x: 13, y: 7, lean: 40, twist: -26, head: -24, look: 4, handF: [19, 8, 7], weapon: 88, roll: -14, yaw: 5, big: 1.28, handB: [-11, 9, 12], weaponB: 235, rollB: 14, yawB: 0, face: 'shout', wind: 1.4, lift: 0.1 });
+
+/** A frame of the dash: a slim spear of light driven `len` pixels out from the point (`k` 0 as it bursts out, 1 gone), ribbons wound round it, the wake behind her. */
+const thrust = (over: Partial<ChibiPose>, k: number, len: number, spin: number, wake: number): ChibiPose =>
+  pose(DASH, { ...over, fx: { rune: 1.2, aura: 0.9, speed: 1, ...over.fx, pierce: { k, len, width: 40 }, extra: both(deepen, dash(wake), ribbons(1 - k * 0.7, 54 + len * 0.7, spin)) } });
 
 const rush: ChibiPose[] = [
-  // Coiled low, the sword drawn back to her hip, point forward, the wand forward to balance.
-  fromReady(pose(S, { x: -3, y: 9, lean: 20, twist: 18, head: -2, footF: [9, 0, 4.8], footB: [-12, 0, 4.4], handF: [-3, 15, 9], weapon: 100, roll: -10, yaw: 10, handB: [9, 9, 6], weaponB: 70, rollB: 0, yawB: 20, face: 'grit', wind: 0.3, fx: { rune: 0.7, aura: 0.5, dust: 0.4 } }), 0.6),
-  // Launch: the back leg drives off, the point shoots forward.
-  pose(DASH, { x: 5, y: 5, footF: [14, -6, 4.6], footB: [-15, 0, 4.4], phase: 0.1, fx: { rune: 1, aura: 0.8, dust: 1, speed: 0.8, extra: dash(0.6) } }),
+  // Coiled low, wound right back, the sword drawn back past her hip, point forward, the wand forward to balance.
+  fromReady(pose(S, { x: -9, y: 13, lean: 26, twist: 40, head: -6, look: -22, footF: [8, 0, 5], footB: [-17, 0, 4.6], handF: [-12, 14, 10], weapon: 96, roll: -8, yaw: 8, big: 1.12, handB: [12, 8, 6], weaponB: 76, rollB: 0, yawB: 20, face: 'grit', wind: 0.25, lift: 0.2, fx: { rune: 1, aura: 0.7, dust: 0.6 } }), 0.8),
+  // Launch: the back leg drives off, the point shoots forward and the spear of light bursts from it.
+  thrust({ x: 8, y: 7, footF: [19, -6, 4.8], footB: [-19, 0, 4.6], phase: 0.1, fx: { dust: 1.2, impact: 0.9 } }, 0.05, 90, 0, 0.7),
   // The dash: long, light strides, barely touching the floor.
-  pose(DASH, { y: 1, footF: [20, -4, 4.6], footB: [-13, -9, 4.4], phase: 0.3, fx: { rune: 1, aura: 0.8, speed: 1, swirl: { k: 0.9, spin: 0.1 }, extra: dash(1) } }),
-  pose(DASH, { y: 5, footF: [7, 0, 4.6], footB: [12, -11, 4.4], phase: 0.5, fx: { rune: 1, aura: 0.8, speed: 1, dust: 0.6, swirl: { k: 1, spin: 0.35 }, extra: dash(1) } }),
-  pose(DASH, { y: 1, footF: [-13, -9, 4.6], footB: [20, -4, 4.4], phase: 0.7, fx: { rune: 1, aura: 0.7, speed: 1, swirl: { k: 0.8, spin: 0.6 }, extra: dash(0.9) } }),
+  thrust({ y: 3, footF: [24, -5, 4.8], footB: [-17, -10, 4.6], phase: 0.3 }, 0.1, 122, 0.3, 1),
+  thrust({ y: 7, footF: [8, 0, 4.8], footB: [10, -12, 4.6], phase: 0.5, fx: { dust: 0.8 } }, 0.15, 134, 0.6, 1),
+  thrust({ y: 3, footF: [-16, -10, 4.8], footB: [24, -5, 4.6], phase: 0.7 }, 0.3, 134, 0.9, 0.9),
   // The skid: thrown back, the lead leg braced out well ahead with its heel dug in, both knees
-  // bent, the coat flung forward, the sword trailing low behind her on her right.
-  pose(S, { x: 9, y: 11, lean: -10, twist: 10, head: -2, look: -4, footF: [26, 0, 5.4], footB: [0, 0, 4.6], handF: [-3, 13, 12], weapon: -150, roll: -36, yaw: -36, handB: [9, 8, 6], weaponB: 120, rollB: 0, yawB: 40, face: 'grit', wind: -0.55, lift: 0.4, sway: 0.4, phase: 0.85, fx: { rune: 0.6, aura: 0.4, dust: 1, speed: 0.3, extra: both(skid(1), dash(0.3)) } }),
-  pose(S, { x: 8, y: 8, lean: 4, twist: 2, head: 1, footF: [19, 0, 5], footB: [-4, 0, 4.6], handF: [6, 12, 10], weapon: 100, roll: 10, yaw: 10, handB: [6, 10, 7], weaponB: 105, rollB: -10, yawB: 45, face: 'stern', wind: 0.15, lift: 0.2, phase: 1, fx: { rune: 0.3, dust: 0.4, extra: skid(0.4) } }),
+  // bent, the coat flung forward, the sword trailing low behind her on her right; the spear of
+  // light goes on without her and dies.
+  pose(S, { x: 9, y: 12, lean: -16, twist: 14, head: 0, look: -8, footF: [29, 0, 5.6], footB: [-1, 0, 4.8], handF: [-5, 12, 13], weapon: -146, roll: -36, yaw: -36, big: 1.12, handB: [10, 7, 7], weaponB: 120, rollB: 0, yawB: 40, face: 'grit', wind: -0.7, lift: 0.5, sway: 0.5, phase: 0.85, fx: { rune: 0.7, aura: 0.5, dust: 1.2, speed: 0.4, pierce: { k: 0.62, len: 100, width: 40, rings: 1, from: [44, 34, 4], dir: [1, 0, 0.1] }, extra: both(deepen, skid(1.2), dash(0.35)) } }),
+  pose(S, { x: 8, y: 8, lean: 2, twist: 4, head: 1, footF: [20, 0, 5], footB: [-5, 0, 4.6], handF: [6, 12, 10], weapon: 100, roll: 10, yaw: 10, handB: [6, 10, 7], weaponB: 105, rollB: -10, yawB: 45, face: 'stern', wind: 0.15, lift: 0.3, phase: 1, fx: { rune: 0.3, dust: 0.5, extra: skid(0.5) } }),
   settle(pose(S, { x: 3, y: 5, lean: 10 }), 0.8, { phase: 1.1 }),
 ];
 
@@ -588,37 +655,38 @@ const lifebinding: ChibiPose[] = [
 
 /**
  * The sword raised high out to her right, tip up and back, her hand beside and behind her head so
- * that side on her arm passes over her hair rather than her cheek; the wand raised up ahead of
- * her face on her left (clear of her hair side on), pouring light from its crystal over her head
- * into the sword's point.
+ * that side on her arm passes over her hair rather than her cheek, her back arched and her weight
+ * thrown well back; the wand raised up ahead of her face on her left (clear of her hair side on),
+ * pouring light from its crystal over her head into the sword's point.
  */
-const RAISE: ChibiPose = pose(S, { x: -1, y: 4, lean: -6, twist: 10, head: -6, look: 4, footF: [9, 0, 5.4], footB: [-10, 0, 5], handF: [-10, -8, 12], weapon: -18, roll: 26, yaw: -8, handB: [9, -11, 15], weaponB: 4, rollB: 38, yawB: 0, face: 'grit', wind: 0.3, lift: 0.18 });
+const RAISE: ChibiPose = pose(S, { x: -4, y: 4, lean: -12, twist: 0, head: -4, look: 6, footF: [12, 0, 5.4], footB: [-12, 0, 5], handF: [-11, -9, 12], weapon: -26, roll: 24, yaw: -8, big: 1.15, handB: [10, -11, 15], weaponB: 4, rollB: 38, yawB: 0, face: 'grit', wind: 0.35, lift: 0.25 });
 
 /**
- * The cleave lands: both hands on the hilt, low and forward, the sword's point driven to the floor
- * ahead of her along the way she faces, the astral blade slammed down along the floor beyond it.
+ * The cleave lands: down in a long, deep lunge, both hands on the hilt, low and forward, the
+ * sword's point driven to the floor ahead of her along the way she faces, the astral blade slammed
+ * down along the floor beyond it.
  */
-const CLEAVE: ChibiPose = pose(S, { x: 8, y: 11, lean: 22, twist: 6, head: 4, look: -2, footF: [17, 0, 5.6], footB: [-12, 0, 5], handF: [15, 13, 3], handB: undefined, grip: 0, weapon: 124, roll: 0, yaw: 4, weaponB: 200, rollB: 20, yawB: 0, face: 'shout', wind: 0.85, lift: -0.1 });
+const CLEAVE: ChibiPose = pose(S, { x: 14, y: 14, lean: 34, twist: 8, head: -6, look: -4, footF: [26, 0, 5.8], footB: [-17, 0, 5], handF: [19, 12, 3], handB: undefined, grip: 0, weapon: 122, roll: 0, yaw: 4, big: 1.35, weaponB: 200, rollB: 20, yawB: 0, face: 'shout', wind: 1.2, lift: -0.1 });
 
 const astralCleave: ChibiPose[] = [
   // Wind-up over the server's half second: the sword swept up high on her right...
-  fromReady(pose(RAISE, { y: 6, lean: 2, handF: [2, 2, 13], weapon: 20, handB: [4, 2, 12], weaponB: 20, rollB: 0, face: 'grit', fx: { rune: 0.8, runeB: 0.8, aura: 0.3 } }), 0.6),
-  // ...the wand pours light into it and the astral blade grows from its point...
-  pose(RAISE, { phase: 0.1, fx: { rune: 1, runeB: 1, aura: 0.5, extra: both(pour(1, 0.9), astral(18, 0.7), beacon(0.7)) } }),
-  pose(RAISE, { y: 5, lean: -8, head: -7, phase: 0.2, lift: 0.22, fx: { rune: 1, runeB: 1, aura: 0.7, extra: both(pour(2, 0.9), astral(40, 0.85), beacon(0.9)) } }),
-  pose(RAISE, { y: 6, lean: -10, twist: 14, head: -8, handF: [-10, -9, 12.5], weapon: -26, weaponB: 0, phase: 0.3, lift: 0.25, face: 'shout', fx: { rune: 1, runeB: 1, aura: 1, extra: both(pour(3, 0.7), astral(58, 1), beacon(1)) } }),
-  // The cleave: down through the front of her, both hands on the hilt...
-  pose(CLEAVE, { x: 4, y: 6, lean: 14, handF: [13, 3, 10], weapon: 40, roll: 30, wind: 0.6, phase: 0.4, fx: { rune: 1, aura: 1, extra: both(greatArc(-24, 96, 0.9), astral(56, 1)) } }),
-  // ...and slammed along the floor ahead: the rift runs on from it.
-  pose(CLEAVE, { phase: 0.5, fx: { rune: 1, aura: 0.9, impact: 1.4, dust: 1, extra: both(greatArc(-24, 96, 0.7), slam(56, 1), rift(0.1, 1)) } }),
-  pose(CLEAVE, { y: 11.5, lean: 23, phase: 0.6, wind: 0.7, face: 'grit', fx: { rune: 1, aura: 0.7, dust: 0.8, extra: both(slam(54, 0.75), rift(0.4, 1)) } }),
-  pose(CLEAVE, { y: 11, lean: 22, phase: 0.7, wind: 0.5, face: 'grit', fx: { rune: 0.9, aura: 0.5, dust: 0.5, extra: both(slam(46, 0.5), rift(0.7, 0.85)) } }),
-  pose(CLEAVE, { y: 10.5, lean: 21, phase: 0.8, wind: 0.35, fx: { rune: 0.8, aura: 0.3, dust: 0.3, extra: both(slam(34, 0.28), rift(1, 0.6)) } }),
-  pose(CLEAVE, { y: 10, lean: 20, phase: 0.9, wind: 0.25, lift: 0.1, face: 'stern', fx: { rune: 0.6, extra: rift(1, 0.35) } }),
+  fromReady(pose(RAISE, { y: 7, lean: 2, handF: [2, 2, 13], weapon: 20, big: 1.05, handB: [4, 2, 12], weaponB: 20, rollB: 0, face: 'grit', fx: { rune: 0.8, runeB: 0.8, aura: 0.3 } }), 0.6),
+  // ...the wand pours light into it and the astral blade grows from its point to its colossal length...
+  pose(RAISE, { phase: 0.1, fx: { rune: 1, runeB: 1, aura: 0.6, dust: 0.3, extra: both(pour(1, 0.9), astral(0.3, 0.8), beacon(0.7)) } }),
+  pose(RAISE, { y: 5.5, lean: -16, weapon: -32, head: -4, big: 1.22, phase: 0.2, lift: 0.35, fx: { rune: 1.2, runeB: 1.2, aura: 0.8, dust: 0.5, extra: both(pour(2, 0.9), astral(0.66, 0.9), beacon(0.9)) } }),
+  pose(RAISE, { x: -6, y: 7, lean: -20, twist: 6, head: -4, handF: [-11, -10, 12.5], weapon: -40, big: 1.3, weaponB: 0, phase: 0.3, lift: 0.45, face: 'shout', fx: { rune: 1.4, runeB: 1.2, aura: 1, dust: 0.8, extra: both(pour(3, 0.7), astral(1, 1), beacon(1)) } }),
+  // The cleave: over the top and down through the front of her, both hands on the hilt...
+  pose(CLEAVE, { x: 6, y: 5, lean: 14, twist: 0, head: 0, footF: [24, -6, 5.4], footB: [-14, 0, 5], handF: [9, -13, 6], weapon: 44, roll: -10, yaw: 0, wind: 0.9, phase: 0.4, fx: { rune: 1.4, aura: 1, extra: both(greatArc(false, 1), astral(1, 1)) } }),
+  // ...and slammed along the floor ahead: the floor bursts open along it and the rift runs on.
+  pose(CLEAVE, { phase: 0.5, fx: { rune: 1.4, aura: 0.9, impact: 2, dust: 1.4, extra: both(greatArc(true, 0.95), slam(124, 1), rift(0.3, 1, 0.55)) } }),
+  pose(CLEAVE, { y: 14.5, lean: 35, big: 1.3, phase: 0.6, wind: 1.1, lift: 0.2, face: 'grit', fx: { rune: 1.2, aura: 0.7, dust: 1, shock: 0.3, extra: both(greatArc(true, 0.5), rift(0.75, 1, 1), slam(122, 0.7)) } }),
+  pose(CLEAVE, { y: 14, lean: 34, big: 1.22, phase: 0.7, wind: 0.8, lift: 0.35, face: 'grit', fx: { rune: 1, aura: 0.5, dust: 0.6, shock: 0.65, extra: both(rift(1, 0.95, 0.85), slam(108, 0.35)) } }),
+  pose(CLEAVE, { y: 13, lean: 32, big: 1.15, phase: 0.8, wind: 0.55, lift: 0.35, fx: { rune: 0.8, aura: 0.3, dust: 0.3, extra: rift(1, 0.75, 0.6) } }),
+  pose(CLEAVE, { y: 12, lean: 29, big: 1.1, phase: 0.9, wind: 0.35, lift: 0.25, face: 'stern', fx: { rune: 0.6, extra: rift(1, 0.5, 0.35) } }),
   // Rising out of it, the wand hand letting go of the hilt.
-  pose(CLEAVE, { x: 6, y: 8, lean: 20, head: 3, handF: [13, 12, 5], handB: [6, 11, 8], weaponB: 120, rollB: 0, weapon: 96, phase: 1, wind: 0.2, lift: 0.2, face: 'stern', fx: { rune: 0.5, extra: rift(1, 0.15) } }),
-  settle(pose(CLEAVE, { x: 4, y: 6, lean: 14, handF: [11, 11, 7], handB: [6, 10, 8], weaponB: 105, weapon: 80, roll: 20 }), 0.4, { phase: 1.1, face: 'stern', fx: { rune: 0.4 } }),
-  settle(pose(CLEAVE, { x: 2, y: 5, lean: 12, handF: [10, 11, 8], handB: [6, 10, 8], weaponB: 100, weapon: 60, roll: 30 }), 0.7, { phase: 1.2, fx: { rune: 0.3 } }),
+  pose(CLEAVE, { x: 9, y: 9, lean: 23, head: 1, footF: [20, 0, 5.6], footB: [-13, 0, 5], handF: [14, 12, 5], handB: [6, 11, 8], weaponB: 120, rollB: 0, weapon: 96, big: 1.05, phase: 1, wind: 0.25, lift: 0.25, face: 'stern', fx: { rune: 0.5, extra: rift(1, 0.25, 0.12) } }),
+  settle(pose(CLEAVE, { x: 5, y: 7, lean: 15, footF: [15, 0, 5.4], footB: [-11, 0, 5], handF: [11, 11, 7], handB: [6, 10, 8], weaponB: 105, weapon: 80, roll: 20, big: 1 }), 0.4, { big: 1, phase: 1.1, face: 'stern', fx: { rune: 0.4 } }),
+  settle(pose(CLEAVE, { x: 2, y: 5, lean: 12, footF: [12, 0, 5], footB: [-10, 0, 4.6], handF: [10, 11, 8], handB: [6, 10, 8], weaponB: 100, weapon: 60, roll: 30, big: 1 }), 0.7, { big: 1, phase: 1.2, fx: { rune: 0.3 } }),
   settle(S, 0.95, { phase: 1.3 }),
 ];
 

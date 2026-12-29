@@ -13,21 +13,26 @@
  *   move    8  a quick, light sprint, the sword trailing low behind in her right hand and the wand
  *              held ahead in her left, the hair streaming and swinging from side to side a frame
  *              behind her shoulders
- *   atk1    7  (1 wind-up) a diagonal cut from high behind her right shoulder to low in front
- *   atk2    7  (1 wind-up) coiled with her chest turned away and the blade drawn back high over
- *              her left shoulder, then a flat backhand sweep from her left round to her right, the
- *              blade gleaming at the head of its arc, the wand flicked back for balance
+ *   atk1    7  (1 wind-up) up on her toes, the sword flung back behind her right shoulder, then a
+ *              long fencer's lunge and a diagonal cut from there to low in front: a great violet
+ *              crescent over the top, as far out as the cut reaches
+ *   atk2    7  (1 wind-up) coiled with her chest turned well away and the blade drawn back high
+ *              over her left shoulder, then a flat backhand sweep from behind her on her left right
+ *              round to her right, arms flung wide: a broad level arc of light nearly all the way
+ *              round her, the blade gleaming at its head
  *   atk3    9  (1 wind-up) the wand charges the blade as she coils, then a lunging forehand sweep
- *              that throws a crescent wave of violet force off the point; it flies about a tile and
- *              thins away as the game's own wave flies on
+ *              the other way, as wide, that throws a crescent wave of violet force near as tall as
+ *              she is off the point; it flies nearly three tiles and thins away as the game's own
+ *              wave flies on
  *
  * Each blow has an anticipation, a smear frame, a hit frame and a recovery into the battle stance,
- * the hair and coat streaming hardest a frame after the blow and floating up as she stops. A cut
- * leaves a swoosh that starts where the sword was (`trail`): the frame before on the smear frame,
- * the start of the swing on the hit frame, so the whole stroke shows as one arc that then fades.
- * A flat sweep (atk2, atk3) leaves a level arc round her instead (`sweep`), which would otherwise
- * fold up edge on, with the blade gleaming over it. Raised sword hands go beside her head, out to
- * her right (`handF` about `[-7, -7, 12]`), clear of her face side on and from the front.
+ * the hair and coat streaming hardest a frame after the blow and floating up as she stops. The
+ * sword swells as it swings (`big`) and settles again after. A cut leaves a swoosh that starts where
+ * the sword was (`trail`): the frame before on the smear frame, the start of the swing on the hit
+ * frame, so the whole stroke shows as one arc that then fades. A flat sweep (atk2, atk3) leaves a
+ * level arc round her instead (`sweep`), which would otherwise fold up edge on, with the blade
+ * gleaming over it. Both deepen to violet within (`deepen`). Raised sword hands go beside her head,
+ * out to her right (`handF` about `[-10, -8, 13]`), clear of her face side on and from the front.
  */
 import type { RGB, Vec } from '../../paint.js';
 import { glowLine } from '../fx.js';
@@ -79,12 +84,49 @@ export function trail(a: ChibiPose, b: ChibiPose): { from: number; roll: number;
   return { from: best.from, roll: best.roll, yaw: best.yaw };
 }
 
+type Extra = (x: FxContext) => void;
+
+/** Runs several effect painters in turn. */
+export const both =
+  (...fs: Extra[]): Extra =>
+  (x) => {
+    for (const f of fs) f(x);
+  };
+
+/** The violet of twilight an arc of hers deepens to within. */
+export const DUSK: RGB = [84, 46, 176];
+
+/**
+ * Deepens an arc just painted: within, a swoosh fades to the aura's edge colour, and hers is so pale
+ * a cyan that thinned over a stone floor it would read as a wide grey band. This turns whatever has
+ * been laid down so far between the aura's core and its edge to a deep violet instead, the more the
+ * nearer the edge colour it was, and a little denser.
+ */
+export const deepen: Extra = ({ c, aura }) => {
+  const { core, edge } = aura;
+  for (const layer of [c.fx, c.under]) {
+    for (let i = 0; i < layer.length; i += 4) {
+      const a = layer[i + 3] as number;
+      if (a < 0.02) continue;
+      const t = ((layer[i + 1] as number) - core[1]) / (edge[1] - core[1]);
+      if (t < 0.06 || Math.abs((layer[i] as number) - lerp(core[0], edge[0], t)) > 8 || Math.abs((layer[i + 2] as number) - lerp(core[2], edge[2], t)) > 8) continue;
+      const col = mixc(core, DUSK, clamp(t * 1.5, 0, 1));
+      for (let k = 0; k < 3; k++) layer[i + k] = col[k] as number;
+      layer[i + 3] = Math.min(1, a * 1.25);
+    }
+  }
+};
+
+/** Adds an effect painter to a pose's own, before (`first`) any it has. */
+const withExtra = (p: ChibiPose, first: Extra): Extra => (p.fx?.extra ? both(first, p.fx.extra) : first);
+
 /**
  * Adds a smear to a pose's effects, starting where the sword was in pose `start`: the frame
  * before for a smear frame, or the start of the swing so the hit and follow-through frames show
- * the whole stroke as one arc, fading as it goes. `width` is how far down the blade it reaches.
+ * the whole stroke as one arc, fading as it goes. `width` is how broad the arc is and `reach` how
+ * far it is flung, in lengths of the sword: hers is light and short, so the light flies far past it.
  */
-export const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1): ChibiPose => ({ ...p, fx: { ...p.fx, smear: { ...trail(start, p), width, alpha } } });
+export const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, reach = 2): ChibiPose => ({ ...p, fx: { ...p.fx, smear: { ...trail(start, p), width, alpha, reach }, extra: withExtra(p, deepen) } });
 
 // ── Stances ──────────────────────────────────────────────────────────────────────────────────
 
@@ -244,49 +286,44 @@ const move = Array.from({ length: 8 }, (_, i): ChibiPose => {
 
 // ── The combo ────────────────────────────────────────────────────────────────────────────────
 
-// atk1: high behind her right shoulder, down across to low in front on her left; the wand swings
-// back for balance.
-const A1_COCK = pose(READY, { x: -2, y: 4, lean: -4, twist: -26, head: -2, look: 2, footF: [9, -1, 4.6], footB: [-9, 0, 4.2], handF: [-7, -7, 12], weapon: -40, roll: 42, yaw: -6, handB: [9, 8, 7], weaponB: 70, rollB: 0, yawB: 30, wind: 0.25, lift: 0.2, sway: 0.3, phase: 0.1, face: 'grit', fx: { rune: 0.6, runeB: 0.3 } });
-const A1_SWING = pose(READY, { x: 3, y: 4, lean: 10, twist: -4, head: 2, look: -2, footF: [13, 0, 4.8], handF: [11, 3, 8], weapon: 66, roll: 58, yaw: -6, handB: [5, 11, 9], weaponB: 130, rollB: 0, yawB: 20, wind: 0.45, phase: 0.25, face: 'shout', fx: { rune: 0.9 } });
-const A1_HIT = pose(READY, { x: 6, y: 7, lean: 22, twist: 14, head: 1, look: -4, footF: [15, 0, 5], footB: [-11, 0, 4.4], handF: [15, 13, -2], weapon: 116, roll: 40, yaw: 0, handB: [-2, 10, 11], weaponB: 200, rollB: 10, yawB: 0, wind: 0.8, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 0.7, dust: 0.5, rune: 1 } });
-const A1_FOLLOW = pose(A1_HIT, { y: 8, lean: 24, twist: 18, head: 2, handF: [14, 15, -3], weapon: 126, wind: 0.85, lift: 0.1, phase: 0.55, face: 'grit', fx: { dust: 0.3, rune: 0.6 } });
+// atk1: up on her toes, the sword flung back high behind her right shoulder; then a long fencer's
+// lunge as it comes down across to low in front on her left; the wand swings back for balance.
+const A1_COCK = pose(READY, { x: -5, y: 1, lean: -14, twist: -42, head: 0, look: 14, footF: [11, -5, 4.8], footB: [-9, 0, 4.4], handF: [-10, -8, 13], weapon: -62, roll: 44, yaw: -8, big: 1.1, handB: [11, 6, 7], weaponB: 66, rollB: 0, yawB: 30, wind: 0.2, lift: 0.4, sway: 0.4, phase: 0.1, face: 'grit', fx: { rune: 0.8, runeB: 0.3 } });
+const A1_SWING = pose(READY, { x: 5, y: 3, lean: 12, twist: -2, head: 2, look: -2, footF: [19, -1, 5], footB: [-12, 0, 4.4], handF: [13, 1, 6], weapon: 80, roll: 26, yaw: -14, big: 1.25, handB: [2, 11, 10], weaponB: 150, rollB: 0, yawB: 20, wind: 0.8, phase: 0.25, face: 'shout', fx: { rune: 1 } });
+const A1_HIT = pose(READY, { x: 11, y: 9, lean: 28, twist: 24, head: -4, look: -8, footF: [22, 0, 5.2], footB: [-15, 0, 4.4], handF: [17, 12, -3], weapon: 120, roll: 40, yaw: 0, big: 1.25, handB: [-6, 7, 13], weaponB: 220, rollB: 14, yawB: 0, wind: 1.1, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 1.1, dust: 0.8, rune: 1 } });
+const A1_FOLLOW = pose(A1_HIT, { y: 10, lean: 31, twist: 30, head: -4, handF: [15, 15, -5], weapon: 136, big: 1.14, wind: 1.15, lift: 0.35, phase: 0.55, face: 'grit', fx: { dust: 0.4, rune: 0.7 } });
 
 const atk1: ChibiPose[] = [
   A1_COCK,
-  smear(A1_COCK, A1_SWING, 0.7),
-  smear(A1_COCK, A1_HIT, 0.55),
-  smear(A1_COCK, A1_FOLLOW, 0.5, 0.4),
-  pose(A1_FOLLOW, { y: 7, lean: 20, twist: 12, head: 1, handF: [13, 14, -1], weapon: 120, wind: 0.6, lift: 0.3, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
-  settle(A1_FOLLOW, 0.55, { wind: 0.35, lift: 0.25, phase: 0.85, face: 'stern', fx: { runeB: 0.25 } }),
-  settle(A1_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: { runeB: 0.3 } }),
+  smear(A1_COCK, A1_SWING, 0.8),
+  smear(A1_COCK, A1_HIT, 0.85, 1, 1.82),
+  smear(A1_COCK, A1_FOLLOW, 0.7, 0.45),
+  pose(A1_FOLLOW, { y: 9, lean: 26, twist: 20, head: -1, handF: [14, 14, -2], weapon: 126, big: 1.05, wind: 0.7, lift: 0.5, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
+  settle(A1_FOLLOW, 0.55, { big: 1, wind: 0.4, lift: 0.3, phase: 0.85, face: 'stern', fx: { runeB: 0.25 } }),
+  settle(A1_FOLLOW, 0.88, { big: 1, wind: 0.26, lift: 0.08, phase: 1, fx: { runeB: 0.3 } }),
 ];
 
-// atk2: a flat backhand sweep from across on her left, round in front of her to out on her right.
-// She coils for it with her chest turned away from the foe and the blade drawn back high across
-// her body, up and back over her left shoulder.
-const A2_COCK = pose(READY, { x: 0, y: 6, lean: 4, twist: -36, turn: -8, head: 2, look: 8, footF: [11, 0, 4.8], footB: [-9, 0, 4.4], handF: [0, -1, -7], weapon: -68, roll: -36, yaw: -10, handB: [-2, 10, 11], weaponB: 190, rollB: 20, yawB: 0, wind: 0.25, lift: 0.1, sway: -0.3, phase: 0.1, face: 'grit', fx: { rune: 0.7 } });
-const A2_SWING = pose(READY, { x: 4, y: 5, lean: 12, twist: 0, head: 2, look: -2, footF: [13, 0, 5], handF: [13, 8, 4], weapon: 90, roll: 4, yaw: -10, handB: [0, 11, 11], weaponB: 200, rollB: 20, yawB: 0, wind: 0.45, phase: 0.25, face: 'shout', fx: { rune: 0.9 } });
-const A2_HIT = pose(READY, { x: 5, y: 5, lean: 10, twist: 22, head: 1, look: -6, footF: [14, 0, 5.2], footB: [-10, 0, 4.4], handF: [9, 8, 14], weapon: 92, roll: 0, yaw: 72, handB: [6, 10, 6], weaponB: 120, rollB: 0, yawB: 30, wind: 0.75, lift: 0.1, sway: 0.4, phase: 0.4, face: 'shout', fx: { impact: 0.6, rune: 1 } });
-const A2_FOLLOW = pose(A2_HIT, { twist: 26, handF: [6, 9, 15], weapon: 96, yaw: 92, wind: 0.8, lift: 0.25, sway: 0.5, phase: 0.55, face: 'grit', fx: { rune: 0.6 } });
+// atk2: a flat backhand sweep from behind her on her left, round in front of her to out behind on
+// her right. She coils for it with her chest turned well away from the foe and the blade drawn back
+// high across her body, up and back over her left shoulder; it carries her round after it, her
+// arms flung wide.
+const A2_COCK = pose(READY, { x: -3, y: 7, lean: 2, twist: -44, turn: -26, head: 2, look: 22, footF: [12, 0, 5], footB: [-10, 0, 4.6], handF: [-1, -1, -8], weapon: -72, roll: -36, yaw: -10, big: 1.1, handB: [-4, 10, 12], weaponB: 200, rollB: 20, yawB: 0, wind: 0.25, lift: 0.2, sway: -0.5, phase: 0.1, face: 'grit', fx: { rune: 0.9 } });
+const A2_SWING = pose(READY, { x: 6, y: 5, lean: 14, twist: 0, turn: -6, head: 2, look: 0, footF: [19, 0, 5.2], footB: [-12, 0, 4.6], handF: [15, 7, 3], weapon: 90, roll: 4, yaw: -10, big: 1.26, handB: [-4, 9, 13], weaponB: 215, rollB: 20, yawB: 0, wind: 0.8, flare: 0.3, sway: -0.5, phase: 0.25, face: 'shout', fx: { rune: 1, dust: 0.5 } });
+const A2_HIT = pose(READY, { x: 8, y: 6, lean: 12, twist: 30, turn: 8, head: 0, look: -18, footF: [20, 0, 5.4], footB: [-13, 0, 4.6], handF: [8, 6, 16], weapon: 90, roll: 0, yaw: 84, big: 1.3, handB: [4, 7, 14], weaponB: 90, rollB: 0, yawB: 70, wind: 0.9, flare: 0.5, lift: 0.2, sway: 0.7, phase: 0.4, face: 'shout', fx: { impact: 0.9, rune: 1, dust: 0.8 } });
+const A2_FOLLOW = pose(A2_HIT, { twist: 38, turn: 14, look: -26, handF: [3, 6, 17], weapon: 92, yaw: 112, big: 1.15, wind: 0.8, lift: 0.4, sway: 0.8, phase: 0.55, face: 'grit', fx: { rune: 0.7, dust: 0.3 } });
 
 /**
- * A flat sweep's swoosh: a level arc round her at the sword's height (fx `ring`), from where the
- * sword pointed at the start of the swing (`from`, degrees round her: -90 her left, 90 her right)
- * to where it points now, so it stays level in every view instead of folding up edge on. The arc
- * stops short of the blade's point (`radius`), and the blade itself gleams over it (`gleam`), so
- * the cut reads as the sword at the arc's leading end rather than a hoop round her.
+ * A flat sweep's swoosh: a level arc round her at the sword's height from the hips up (fx `ring`),
+ * from where the sword pointed at the start of the swing (`from`, degrees round her: -90 her left,
+ * 90 her right) to where it points now, so it stays level in every view instead of folding up edge
+ * on. It is flung far past the blade, as far as the cut reaches, and tipped by `tilt` degrees; the
+ * blade itself gleams over it (`gleam`), so the cut reads as the sword at the arc's leading end
+ * rather than a hoop round her.
  */
-const sweep = (p: ChibiPose, from: number, height = 33, radius = 34): ChibiPose => ({ ...p, fx: { ...p.fx, ring: { from, to: p.yaw ?? 0, height, radius }, extra: p.fx?.extra ? both(p.fx.extra, gleam) : gleam } });
-
-/** Runs several effect painters in turn. */
-const both =
-  (...fs: ((x: FxContext) => void)[]) =>
-  (x: FxContext): void => {
-    for (const f of fs) f(x);
-  };
+const sweep = (p: ChibiPose, from: number, o: { height?: number; tilt?: number; alpha?: number } = {}): ChibiPose => ({ ...p, fx: { ...p.fx, ring: { from, to: (p.turn ?? 0) + (p.yaw ?? 0), height: 33, radius: 110, ...o }, extra: withExtra(p, both(deepen, gleam)) } });
 
 /** The blade's cutting edge gleaming white over a swoosh: a white-hot line down it with the aura's violet beside it. */
-const gleam = (x: FxContext): void => {
+const gleam: Extra = (x) => {
   const w = x.rig.weapon;
   const a = x.proj(add3(w.o, w.u, 10));
   const b = x.proj(x.tip);
@@ -296,72 +333,80 @@ const gleam = (x: FxContext): void => {
 
 const atk2: ChibiPose[] = [
   A2_COCK,
-  sweep(A2_SWING, -120),
-  sweep(A2_HIT, -120),
-  sweep(A2_FOLLOW, -40),
-  pose(A2_FOLLOW, { twist: 20, handF: [7, 9, 13], weapon: 80, yaw: 70, roll: 14, wind: 0.55, lift: 0.3, sway: 0.3, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
-  settle(A2_FOLLOW, 0.55, { wind: 0.35, lift: 0.2, phase: 0.85, face: 'stern', fx: { runeB: 0.25 } }),
-  settle(A2_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: { runeB: 0.3 } }),
+  sweep(A2_SWING, -170, { tilt: -7 }),
+  sweep(A2_HIT, -165, { tilt: -7 }),
+  sweep(A2_FOLLOW, -70, { tilt: -7, alpha: 0.6 }),
+  pose(A2_FOLLOW, { twist: 26, turn: 8, handF: [6, 8, 14], weapon: 80, yaw: 78, roll: 14, big: 1.05, wind: 0.55, lift: 0.45, sway: 0.5, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
+  settle(A2_FOLLOW, 0.55, { big: 1, wind: 0.35, lift: 0.3, phase: 0.85, face: 'stern', fx: { runeB: 0.25 } }),
+  settle(A2_FOLLOW, 0.88, { big: 1, wind: 0.24, lift: 0.08, phase: 1, fx: { runeB: 0.3 } }),
 ];
 
 // ── atk3: the crescent wave ──────────────────────────────────────────────────────────────────
 
 /**
  * A crescent wave of force flying ahead of her, `d` pixels out from her hips, `k` its strength
- * (1 as it leaves the blade, thinning and shrinking to nothing as it fades: it is never
- * see-through, so it reads on any floor): a crescent bowed the way it flies, with a white-hot
- * cutting edge, the aura's violet body and a pale cyan rim, as the game's own wave is drawn. As a
+ * (1 as it leaves the blade, thinning and shrinking as it fades: it is never see-through, so it
+ * reads on any floor): a great crescent, near as tall as she is, bowed the way it flies, with a
+ * white-hot cutting edge, the aura's violet body, twilight within and a pale cyan rim, as the
+ * game's own wave is drawn, and a second thinner one chasing it. As a
  * sprite artist would, it is drawn opened out on screen in every view (a flat crescent lying level
  * would show only as a sliver): side on it bows ahead of her at the sword's height; toward the
- * viewer it is an arch over her legs, in front of her at hip height; away from the viewer it is a
- * smaller arch beyond her head. It is always painted over her.
+ * viewer it is a broad smile of light sliding down the screen from her knees; away from the viewer
+ * it is an arch climbing beyond her head. It is always painted over her.
  */
 const crescentWave =
-  (d: number, k: number): ((x: FxContext) => void) =>
+  (d: number, k: number): Extra =>
   (x) => {
     const { c, cam, rig, aura } = x;
     const fv = cam.vec([1, 0, 0]);
     const fl = Math.hypot(fv[0], fv[1]);
     const side = fl > 0.45;
     const away = !side && fv[1] < 0;
-    // Where it is: side on at the sword's height; toward the viewer kept at her hips as it comes
-    // on (rather than sliding down the screen to her feet); away from him lifted beyond her head.
-    const h = side ? 26 : away ? 58 + d * 0.1 : 22 + d * 0.26;
+    // Where it is: side on at the sword's height; toward the viewer low, clear of her face and
+    // hands; away from him lifted beyond her head.
+    const h = side ? 32 : away ? 66 + d * 0.16 : 14 - d * 0.06;
     const C = x.proj([rig.pelvis.o[0] + d, h, rig.pelvis.o[2]]);
-    const dir: Vec = side ? [fv[0] / fl, fv[1] / fl] : [0, -1];
+    const dir: Vec = side ? [fv[0] / fl, fv[1] / fl] : [0, away ? -1 : 1];
     const across: Vec = [-dir[1], dir[0]];
-    const R = (side ? 15 + d * 0.06 : away ? 13 - d * 0.04 : 15 + d * 0.08) * (0.75 + 0.25 * k);
-    const wide = side ? 1 : 1.35;
+    const R0 = (side ? 34 + d * 0.06 : away ? 27 + d * 0.04 : 30 + d * 0.08) * (0.72 + 0.28 * k);
+    const wide = side ? 1.12 : 1.5;
     const thick = 0.35 + 0.65 * k;
-    const at = (t: number, f: number): Vec => {
-      const a = rad(lerp(-74, 74, t));
-      // f: 0 the leading (outer) edge, 1 the inner edge; the inner arc is smaller and set back.
-      const r = R * (1 - 0.32 * f * thick);
-      const back = R * 0.55 + R * 0.12 * f * thick;
-      const along = Math.cos(a) * r - back;
-      const off = Math.sin(a) * r * wide;
-      return [C[0] + dir[0] * along + across[0] * off, C[1] + dir[1] * along + across[1] * off];
-    };
-    const bands: [number, number, RGB][] = [
-      [0, 0.2, aura.hot],
-      [0.2, 0.36, mixc(aura.hot, aura.core, 0.5)],
-      [0.36, 0.8, aura.core],
-      [0.8, 1, aura.edge],
-    ];
-    const n = 24;
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n;
-      const t1 = (i + 1) / n;
+    // One crescent, its middle `behind` pixels back from the front one's and `size` of its size.
+    const moon = (behind: number, size: number, bands: readonly (readonly [number, number, RGB])[]): ((t: number, f: number) => Vec) => {
+      const R = R0 * size;
+      const at = (t: number, f: number): Vec => {
+        const a = rad(lerp(-78, 78, t));
+        // f: 0 the leading (outer) edge, 1 the inner edge; the inner arc is smaller and set back.
+        const r = R * (1 - 0.34 * f * thick);
+        const back = R * 0.55 + R * 0.12 * f * thick + behind;
+        const along = Math.cos(a) * r - back;
+        const off = Math.sin(a) * r * wide;
+        return [C[0] + dir[0] * along + across[0] * off, C[1] + dir[1] * along + across[1] * off];
+      };
+      const n = 36;
       // Thickest in the middle, tapering to points at its horns.
       const th = (t: number): number => Math.pow(Math.sin(Math.PI * t), 0.7);
-      for (const [f0, f1, col] of bands) fillQuad(c, [at(t0, f0 * th(t0)), at(t1, f0 * th(t1)), at(t1, f1 * th(t1)), at(t0, f1 * th(t0))], col, 1, false);
-    }
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n;
+        const t1 = (i + 1) / n;
+        for (const [f0, f1, col] of bands) fillQuad(c, [at(t0, f0 * th(t0)), at(t1, f0 * th(t1)), at(t1, f1 * th(t1)), at(t0, f1 * th(t0))], col, 1, false);
+      }
+      return at;
+    };
+    const pale = mixc(aura.hot, aura.core, 0.5);
+    if (k > 0.5) moon(R0 * 0.52, 0.74, [[0, 0.16, pale], [0.16, 0.5, aura.core]]);
+    const at = moon(0, 1, [
+      [0, 0.2, aura.hot],
+      [0.2, 0.34, pale],
+      [0.34, 0.68, aura.core],
+      [0.68, 0.9, mixc(aura.core, DUSK, 0.7)],
+      [0.9, 1, aura.edge],
+    ]);
     // Side on, streaks trail behind it.
     if (!side) return;
-    for (let i = 0; i < 4; i++) {
-      const t = 0.22 + i * 0.18;
-      const p = at(t, 1);
-      const len = (6 + (i % 2) * 5) * k;
+    for (let i = 0; i < 7; i++) {
+      const p = at(0.14 + i * 0.12, 1);
+      const len = (10 + (i % 3) * 8) * k;
       glowLine(c, p, [p[0] - dir[0] * len, p[1] - dir[1] * len], i % 2 ? aura.core : aura.edge, 0.9, false);
     }
   };
@@ -406,23 +451,24 @@ const charge =
   };
 
 // One wind-up frame (a basic attack has no wind-up on the server, so the game's own wave flies at
-// once): the wand charges the blade as she coils. Then the sweep, its blade blazing, throws the
-// wave off its point; the wave flies about a tile and thins away as the game's projectile takes over.
-const A3_COIL = pose(READY, { x: -2, y: 7, lean: 6, twist: 28, turn: -6, head: 3, look: -4, footF: [10, 0, 5], footB: [-11, 0, 4.4], handF: [-3, 12, 12], weapon: 100, roll: -6, yaw: 100, handB: [8, 6, 3], weaponB: 70, rollB: 0, yawB: -40, wind: 0.25, lift: 0.15, sway: -0.3, phase: 0.1, face: 'grit', fx: { rune: 1, runeB: 1, aura: 0.3, extra: charge(0.5) } });
-const A3_SWEEP = pose(READY, { x: 6, y: 8, lean: 18, twist: 0, turn: 0, head: 2, look: -2, footF: [16, 0, 5.2], footB: [-11, 0, 4.4], handF: [14, 9, 2], weapon: 92, roll: -4, yaw: -10, handB: [1, 10, 11], weaponB: 200, rollB: 20, yawB: 0, wind: 0.75, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.4, dust: 0.5, extra: crescentWave(46, 1) } });
-const A3_RELEASE = pose(A3_SWEEP, { x: 8, y: 9, lean: 20, twist: -22, head: 3, look: 2, footF: [18, 0, 5.4], footB: [-12, 0, 4.4], handF: [11, 10, -7], weapon: 94, yaw: -72, handB: [-3, 10, 12], wind: 0.9, lift: 0.1, sway: -0.4, phase: 0.45, fx: { rune: 0.9, aura: 0.3, dust: 0.4, extra: crescentWave(64, 0.7) } });
-const A3_FLY = pose(A3_RELEASE, { y: 9.5, lean: 21, twist: -26, handF: [10, 11, -8], yaw: -84, wind: 0.8, lift: 0.3, sway: -0.5, phase: 0.6, face: 'grit', fx: { rune: 0.7, dust: 0.2, extra: crescentWave(80, 0.3) } });
+// once): the wand charges the blade as she coils right round to her right. Then the sweep, off a
+// long lunge, its blade blazing, round to far behind her on her left throws the wave off its point;
+// the wave flies nearly three tiles and thins away as the game's projectile takes over.
+const A3_COIL = pose(READY, { x: -5, y: 9, lean: 2, twist: 40, turn: 8, head: 2, look: -24, footF: [11, 0, 5.2], footB: [-13, 0, 4.6], handF: [-7, 11, 13], weapon: 98, roll: -6, yaw: 122, big: 1.14, handB: [8, 6, 3], weaponB: 70, rollB: 0, yawB: -40, wind: 0.2, lift: 0.25, sway: -0.5, phase: 0.1, face: 'grit', fx: { rune: 1.2, runeB: 1.2, aura: 0.5, extra: charge(0.5) } });
+const A3_SWEEP = pose(READY, { x: 8, y: 9, lean: 22, twist: 2, turn: 0, head: 0, look: -2, footF: [21, 0, 5.4], footB: [-14, 0, 4.6], handF: [17, 8, 3], weapon: 92, roll: -4, yaw: -6, big: 1.3, handB: [-3, 8, 13], weaponB: 210, rollB: 20, yawB: 0, wind: 1, flare: 0.3, sway: 0.4, phase: 0.3, face: 'shout', fx: { rune: 1.2, aura: 0.6, dust: 1, extra: crescentWave(66, 1) } });
+const A3_RELEASE = pose(A3_SWEEP, { x: 11, y: 11, lean: 25, twist: -30, turn: -6, head: 2, look: 14, footF: [23, 0, 5.6], footB: [-15, 0, 4.6], handF: [11, 9, -9], weapon: 92, yaw: -86, big: 1.26, handB: [-7, 8, 14], wind: 1.05, lift: 0.2, sway: -0.6, phase: 0.45, fx: { rune: 1, aura: 0.45, dust: 0.8, extra: crescentWave(98, 0.8) } });
+const A3_FLY = pose(A3_RELEASE, { y: 11.5, lean: 26, twist: -36, handF: [8, 10, -11], yaw: -104, big: 1.12, wind: 0.9, lift: 0.4, sway: -0.7, phase: 0.6, face: 'grit', fx: { rune: 0.7, dust: 0.3, extra: crescentWave(126, 0.35) } });
 
 const atk3: ChibiPose[] = [
   A3_COIL,
-  sweep(A3_SWEEP, 100, 30),
-  sweep(A3_RELEASE, 100, 29),
-  sweep(A3_FLY, 20, 29),
-  pose(A3_FLY, { y: 8, lean: 16, twist: -18, handF: [10, 11, -5], weapon: 88, yaw: -60, roll: 10, wind: 0.5, lift: 0.4, sway: -0.3, phase: 0.75, face: 'stern', fx: { rune: 0.4 } }),
-  pose(A3_FLY, { y: 7, lean: 14, twist: -10, handF: [11, 11, 1], weapon: 70, yaw: -30, roll: 24, handB: [3, 10, 10], weaponB: 150, wind: 0.35, lift: 0.3, sway: -0.15, phase: 0.85, face: 'stern', fx: { rune: 0.3 } }),
-  settle(A3_FLY, 0.45, { wind: 0.3, lift: 0.2, phase: 0.95, face: 'stern', fx: { runeB: 0.2 } }),
-  settle(A3_FLY, 0.75, { wind: 0.26, lift: 0.1, phase: 1.05, fx: { runeB: 0.25 } }),
-  settle(A3_FLY, 0.93, { wind: 0.24, lift: 0.05, phase: 1.15, fx: { runeB: 0.3 } }),
+  sweep(A3_SWEEP, 150, { height: 30, tilt: 6 }),
+  sweep(A3_RELEASE, 150, { height: 29, tilt: 6 }),
+  sweep(A3_FLY, 40, { height: 29, tilt: 6, alpha: 0.6 }),
+  pose(A3_FLY, { y: 9, lean: 19, twist: -24, turn: -3, handF: [10, 11, -7], weapon: 86, yaw: -70, roll: 10, big: 1.05, wind: 0.55, lift: 0.5, sway: -0.4, phase: 0.75, face: 'stern', fx: { rune: 0.4 } }),
+  pose(A3_FLY, { y: 7.5, lean: 15, twist: -12, turn: 0, handF: [11, 11, 1], weapon: 70, yaw: -34, roll: 24, big: 1, handB: [3, 10, 10], weaponB: 150, wind: 0.35, lift: 0.35, sway: -0.2, phase: 0.85, face: 'stern', fx: { rune: 0.3 } }),
+  settle(A3_FLY, 0.45, { turn: 0, big: 1, wind: 0.3, lift: 0.25, phase: 0.95, face: 'stern', fx: { runeB: 0.2 } }),
+  settle(A3_FLY, 0.75, { turn: 0, big: 1, wind: 0.26, lift: 0.12, phase: 1.05, fx: { runeB: 0.25 } }),
+  settle(A3_FLY, 0.93, { turn: 0, big: 1, wind: 0.24, lift: 0.05, phase: 1.15, fx: { runeB: 0.3 } }),
 ];
 
 /** The core clips' poses, by clip. */
