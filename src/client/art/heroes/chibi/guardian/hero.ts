@@ -55,9 +55,9 @@ export const GUARDIAN_HERO: ChibiHero = chibiHero(
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 256, h: 232, ax: 120, ay: 176 },
-    front: { w: 224, h: 232, ax: 112, ay: 172 },
-    back: { w: 224, h: 232, ax: 112, ay: 172 },
+    side: { w: 440, h: 320, ax: 220, ay: 220 },
+    front: { w: 440, h: 320, ax: 220, ay: 220 },
+    back: { w: 440, h: 320, ax: 220, ay: 220 },
   },
   2.05 / 84,
   84,
