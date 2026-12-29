@@ -17,6 +17,14 @@
  * A hero committed to a wind-up (the Dark Knight in a parry, or high in the air) stands where they
  * are and only aims: neither walking nor rolling would do them more good than what they are doing.
  *
+ * A tank plays its kit with the next seconds in mind. It aims its gap-closer where it takes hold of
+ * the most foes, breaks off a spell it can still get to, and keeps both for the next wave when this
+ * one is about to fall. A parry is for the blow that is worth it: begun so that a tank-buster lands
+ * inside it, held back when one is due soon after, and otherwise used on a crowd that is firmly the
+ * tank's own; never when a marker wants it to move. Flash goes out while there is the most to send
+ * wide. The five seconds beyond the monsters' reach are kept for real danger, its own or (the
+ * Guardian's) its friends'.
+ *
  * A tank-buster follows whoever it is on wherever they go. A hero with one on them never dashes or
  * leaps to where it would cover anyone else: a tank gliding through a boss would land it among the
  * Duelists behind, with no time for them to step out, so it goes another way. A hero
@@ -24,7 +32,7 @@
  * him past the Firebeast) cannot outrun one either: they roll through it as it lands, the way that
  * keeps it off the others.
  */
-import { PARTY_EFFECT_RADIUS, ROLL_DISTANCE, ROLL_STAMINA } from '../../shared/constants.js';
+import { PARTY_EFFECT_RADIUS, ROLL_DISTANCE, ROLL_STAMINA, SKILL_LOCK } from '../../shared/constants.js';
 import { gleamed, skillDef, WEAPONS, type FormDef, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
@@ -65,6 +73,8 @@ interface Ctx {
   inCombat: boolean;
   moving: boolean;
   busterOnMe: boolean;
+  /** Tank-busters on other heroes. */
+  busters: Telegraph[];
   raidwideSoon: boolean;
   healer: boolean;
   ranged: boolean;
@@ -73,6 +83,10 @@ interface Ctx {
   form: FormDef | null;
   /** Until when no monster can hurt the bot (instance time): the Firebeast's end, Deathless's, Shield's Up!'s. 0 when they can. */
   immuneUntil: number;
+  /** The bot's parry, if it could go into one now and nothing better is in store for it. */
+  parry: SkillDef | null;
+  /** The foe whose spell a tank can still get to and break off, if any. */
+  spell: Monster | null;
 }
 
 export function updateBot(inst: Instance, p: Player, dt: number): void {
@@ -95,13 +109,17 @@ export function updateBot(inst: Instance, p: Player, dt: number): void {
     inCombat: enemies.length > 0,
     moving: false,
     busterOnMe: tgs.some((t) => t.style === 'buster' && t.followId === p.id),
+    busters: tgs.filter((t) => t.style === 'buster' && t.followId !== p.id),
     raidwideSoon: tgs.some((t) => t.style === 'raidwide' && t.shape.kind === 'circle' && t.shape.radius === 0 && t.end - inst.now < 3),
     healer: !!weapon?.healer,
     ranged: !!weapon?.ranged,
     reach: weapon?.reach ?? 1,
     form,
     immuneUntil: immuneUntil(p),
+    parry: null,
+    spell: null,
   };
+  ctx.spell = spellToBreak(ctx);
   ctx.target = pickTarget(ctx);
   p.targetId = ctx.target?.id ?? null;
   if (ctx.target) p.aim = { x: ctx.target.x, y: ctx.target.y };
@@ -113,6 +131,8 @@ export function updateBot(inst: Instance, p: Player, dt: number): void {
     p.facing = angleTo(p, p.aim);
     return;
   }
+
+  ctx.parry = readyParry(ctx);
 
   // Where to stand.
   if (mem.thinkAt === undefined || inst.now >= mem.thinkAt || !mem.dest) {
@@ -145,8 +165,10 @@ export function updateBot(inst: Instance, p: Player, dt: number): void {
   if (ctx.target) p.facing = angleTo(p, ctx.target);
 
   // A damage dealer about to rip a monster off the tank holds its swing until the tank pulls ahead;
-  // a form no monster can hurt does not.
-  const tooHot = p.role !== 'tank' && !ctx.form && !!ctx.target && !!ctx.tank && threatOn(inst, p, ctx.target) > 0.95;
+  // a form no monster can hurt does not. A tank rooted in a wind-up can build nothing meanwhile, so
+  // the others leave it more room.
+  const room = ctx.tank && committedTo(ctx.tank) ? 0.7 : 0.95;
+  const tooHot = p.role !== 'tank' && !ctx.form && !!ctx.target && !!ctx.tank && threatOn(inst, p, ctx.target) > room;
   p.attacking = !!ctx.target && ctx.inCombat && inBasicReach(ctx, ctx.target) && !tooHot;
   // A form only attacks.
   if (!p.cast && !ctx.form) chooseAndUseSkill(ctx);
@@ -194,9 +216,14 @@ function pickTarget(ctx: Ctx): Monster | null {
   if (!ctx.inCombat) return null;
   const current = p.targetId != null ? inst.monsters.get(p.targetId) : undefined;
   if (p.role === 'tank') {
+    // A spell that can still be broken off comes first: it strikes harder than any blow.
+    if (ctx.spell) return ctx.spell;
     // Peel enemies that are hitting someone else, nearest first.
     const loose = enemies.filter((m) => m.targetId != null && m.targetId !== p.id && dist(m, p) < 30).sort((a, b) => dist(a, p) - dist(b, p));
     if (loose[0]) return loose[0];
+    // Then those it hardly has a hold of yet: an archer at the back that nobody has struck.
+    const slack = nearest(p, enemies.filter((m) => m.kind !== 'boss' && dist(m, p) < 30 && !firmlyHeld(m, p) && !heldByForm(inst, m)));
+    if (slack) return slack;
     if (current && !current.dead && current.engaged) return current;
     return enemies.find((m) => m.kind === 'boss') ?? nearest(p, enemies);
   }
@@ -263,6 +290,8 @@ function danger(ctx: Ctx, q: Vec): number {
     // While no monster can hurt the bot (a form, Deathless), a marker matters only if it hurts the
     // others (spread, stack). One that lands after that is as deadly as ever.
     if ((t.style === 'aoe' || t.style === 'buster') && landsWhileImmune(ctx, t)) continue;
+    // Nor is what a parry begun now would catch a reason to leave: it is what the parry is for.
+    if (t.style === 'aoe' && ctx.parry && caughtBy(ctx, ctx.parry, t)) continue;
     const s = t.shape;
     switch (t.style) {
       case 'aoe':
@@ -385,7 +414,7 @@ function busterOn(ctx: Ctx): { radius: number; end: number } | null {
 
 /** Tank-busters on other heroes that would strike the bot at q (with the margin danger() keeps). */
 function bustersAt(ctx: Ctx, q: Vec): Telegraph[] {
-  return [...ctx.inst.telegraphs.values()].filter((t) => t.style === 'buster' && t.followId !== ctx.p.id && noticed(ctx, t) && !landsWhileImmune(ctx, t) && shapeHits(t.shape, q, ctx.p.radius + 1));
+  return ctx.busters.filter((t) => noticed(ctx, t) && !landsWhileImmune(ctx, t) && shapeHits(t.shape, q, ctx.p.radius + 1));
 }
 
 /** Seconds to spare a bot wants when it runs through a buster before it lands. */
@@ -397,7 +426,7 @@ const BUSTER_SPARE = 0.4;
  */
 function throughBuster(ctx: Ctx, q: Vec): boolean {
   const { inst, p } = ctx;
-  if (bustersAt(ctx, p).length) return false;
+  if (!ctx.busters.length || bustersAt(ctx, p).length) return false;
   const far = dist(p, q);
   const steps = Math.ceil(far / 0.8);
   for (let i = 1; i < steps; i++) {
@@ -438,15 +467,21 @@ function combatSpot(ctx: Ctx, t: Monster): Vec {
     const d = t.radius + p.radius + Math.min(ctx.reach, 2.2) * 0.6;
     return { x: t.x + Math.cos(behind) * d, y: t.y + Math.sin(behind) * d };
   }
-  // Ranged: behind and to one side of the enemy, at the weapon's preferred distance.
-  const offset = p.role === 'mage' ? -0.6 : 0.6;
-  let spot = { x: t.x + Math.cos(t.facing + Math.PI + offset) * (t.radius + ctx.reach), y: t.y + Math.sin(t.facing + Math.PI + offset) * (t.radius + ctx.reach) };
-  if (!circleFree(inst.map, spot.x, spot.y, p.radius) || !lineOfSight(inst.map, spot, t)) {
-    const a = angleTo(t, p);
-    spot = { x: t.x + Math.cos(a) * (t.radius + 6), y: t.y + Math.sin(a) * (t.radius + 6) };
-    if (!circleFree(inst.map, spot.x, spot.y, p.radius) || !lineOfSight(inst.map, spot, t)) spot = { x: t.x, y: t.y };
+  // Ranged: behind and to one side of the enemy, at the weapon's preferred distance. With a wall there,
+  // the other side of its back, then its flanks, then nearer; in line with its front only when all of
+  // that is wall.
+  const side = p.role === 'mage' ? -1 : 1;
+  const at = (a: number, d: number): Vec | null => {
+    const q = { x: t.x + Math.cos(a) * (t.radius + d), y: t.y + Math.sin(a) * (t.radius + d) };
+    return circleFree(inst.map, q.x, q.y, p.radius) && lineOfSight(inst.map, q, t) ? q : null;
+  };
+  for (const d of [ctx.reach, 6]) {
+    for (const off of [0.6, -0.6, 1.4, -1.4]) {
+      const spot = at(t.facing + Math.PI + off * side, d);
+      if (spot) return spot;
+    }
   }
-  return spot;
+  return at(angleTo(t, p), 6) ?? { x: t.x, y: t.y };
 }
 
 /**
@@ -526,13 +561,13 @@ function chooseDestination(ctx: Ctx): Vec {
   const walled = !circleFree(ctx.inst.map, desired.x, desired.y, p.radius);
   let bestScore = desiredDanger * 1000 + (blocked || walled ? 500 : 0) + dist(p, desired);
   const consider = (q: Vec): void => {
-    if (!circleFree(ctx.inst.map, q.x, q.y, p.radius)) return;
-    if (!segmentClear(ctx.inst.map, p, q, p.radius)) return;
-    const score = danger(ctx, q) * 1000 + (throughBuster(ctx, q) ? 500 : 0) + dist(p, q) + dist(q, desired) * 0.4;
-    if (score < bestScore) {
-      best = q;
-      bestScore = score;
-    }
+    // The costly checks last, and only for a spot that would be better.
+    const far = dist(p, q) + dist(q, desired) * 0.4;
+    if (far >= bestScore) return;
+    const score = danger(ctx, q) * 1000 + (throughBuster(ctx, q) ? 500 : 0) + far;
+    if (score >= bestScore || !circleFree(ctx.inst.map, q.x, q.y, p.radius) || !segmentClear(ctx.inst.map, p, q, p.radius)) return;
+    best = q;
+    bestScore = score;
   };
   consider({ x: p.x, y: p.y });
   for (let ring = 1; ring <= 9; ring++) {
@@ -573,6 +608,129 @@ function moveToward(ctx: Ctx, dest: Vec, step: number): void {
   p.x = to.x;
   p.y = to.y;
   if (!ctx.target) p.facing = a;
+}
+
+// ── A tank's craft ─────────────────────────────────────────────────────────────────────────
+
+/** The bot's skill that does this, if it has one. */
+function skillWith(p: Player, does: (s: SkillDef) => boolean): SkillDef | null {
+  for (const id of p.hotbar) if (does(skillDef(id))) return skillDef(id);
+  return null;
+}
+
+const isParry = (s: SkillDef): boolean => s.effects.some((e) => e.kind === 'reprisal');
+/** Holds a crowd around the bot still. */
+const isCrowdStun = (s: SkillDef): boolean => s.delivery.kind === 'self' && s.effects.some((e) => e.kind === 'stun' || e.kind === 'knockup');
+const isGapCloser = (s: SkillDef): boolean => s.delivery.kind === 'dash' || s.delivery.kind === 'leap';
+/** No monster can hurt the bot while it lasts. */
+const isImmunity = (s: SkillDef): boolean => s.effects.some((e) => e.kind === 'status' && e.to === 'self' && STATUSES[e.status]?.monsterImmune && !STATUSES[e.status]?.form);
+
+/** Seconds to spare a bot leaves between a blow and the edges of the guard that is to meet it. */
+const GUARD_SPARE = 0.1;
+
+/** Whether a marker would land inside a parry begun now. The last moments before it lands are too late to count on that. */
+function caughtBy(ctx: Ctx, parry: SkillDef, t: Telegraph): boolean {
+  const left = t.end - ctx.inst.now;
+  return left > 0.3 && left < parry.windup - GUARD_SPARE;
+}
+
+/** How many seconds ahead a tank reads a boss: far enough for the move it makes next, not for its whole pattern. */
+const LOOK_AHEAD = 10;
+
+/**
+ * When the next tank-buster meant for the bot will land (instance time; Infinity for none in sight): one
+ * on its way, or one a boss that is on it makes within LOOK_AHEAD seconds. A companion knows what
+ * follows what in a boss's pattern, as anyone does who has fought it a few times.
+ */
+function nextBuster(ctx: Ctx): number {
+  const { inst, p } = ctx;
+  let first = Infinity;
+  for (const t of inst.telegraphs.values()) if (t.style === 'buster' && t.followId === p.id) first = Math.min(first, t.end);
+  if (first < Infinity) return first;
+  for (const m of ctx.enemies) {
+    const phase = m.boss?.phases[m.phase];
+    if (!m.boss || !phase || m.targetId !== p.id) continue;
+    // What is left of its opening, then its pattern from the top; or on round its pattern.
+    const list = m.inIntro && phase.intro ? [...phase.intro.slice(m.step), ...phase.steps] : phase.steps.map((_, i) => phase.steps[(m.step + i) % phase.steps.length]!);
+    let at = Math.max(inst.now, m.nextStepAt);
+    for (const step of list) {
+      const uses = step.use.map((id) => m.boss!.abilities[id]!);
+      at += Math.max(...uses.map((a) => a.cast));
+      if (at - inst.now > LOOK_AHEAD) break;
+      if (uses.some((a) => a.pattern.kind === 'tankbuster')) first = Math.min(first, at);
+      at += step.gap;
+    }
+  }
+  return first;
+}
+
+/**
+ * The bot's parry, if it is ready and this is no bad moment for it: nobody needs the bot to move, and
+ * no tank-buster is due soon that would land after this parry, before the next could be up.
+ */
+function readyParry(ctx: Ctx): SkillDef | null {
+  const { inst, p } = ctx;
+  if (!ctx.inCombat || p.role !== 'tank') return null;
+  const parry = skillWith(p, isParry);
+  if (!parry || skillBlocker(inst, p, parry) || pinnedDown(ctx, parry)) return null;
+  // While nothing can hurt it anyway, its seconds are better spent swinging.
+  if (ctx.immuneUntil - inst.now > 1) return null;
+  const buster = nextBuster(ctx) - inst.now;
+  if (buster > parry.windup - GUARD_SPARE && buster < LOOK_AHEAD) return null;
+  return parry;
+}
+
+/** Whether what is left of a wave is all on the tank and about to fall. */
+function waveSpent(ctx: Ctx): boolean {
+  const { p } = ctx;
+  let health = 0;
+  for (const m of ctx.enemies) {
+    if (m.kind === 'boss' || m.targetId !== p.id) return false;
+    health += m.hp;
+  }
+  return health < SPENT;
+}
+/** About five seconds of the party's damage. */
+const SPENT = 15000;
+
+/**
+ * A foe winding up a spell that a tank can still get to and break off: walking there, or with its
+ * gap-closer first, and then its stun.
+ */
+function spellToBreak(ctx: Ctx): Monster | null {
+  const { inst, p } = ctx;
+  if (p.role !== 'tank' || !ctx.enemies.some((m) => m.cast?.ability.interruptible)) return null;
+  const stun = skillWith(p, isCrowdStun);
+  if (!stun || stun.delivery.kind !== 'self' || (p.cooldowns.get(stun.id) ?? 0) > inst.now + SKILL_LOCK) return null;
+  const closer = skillWith(p, isGapCloser);
+  const leap = closer && !skillBlocker(inst, p, closer) ? (closer.delivery.kind === 'dash' ? closer.delivery.distance : closer.delivery.kind === 'leap' ? closer.delivery.range : 0) : 0;
+  let best: Monster | null = null;
+  for (const m of ctx.enemies) {
+    if (!m.cast?.ability.interruptible || m.stunImmune || inst.now < m.cast.start + ctx.mem.reaction) continue;
+    const gap = dist(p, m) - m.radius - stun.delivery.radius;
+    const travel = gap <= 0 ? 0 : gap <= leap ? SKILL_LOCK + 0.05 : gap / speedOf(p);
+    if (inst.now + travel + stun.windup + GUARD_SPARE > m.cast.end || !lineOfSight(inst.map, p, m)) continue;
+    if (!best || dist(p, m) < dist(p, best)) best = m;
+  }
+  return best;
+}
+
+/** How many of the bot's friends within `radius` what is coming for the whole party would fell, or nearly, in the next `seconds`. */
+function friendsInPeril(ctx: Ctx, radius: number, seconds: number): number {
+  const { inst, p } = ctx;
+  const due = [...inst.telegraphs.values()].filter((t) => (t.style === 'raidwide' || t.style === 'stack' || t.style === 'spread') && !t.minor && t.end - inst.now < seconds && noticed(ctx, t));
+  if (!due.length) return 0;
+  return ctx.allies.filter((o) => {
+    if (o === p || dist(o, p) > radius) return false;
+    let hurt = 0;
+    for (const t of due) {
+      const m = inst.monsters.get(t.ownerId);
+      if (!m || (t.style === 'spread' && t.followId !== o.id)) continue;
+      const share = t.style === 'stack' ? Math.max(1, ctx.allies.filter((a) => shapeHits(t.shape, a, a.radius)).length) : 1;
+      hurt += ((t.ability.potency / share) * m.power * o.defense) * Math.max(0.1, 1 + statSum(o, 'dmgTaken'));
+    }
+    return hurt > o.hp * 0.85;
+  }).length;
 }
 
 // ── Skills ─────────────────────────────────────────────────────────────────────────────────
@@ -656,7 +814,11 @@ function incoming(ctx: Ctx, seconds: number): number {
   let total = 0;
   for (const m of ctx.enemies) {
     if (m.targetId !== p.id || isStunned(m) || dist(m, p) - m.radius - p.radius > m.attackRange + 1.5) continue;
-    total += m.autoPotency * (seconds / m.autoInterval) * m.power * inst.focusDamage * (1 - missChance(m));
+    // A monster does not swing while it casts, and a spell flung at someone gives no other warning.
+    const casting = m.cast && !m.cast.ability.minor ? Math.max(0, m.cast.end - inst.now) : 0;
+    const blows = Math.max(0, seconds - casting) / m.autoInterval;
+    const bolt = casting > 0 && casting < seconds && m.cast?.ability.pattern.kind === 'bolt' && m.cast.targetId === p.id ? m.cast.ability.potency : 0;
+    total += (m.autoPotency * blows + bolt) * m.power * inst.focusDamage * (1 - missChance(m));
   }
   for (const t of inst.telegraphs.values()) {
     const m = inst.monsters.get(t.ownerId);
@@ -668,8 +830,11 @@ function incoming(ctx: Ctx, seconds: number): number {
   return total * p.defense * Math.max(0.1, 1 + statSum(p, 'dmgTaken'));
 }
 
-/** Where to aim a sweep so that it strikes the most foes, the bot's target among them if it can. */
-function fullestAim(ctx: Ctx, skill: SkillDef): Vec {
+/**
+ * Where to aim a blow so that it strikes the most foes (or the most `worth`), the bot's target among
+ * them if it can.
+ */
+function fullestAim(ctx: Ctx, skill: SkillDef, worth: (m: Monster) => number = () => 1): Vec {
   const { inst, p, target } = ctx;
   let best: Vec = p.aim;
   let bestScore = -1;
@@ -677,7 +842,7 @@ function fullestAim(ctx: Ctx, skill: SkillDef): Vec {
     const shape = skillShape(inst, p, skill, m);
     if (!shape) continue;
     const struck = enemiesIn(inst, shape);
-    const score = struck.length + (target && struck.includes(target) ? 0.5 : 0);
+    const score = struck.reduce((n, o) => n + worth(o), 0) + (target && struck.includes(target) ? 0.5 : 0);
     if (score > bestScore) {
       best = { x: m.x, y: m.y };
       bestScore = score;
@@ -688,16 +853,65 @@ function fullestAim(ctx: Ctx, skill: SkillDef): Vec {
 
 /**
  * Whether being rooted for a skill's wind-up would do harm: someone needs the bot to move (a stack to
- * join, a spread to take away), or something lands on it just as it can walk again.
+ * join, a spread to take away), something lands on it just as it can walk again, or the foe is about to
+ * charge off, or throw it aside, before the blow falls.
  */
 function pinnedDown(ctx: Ctx, skill: SkillDef): boolean {
   const { inst, p } = ctx;
   const free = inst.now + skill.windup;
-  return [...inst.telegraphs.values()].some((t) => ((t.style === 'spread' || t.style === 'stack') && t.end < free + 1) || (t.style === 'aoe' && cares(ctx, t) && t.end > free - 0.1 && t.end < free + 0.9 && shapeHits(t.shape, p, p.radius)));
+  for (const t of inst.telegraphs.values()) {
+    if ((t.style === 'spread' || t.style === 'stack') && t.end < free + 1.2) return true;
+    if (t.style === 'aoe' && cares(ctx, t) && t.end > free - GUARD_SPARE && t.end < free + 0.9 && shapeHits(t.shape, p, p.radius)) return true;
+    const kind = t.ability.pattern.kind;
+    if ((kind === 'charge' || kind === 'knockback') && t.end < free) return true;
+  }
+  return false;
 }
 
-/** Damage over a tank's health at which its great immunities are worth it: this share of what health it has left. */
+/** What a tank stands to lose, as a share of the health it has left, at which it is in real danger. */
 const DEATHS_DOOR = 0.4;
+
+/**
+ * What it is worth to a tank to be beyond the monsters' reach for a while. It is kept for real danger:
+ * a tank-buster nothing else can meet, a crowd that is getting the better of it, a blow that would fell
+ * its friends if its shield covers them; not for the first moments of a fight.
+ */
+function immunityValue(ctx: Ctx, seconds: number, aura?: { radius: number }): number {
+  const { inst, p } = ctx;
+  let value = 0;
+  const due = incoming(ctx, seconds) / p.hp;
+  const hp = hpFrac(p);
+  const buster = busterOn(ctx);
+  // Late in the wind-up, so that most of the immunity is still to come when it has landed.
+  if (buster && noticedBuster(ctx) && buster.end - inst.now < 1.5 && !ctx.parry) value += due > DEATHS_DOOR * 0.6 ? 1500 : 0;
+  else if (!buster && due > DEATHS_DOOR && hp < 0.6) value += 1200;
+  if (hp < 0.35 && due > 0.2) value += 1500;
+  if (aura) value += 900 * friendsInPeril(ctx, aura.radius, 1.5);
+  return value;
+}
+
+/** Whether the bot has a parry or an immunity it could use now. */
+function betterGuard(ctx: Ctx): boolean {
+  const { inst, p } = ctx;
+  return !!ctx.parry || p.hotbar.some((id) => isImmunity(skillDef(id)) && !skillBlocker(inst, p, skillDef(id)));
+}
+
+/** Whether the bot has seen the tank-buster that is on it. */
+function noticedBuster(ctx: Ctx): boolean {
+  return [...ctx.inst.telegraphs.values()].some((t) => t.style === 'buster' && t.followId === ctx.p.id && noticed(ctx, t));
+}
+
+/** How much of what these foes aim at the party in the next `seconds` blinding them would send wide, over the bot's health. */
+function sentWide(ctx: Ctx, hits: Monster[], seconds: number, chance: (m: Monster) => number): number {
+  const { inst, p } = ctx;
+  let total = 0;
+  for (const m of hits) {
+    if (isStunned(m) || m.targetId == null) continue;
+    total += m.autoPotency * (seconds / m.autoInterval) * m.power * inst.focusDamage * chance(m);
+    for (const t of inst.telegraphs.values()) if (t.ownerId === m.id && !t.minor && t.style === 'buster' && t.end - inst.now < seconds) total += t.ability.potency * 0.55 * m.power * inst.focusDamage * chance(m);
+  }
+  return (total * p.defense) / p.maxHp;
+}
 
 function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   const { inst, p, target } = ctx;
@@ -715,6 +929,13 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   let aim: Vec = target ? { x: target.x, y: target.y } : { x: p.x + Math.cos(p.facing), y: p.y + Math.sin(p.facing) };
   let value = 0;
   let interrupts = false;
+  // A tank goes in where it takes hold of the most foes, unless there is a spell to break off. With one
+  // loose and still out of reach, it keeps the skill for the next few steps rather than leap off elsewhere.
+  if (p.role === 'tank' && target && !ctx.spell && isGapCloser(skill)) {
+    aim = fullestAim(ctx, skill, (m) => (isLoose(ctx, m) ? 3 : firmlyHeld(m, p) ? 1 : 2));
+    const shape = skillShape(inst, p, skill, aim);
+    if (isLoose(ctx, target) && shape && !enemiesIn(inst, shape).some((m) => isLoose(ctx, m))) return null;
+  }
 
   // A dash or leap with a tank-buster on us takes the buster along: never onto the others. A tank
   // gliding through a boss would land it among the Duelists behind, so it goes the nearest way that
@@ -753,6 +974,8 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   }
 
   if (!ctx.inCombat && value === 0) return null;
+  // The last of a wave falls without them: a tank keeps its grabs for the next.
+  if (p.role === 'tank' && (isGapCloser(skill) || isCrowdStun(skill)) && !ctx.spell && waveSpent(ctx)) return null;
 
   // Damage and crowd control on enemies.
   const dmgPotency = skill.effects.reduce((s, e) => s + (e.kind === 'damage' ? e.potency : 0), 0);
@@ -779,9 +1002,14 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
     if (hits.length === 0 && value === 0) return null;
     value += dmgPotency * hits.length * (d.kind === 'ground' ? d.repeat ?? 1 : 1);
     // Damage dealers ease off a monster they are about to pull off the tank.
-    if (p.role !== 'tank' && ctx.tank && hits.some((m) => threatOn(inst, p, m) > 0.8)) value *= 0.15;
+    if (p.role !== 'tank' && ctx.tank && hits.some((m) => threatOn(inst, p, m) > (committedTo(ctx.tank!) ? 0.55 : 0.8))) value *= 0.15;
     // A tank's great blows take hold of what is loose.
-    if (p.role === 'tank' && (skill.aggro ?? 1) >= 2) value += hits.filter((m) => m.engaged && m.targetId !== p.id && !heldByForm(inst, m)).length * 200;
+    if (p.role === 'tank' && (skill.aggro ?? 1) >= 2) value += hits.filter((m) => isLoose(ctx, m)).length * 200;
+    // But rooted for a wind-up it cannot fetch the others: what turns them at once comes first.
+    if (p.role === 'tank' && skill.commit) {
+      const loose = ctx.enemies.filter((m) => isLoose(ctx, m));
+      if (loose.length) value -= 500 + loose.filter((m) => !hits.includes(m)).length * 400;
+    }
   }
   // Blood for power: only when healthy, in a real fight, with a healer standing close enough to help.
   if (skill.hpCost) {
@@ -797,10 +1025,18 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
           if (m.kind === 'boss' && !getStatus(m, 'staggered')) value += (e.kind === 'stagger' ? e.amount : e.duration * 15) * 3;
           else if (m.kind !== 'boss' && !m.stunImmune && e.kind !== 'stagger') value += 40;
         }
-        const spell = m0(hits)?.cast;
-        if (spell?.ability.interruptible && e.kind !== 'stagger' && spell.end - inst.now > skill.windup) {
-          value += 1500;
-          interrupts = true;
+        if (e.kind === 'stagger') break;
+        // A tank's stuns take in a crowd, so it looks for a spell anywhere in it, and for the heavy
+        // blows its stun would stop as well.
+        for (const m of p.role === 'tank' ? hits : hits.slice(0, 1)) {
+          const cast = m.cast;
+          if (!cast || cast.end - inst.now <= skill.windup) continue;
+          if (cast.ability.interruptible) {
+            value += 1500;
+            interrupts = true;
+            break;
+          }
+          if (p.role === 'tank' && m.kind !== 'boss' && !m.stunImmune && !cast.ability.minor) value += 250;
         }
         break;
       }
@@ -819,10 +1055,18 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
       case 'reprisal': {
         // What the parry would catch, thrown back at everything in the sweep; and catching it, when
         // it is a heavy blow or the tank is hurt.
+        if (!ctx.parry) return null;
         const caught = incoming(ctx, skill.windup);
-        if (caught <= 0) return null;
-        value += ((caught * 0.9 * e.pct) / (p.power / 100)) * hits.length * 0.6;
-        if (ctx.busterOnMe || caught > p.hp * DEATHS_DOOR || hpFrac(p) < 0.55) value += 900;
+        const heavy = [...inst.telegraphs.values()].some((t) => !t.minor && caughtBy(ctx, skill, t) && (t.style === 'buster' ? t.followId === p.id : t.style === 'aoe' && noticed(ctx, t) && shapeHits(t.shape, p, p.radius)));
+        // Rooted, it cannot fetch what gets loose: so not before every foe is firmly its own, unless
+        // something heavy is coming.
+        if (caught <= 0 || (!heavy && ctx.enemies.some((m) => !firmlyHeld(m, p) && !heldByForm(inst, m)))) return null;
+        const kept = caught * 0.9;
+        value += ((kept * e.pct) / (p.power / 100)) * hits.length;
+        // Three seconds without a swing, and the place in the combo lost.
+        value -= 500 + chainStep(inst, p) * 60;
+        // What it spares the tank matters the more the less health is left.
+        value += (kept / p.hp) * 2500 + (heavy ? 800 : 0);
         break;
       }
       case 'shed':
@@ -845,8 +1089,8 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         break;
       case 'status': {
         const def = STATUSES[e.status];
-        // Foes that strike wide: the more of them the better, and a boss always.
-        if (def?.miss && e.to === 'hit') value += hits.length * 80 + (hits.some((m) => m.kind === 'boss') ? 150 : 0);
+        // Foes that strike wide: worth what they would have landed, so early on a pack or a boss that hits hard.
+        if (def?.miss && e.to === 'hit') value += Math.min(2500, sentWide(ctx, hits, e.duration, (m) => (m.kind === 'boss' ? (def.missBoss ?? def.miss!) : def.miss!)) * 6500);
         // Foes that hit more softly: best just before a heavy blow.
         if (def && e.to === 'hit' && (def.dmgDealt ?? 0) < 0 && hits.length) value += ctx.raidwideSoon || ctx.busterOnMe ? 600 : hits.length * 60 + (hits.some((m) => m.kind === 'boss') ? 150 : 0);
         if (!def || e.to === 'hit' || e.to === 'area') break;
@@ -854,14 +1098,13 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         if (e.to === 'party') {
           if ((def.haste ?? 0) > 0) value += 300;
           else if (ctx.raidwideSoon || hurtNear(ctx, p, PARTY_EFFECT_RADIUS, 0.6).length >= 2) value += 1500;
-        } else if (def.monsterImmune && !def.form) {
-          // Nothing can hurt the tank for a few seconds: for when a good part of what it has left is
-          // about to go, or (a shield over the whole line) when the others are about to be hurt.
-          if (incoming(ctx, e.duration) > p.hp * DEATHS_DOOR) value += 1200;
-          if (def.aura && (ctx.raidwideSoon || hurtNear(ctx, p, def.aura.radius, 0.6).filter((o) => o !== p).length >= 2)) value += 1000;
-          // Or to strike the harder at something worth it.
-          if ((def.dmgDealt ?? 0) > 0 && target && inBasicReach(ctx, target) && (target.kind === 'boss' || ctx.enemies.length >= 3)) value += 600;
-        } else if ((def.dmgDealt ?? 0) > 0 && ctx.inCombat && (ctx.enemies.some((m) => m.kind === 'boss') || ctx.enemies.length >= 3)) value += 600;
+          // A tank rallies for itself too: a buster is coming with nothing better to meet it with, or a
+          // crowd is getting the better of it.
+          else if (p.role === 'tank' && inst.now >= ctx.immuneUntil && !betterGuard(ctx) && (noticedBuster(ctx) || (hpFrac(p) < 0.6 && incoming(ctx, 5) > p.hp * DEATHS_DOOR))) value += 1000;
+        } else if (def.monsterImmune && !def.form) value += immunityValue(ctx, e.duration, def.aura);
+        // What its Gleam adds is no reason to use it.
+        else if (isImmunity(skill)) value += value > 0 ? 300 : 0;
+        else if ((def.dmgDealt ?? 0) > 0 && ctx.inCombat && (ctx.enemies.some((m) => m.kind === 'boss') || ctx.enemies.length >= 3)) value += 600;
         else if (((def.haste ?? 0) > 0 || def.ignite) && ctx.inCombat && target && inBasicReach(ctx, target)) value += 500;
         else if (def.form) value += formValue(ctx);
         break;
@@ -886,6 +1129,9 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
     const gap = dist(p, target) - target.radius;
     if (p.role !== 'tank' && ctx.ranged) return null;
     if (gap > 5) value += 250;
+    // On the way to break off a spell.
+    const stun = ctx.spell === target ? skillWith(p, isCrowdStun) : null;
+    if (stun?.delivery.kind === 'self' && gap > stun.delivery.radius) value += 1200;
     // Do not charge past a boss into its frontal attacks.
     if (target.kind === 'boss' && Math.abs(angleDiff(angleTo(target, p), target.facing)) < 0.8 && p.role !== 'tank') value *= 0.5;
   }
@@ -916,6 +1162,14 @@ function threatMargin(m: Monster, tank: Player): number {
   return next > 0 ? mine / next : Infinity;
 }
 
-function m0(list: Monster[]): Monster | undefined {
-  return list[0];
+/** Whether a monster is on someone the tank should take it from (the Firebeast keeps its own). */
+function isLoose(ctx: Ctx, m: Monster): boolean {
+  return m.targetId != null && m.targetId !== ctx.p.id && !heldByForm(ctx.inst, m);
 }
+
+/** Whether a monster will stay on the tank through a few seconds of the party's blows without another from it. */
+function firmlyHeld(m: Monster, tank: Player): boolean {
+  return m.targetId === tank.id && (m.enmity.get(tank.id) ?? 0) > FIRM_HOLD && threatMargin(m, tank) > 2;
+}
+const FIRM_HOLD = 8000;
+
