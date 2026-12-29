@@ -344,7 +344,8 @@ function spin(i: number): ChibiPose {
     wind: 0.4,
     flare: 1,
     phase: i / 8,
-    fx: { ring: { from: Math.max(SPIN_FROM + 90, to - 320), to, height: 36 }, rune: 1, aura: 0.45 },
+    big: 1.35,
+    fx: { ring: { from: Math.max(SPIN_FROM + 90, to - 320), to, height: 34, radius: 190, band: 0.56 }, rune: 1, aura: 0.45 },
   });
 }
 
@@ -359,7 +360,7 @@ const eclipse: ChibiPose[] = [
   spin(6),
   spin(7),
   // The ring closes; the slowing field rolls out over the floor.
-  pose(spin(8), { fx: { ring: { from: SPIN_TURNS[7]! + 90 - 330, to: SPIN_TURNS[7]! + 90, height: 36 }, rune: 0.8, aura: 0.4, shock: 0.2, shockAt: [0, 0, 0] } }),
+  pose(spin(8), { fx: { ring: { from: SPIN_TURNS[7]! + 90 - 330, to: SPIN_TURNS[7]! + 90, height: 34, radius: 190, band: 0.56, alpha: 0.7 }, rune: 0.8, aura: 0.4, shock: 0.2, shockAt: [0, 0, 0] } }),
   settle(pose(S, { y: 6, lean: 10, twist: 4, turn: 360, handF: [8, 11, 8], weapon: 70, roll: 10, flare: 0.4, wind: 0.3 }), 0.75, { turn: 360, grip: -7, flare: 0.4, wind: 0.3, fx: { shock: 0.6, shockAt: [0, 0, 0], aura: 0.15 } }),
 ];
 

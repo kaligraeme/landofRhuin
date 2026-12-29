@@ -51,9 +51,9 @@ export const DARK_KNIGHT_HERO: ChibiHero = chibiHero(
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 256, h: 232, ax: 112, ay: 180 },
-    front: { w: 224, h: 240, ax: 112, ay: 172 },
-    back: { w: 224, h: 240, ax: 112, ay: 172 },
+    side: { w: 420, h: 280, ax: 210, ay: 200 },
+    front: { w: 420, h: 280, ax: 210, ay: 190 },
+    back: { w: 420, h: 280, ax: 210, ay: 190 },
   },
   2.1 / 94,
   94,

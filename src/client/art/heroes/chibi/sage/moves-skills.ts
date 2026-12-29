@@ -445,8 +445,8 @@ const q: ChibiPose[] = [
   // The one wind-up frame: the great orb forming at the staff's head, swung back.
   fromReady(ORB_BACK, 0.9, { fx: { rune: 1, aura: 0.3, extra: both(ball(fromOrb(1), 6.5, 1), gather(1, 0.3, 12)) } }),
   // Pushed away: the game draws it flying from here.
-  pose(ORB_PUSH, { fx: { rune: 1, flash: { k: 1.3, from: 'main', dir: AIM }, trail: { k: 1, from: 'main', dir: AIM, len: 18 }, smear: { from: -34, roll: 14, yaw: -4, width: 1, alpha: 1 } } }),
-  pose(ORB_PUSH, { y: 6, lean: 17, weapon: 66, wind: 0.7, phase: 0.4, face: 'grit', fx: { rune: 0.7, trail: { k: 0.45, from: 'main', dir: AIM, len: 14 }, smear: { from: 46, width: 0.7, alpha: 0.55 } } }),
+  pose(ORB_PUSH, { fx: { rune: 1, flash: { k: 1.3, from: 'main', dir: AIM }, trail: { k: 1, from: 'main', dir: AIM, len: 18 }, smear: { reach: 1.15, from: -34, roll: 14, yaw: -4, width: 1, alpha: 1 } } }),
+  pose(ORB_PUSH, { y: 6, lean: 17, weapon: 66, wind: 0.7, phase: 0.4, face: 'grit', fx: { rune: 0.7, trail: { k: 0.45, from: 'main', dir: AIM, len: 14 }, smear: { reach: 1.15, from: 46, width: 0.7, alpha: 0.55 } } }),
   pose(ORB_PUSH, { y: 5.5, lean: 15, weapon: 62, wind: 0.5, lift: 0.2, phase: 0.55, face: 'stern', fx: { rune: 0.5 } }),
   settle(ORB_PUSH, 0.4, { wind: 0.35, lift: 0.2, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
   settle(ORB_PUSH, 0.72, { wind: 0.25, lift: 0.1, phase: 0.85, fx: { rune: 0.35 } }),

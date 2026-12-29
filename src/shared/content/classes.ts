@@ -85,6 +85,8 @@ export interface SkillDef {
   windup: number;
   delivery: Delivery;
   effects: Effect[];
+  /** The user spins, weapon out: its blow shows as a sweep all the way round rather than a blast. */
+  spin?: boolean;
   /** Seconds of invulnerability when used. */
   iframes?: number;
   /** Damage multiplier against enemies below 30% health. */
@@ -240,7 +242,7 @@ const tgSkills: WeaponDef['skills'] = [
     gleam: { plate: 'STUN', text: 'The stun lasts 1.5s instead of 0.5s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({
-    id: 'eclipse', name: 'Eclipse', glyph: '◐', hue: 270, slot: 'e', cooldown: 8, aggro: 1.5, delivery: { kind: 'self', radius: 4.8 }, description: 'Swing the greatsword all the way around you: potency 305 to every foe within 4.8 tiles, and they are slowed for 5s.', effects: [dmg(305), { kind: 'status', status: 'slow', duration: 5, to: 'hit' }],
+    id: 'eclipse', name: 'Eclipse', glyph: '◐', hue: 270, slot: 'e', cooldown: 8, aggro: 1.5, spin: true, delivery: { kind: 'self', radius: 4.8 }, description: 'Swing the greatsword all the way around you: potency 305 to every foe within 4.8 tiles, and they are slowed for 5s.', effects: [dmg(305), { kind: 'status', status: 'slow', duration: 5, to: 'hit' }],
     gleam: { plate: 'GATHER', text: 'Reaches 7 tiles instead of 4.8 and drags the foes it strikes up to 5 tiles toward you.', delivery: { kind: 'self', radius: 7 }, effects: [{ kind: 'pull', distance: 5 }] },
   }),
   def({
@@ -350,7 +352,7 @@ const spSkills: WeaponDef['skills'] = [
     gleam: { plate: 'STUN', text: 'Stuns the foes where you land for 1.5s, and builds a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({
-    id: 'whirlingSpear', name: 'Whirling Lance', glyph: '✣', hue: 230, slot: 'r', cooldown: 9, delivery: { kind: 'self', radius: 3.8 }, description: 'Spin the lance: potency 280 around you and slows.', effects: [dmg(280), { kind: 'status', status: 'slow', duration: 4, to: 'hit' }],
+    id: 'whirlingSpear', name: 'Whirling Lance', glyph: '✣', hue: 230, slot: 'r', cooldown: 9, spin: true, delivery: { kind: 'self', radius: 3.8 }, description: 'Spin the lance: potency 280 around you and slows.', effects: [dmg(280), { kind: 'status', status: 'slow', duration: 4, to: 'hit' }],
     gleam: { plate: 'GATHER', text: 'Reaches 6 tiles instead of 3.8 and draws the foes it strikes up to 4 tiles toward you.', delivery: { kind: 'self', radius: 6 }, effects: [{ kind: 'pull', distance: 4 }] },
   }),
   def({ id: 'skewer', name: 'Skewer', glyph: '⟿', hue: 240, slot: 'ult', cooldown: 35, iframes: 0.3, delivery: { kind: 'dash', distance: 9, width: 2 }, description: 'Ultimate. Charge 9 tiles, skewering everything: potency 680.', effects: [dmg(680), { kind: 'stagger', amount: 40 }] }),
@@ -370,7 +372,7 @@ const mgSkills: WeaponDef['skills'] = [
     gleam: { plate: 'STUN', text: 'The stun lasts 2s instead of 0.8s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 2 }] },
   }),
   def({
-    id: 'whirlwind', name: 'Whirlwind', glyph: '◎', hue: 5, slot: 'q', cooldown: 8, delivery: { kind: 'self', radius: 4 }, description: 'Spin with both blades outstretched: potency 310 around you.', effects: [dmg(310)],
+    id: 'whirlwind', name: 'Whirlwind', glyph: '◎', hue: 5, slot: 'q', cooldown: 8, spin: true, delivery: { kind: 'self', radius: 4 }, description: 'Spin with both blades outstretched: potency 310 around you.', effects: [dmg(310)],
     gleam: { plate: 'LIFE', text: 'Heals you for 20% of the damage dealt.', effects: [{ kind: 'drain', pct: 0.2 }] },
   }),
   def({
@@ -381,7 +383,7 @@ const mgSkills: WeaponDef['skills'] = [
     id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'r', cooldown: 12, windup: 0.4, delivery: thrust(5, 3), execute: 1.6, description: 'Both blades brought down in a crossing chop: potency 460, and 60% more against foes below 30% health.', effects: [dmg(460)],
     gleam: { plate: 'POWER', text: 'Potency 650 instead of 460, and it strikes at once, with no wind-up.', instant: true, effects: [dmg(650)] },
   }),
-  def({ id: 'cataclysmBlade', name: 'Cataclysm Blades', glyph: '✹', hue: 10, slot: 'ult', cooldown: 40, windup: 0.6, delivery: { kind: 'self', radius: 5.5 }, description: 'Ultimate. A ruinous spinning strike: potency 900 around you.', effects: [dmg(900), { kind: 'stagger', amount: 50 }] }),
+  def({ id: 'cataclysmBlade', name: 'Cataclysm Blades', glyph: '✹', hue: 10, slot: 'ult', cooldown: 40, windup: 0.6, spin: true, delivery: { kind: 'self', radius: 5.5 }, description: 'Ultimate. A ruinous spinning strike: potency 900 around you.', effects: [dmg(900), { kind: 'stagger', amount: 50 }] }),
 ];
 
 // ── Duelist: Ember Blade (the Flame Warden) ────────────────────────────────────────────────

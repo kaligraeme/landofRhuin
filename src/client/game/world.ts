@@ -51,8 +51,6 @@ export class World {
   projectileTime = 0;
   /** When each entity was last hit (client seconds), for hit flashes. */
   lastHit = new Map<number, number>();
-  /** Each hero's latest weapon swing, for the swing animation. */
-  swings = new Map<number, { at: number; kind: 'arc' | 'thrust'; a: number }>();
   /**
    * Each actor's latest attack or skill (seconds on the client clock), for animation: how long it
    * winds up, and for heroes the skill used or which hit of the combo it is.

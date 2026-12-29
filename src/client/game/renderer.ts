@@ -1712,6 +1712,7 @@ export class Renderer {
   private drawFx(view: View, now: number): void {
     const g = this.g;
     for (const f of view.fx.fx) {
+      if (now < f.born) continue; // A swing's sweep waits for the weapon to come round.
       const k = clamp((now - f.born) / f.life, 0, 1);
       this.drawOneFx(view, g, f, k, now);
     }
@@ -1807,77 +1808,16 @@ export class Renderer {
         }
         break;
       }
-      case 'arc': {
-        // Snap to full reach, then let the tail catch up. Keep the bright rim just
-        // inside the server's sector so the effect still describes the hit area.
-        const half = (f.a ?? 1.5) / 2;
-        const progress = 1 - Math.pow(1 - Math.min(1, k * 1.45), 2);
-        const lead = -half + 2 * half * progress;
-        const tail = -half + 2 * half * k ** 3;
-        const r = f.r;
+      case 'arc':
+        this.drawSweep(g, f, x, y, k, col, f.follow === view.world.meId ? 1 : 0.62);
+        break;
+      case 'thrust':
         g.save();
         g.translate(x, y);
         g.rotate(f.d ?? 0);
-        g.globalAlpha = 1 - k * k;
-        const grad = g.createRadialGradient(0, 0, r * 0.32, 0, 0, r);
-        grad.addColorStop(0, col(55, 0));
-        grad.addColorStop(0.6, col(55, 0.25));
-        grad.addColorStop(0.85, col(68, 0.64));
-        grad.addColorStop(0.95, col(88, 0.96));
-        grad.addColorStop(1, col(70, 0));
-        g.fillStyle = grad;
-        g.beginPath();
-        g.arc(0, 0, r, tail, lead);
-        // The inner edge curls back to a fine point at the tail.
-        for (let i = 0; i <= 16; i++) {
-          const t = i / 16;
-          const a = lead + (tail - lead) * t;
-          const inner = r * (0.32 + 0.68 * t * t);
-          g.lineTo(Math.cos(a) * inner, Math.sin(a) * inner);
-        }
-        g.fill();
-        g.strokeStyle = col(96, 0.96);
-        g.lineWidth = 0.064;
-        g.beginPath();
-        g.arc(0, 0, r * 0.96, lead - (lead - tail) * 0.58, lead);
-        g.stroke();
-        g.strokeStyle = col(80, 0.76);
-        g.lineWidth = 0.035;
-        g.beginPath();
-        g.arc(0, 0, r * 0.79, tail, tail + (lead - tail) * 0.72);
-        g.stroke();
+        this.drawLance(g, 0.2, f.r, Math.max(0.4, f.a ?? 1), k, col, f.follow === view.world.meId ? 1 : 0.62);
         g.restore();
         break;
-      }
-      case 'thrust': {
-        const w = Math.max(0.3, f.a ?? 1);
-        const tip = f.r * (1 - 0.45 * (1 - k) ** 4);
-        g.save();
-        g.translate(x, y);
-        g.rotate(f.d ?? 0);
-        g.globalAlpha = 1 - k * k;
-        const grad = g.createLinearGradient(0, 0, tip, 0);
-        grad.addColorStop(0, col(58, 0));
-        grad.addColorStop(0.68, col(62, 0.54));
-        grad.addColorStop(1, col(95, 0.95));
-        g.fillStyle = grad;
-        g.beginPath();
-        g.moveTo(0.3, -w * 0.45);
-        g.lineTo(tip * 0.78, -w * 0.24);
-        g.lineTo(tip, 0);
-        g.lineTo(tip * 0.78, w * 0.24);
-        g.lineTo(0.3, w * 0.45);
-        g.fill();
-        g.fillStyle = col(96, 0.94);
-        g.beginPath();
-        g.moveTo(tip * k, 0);
-        g.lineTo(tip * 0.8, -w * 0.095);
-        g.lineTo(tip, 0);
-        g.lineTo(tip * 0.8, w * 0.095);
-        g.fill();
-        g.restore();
-        break;
-      }
       case 'gleam': {
         // A white four-pointed star that flares by the hero's weapon hand and folds away.
         const size = f.r * Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.08)) * 0.62;
@@ -1917,12 +1857,12 @@ export class Renderer {
         break;
       }
       case 'dash': {
-        g.strokeStyle = col(80, (1 - k) * 0.7);
-        g.lineWidth = 0.4 * (1 - k);
-        g.beginPath();
-        g.moveTo(f.x, f.y);
-        g.lineTo(f.x2, f.y2);
-        g.stroke();
+        // A blow that cuts down all in its path leaves a lance of light along it; a leap or a blink a slim streak.
+        g.save();
+        g.translate(f.x, f.y);
+        g.rotate(Math.atan2(f.y2 - f.y, f.x2 - f.x));
+        this.drawLance(g, -0.5, Math.hypot(f.x2 - f.x, f.y2 - f.y) + 0.3, f.a || 0.55, k, col, f.follow === view.world.meId || !f.a ? 1 : 0.7);
+        g.restore();
         break;
       }
       case 'flame': {
@@ -1989,6 +1929,128 @@ export class Renderer {
   }
 
   // ── Screen-space text ────────────────────────────────────────────────────────────────────
+
+  /**
+   * A swing's sweep over all it strikes: a crescent moon, `f.r` out and `f.a` round (a full turn for a
+   * spin), whipped round to its full reach before its tail catches up. Its bright edge runs just
+   * inside the server's sector, so however big it looks it never promises more than it hits.
+   */
+  private drawSweep(g: CanvasRenderingContext2D, f: Fx, x: number, y: number, k: number, col: (l: number, a: number) => string, strength: number): void {
+    const sweep = f.a ?? 1.5;
+    const spin = sweep > 6;
+    const half = sweep / 2;
+    // A spin turns steadily; a cut snaps across.
+    const lead = -half + sweep * (1 - Math.pow(1 - Math.min(1, k * (spin ? 1.25 : 1.6)), spin ? 1.5 : 2.4));
+    const tail = Math.max(-half + sweep * k ** (spin ? 2.8 : 3), lead - Math.PI * 1.75);
+    if (lead - tail < 0.02) return;
+    const r = f.r;
+    const belly = Math.min(r * (spin ? 0.5 : 0.56), r * (lead - tail) * 0.45);
+    const n = Math.max(8, Math.ceil((lead - tail) * 14));
+    // From its tail (0) to its head (1): how far out its edge runs, and how wide it is.
+    const edge = (t: number): number => r * (0.9 + 0.09 * Math.sqrt(t));
+    const wide = (t: number): number => belly * Math.pow(Math.sin(Math.PI * (0.01 + 0.97 * Math.pow(t, 1.3))), 0.8);
+    /** The moon between two depths into its width (0 its edge, 1 its inner curve). */
+    const moon = (from: number, to: number): void => {
+      g.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const a = tail + (lead - tail) * t;
+        const d = edge(t) - wide(t) * from;
+        g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+      }
+      for (let i = n; i >= 0; i--) {
+        const t = i / n;
+        const a = tail + (lead - tail) * t;
+        const d = edge(t) - wide(t) * to;
+        g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+      }
+      g.closePath();
+      g.fill();
+    };
+    g.save();
+    g.translate(x, y);
+    g.rotate(f.d ?? 0);
+    g.globalAlpha = (1 - k ** 2) * strength;
+    const body = g.createRadialGradient(0, 0, r * 0.4, 0, 0, r);
+    body.addColorStop(0, col(48, 0.05));
+    body.addColorStop(0.45, col(52, 0.3));
+    body.addColorStop(0.8, col(62, 0.62));
+    body.addColorStop(1, col(74, 0.85));
+    g.fillStyle = body;
+    moon(0, 1);
+    g.fillStyle = col(82, 0.75);
+    moon(0.02, 0.24);
+    g.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    moon(0.03, 0.12);
+    // Sparks thrown off the head, on round the way it was going.
+    if (k < 0.75) {
+      g.strokeStyle = col(90, 0.9 * (1 - k / 0.75));
+      for (let i = 0; i < 6; i++) {
+        const roll = (n: number): number => Math.abs(Math.sin(f.seed + i * 12.9 + n * 78.2) * 43758.5) % 1;
+        const d = r * (0.72 + 0.26 * roll(1));
+        const a = lead + 0.03 + 0.2 * roll(2);
+        g.lineWidth = 0.03 + 0.05 * roll(3);
+        g.beginPath();
+        g.arc(0, 0, d, a, a + 0.06 + 0.2 * roll(4));
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  /**
+   * A thrust or a cutting dash, along x from `from` to `to` and `width` across: a spearhead of light
+   * driven to its full length at once, its tail then running up to its point, with rings of force
+   * bursting round it. It keeps within the lane that is struck.
+   */
+  private drawLance(g: CanvasRenderingContext2D, from: number, to: number, width: number, k: number, col: (l: number, a: number) => string, strength: number): void {
+    const tip = from + (to - from) * (1 - 0.5 * (1 - Math.min(1, k * 3)) ** 2);
+    const tail = from + (tip - from) * 0.8 * k ** 1.6;
+    const L = tip - tail;
+    const half = (width / 2) * (1 - k ** 2.5);
+    /** A leaf `share` as wide as the whole, broadest near its point. */
+    const leaf = (share: number, start: number): void => {
+      const w = half * share;
+      const a = tail + L * start;
+      g.beginPath();
+      g.moveTo(a, 0);
+      g.quadraticCurveTo(a + (tip - a) * 0.45, -w * 0.45, a + (tip - a) * 0.76, -w);
+      g.lineTo(tip, 0);
+      g.lineTo(a + (tip - a) * 0.76, w);
+      g.quadraticCurveTo(a + (tip - a) * 0.45, w * 0.45, a, 0);
+      g.fill();
+    };
+    g.globalAlpha = (1 - k ** 3) * strength;
+    const body = g.createLinearGradient(tail, 0, tip, 0);
+    body.addColorStop(0, col(50, 0));
+    body.addColorStop(0.5, col(56, 0.45));
+    body.addColorStop(1, col(70, 0.85));
+    g.fillStyle = body;
+    leaf(1, 0);
+    g.fillStyle = col(80, 0.7);
+    leaf(0.6, 0.12);
+    g.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    leaf(0.3, 0.2);
+    // Rings of force, seen edge on, opening as it passes.
+    g.strokeStyle = col(85, 0.8 * (1 - k));
+    for (const [at, size] of [[0.42, 0.8], [0.66, 1]] as const) {
+      const px = from + (to - from) * at;
+      if (px > tip) continue;
+      g.lineWidth = 0.09 * (1 - k) + 0.02;
+      g.beginPath();
+      g.ellipse(px, 0, 0.12 + 0.12 * k, (width / 2) * size * (0.6 + 0.4 * Math.min(1, k * 2.5)), 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    // Lines of speed either side.
+    g.strokeStyle = col(88, 0.75 * (1 - k));
+    g.lineWidth = 0.05;
+    g.beginPath();
+    for (const [side, a, b] of [[-0.42, 0.15, 0.5], [0.46, 0.3, 0.62], [-0.3, 0.02, 0.24], [0.28, 0.08, 0.3]] as const) {
+      g.moveTo(tail + L * a, side * width);
+      g.lineTo(tail + L * b, side * width);
+    }
+    g.stroke();
+  }
 
   private drawOverlayText(view: View, now: number, serverNow: number): void {
     const g = this.g;

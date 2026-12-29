@@ -196,19 +196,19 @@ const drop =
 // ── The hits ─────────────────────────────────────────────────────────────────────────────────
 
 // atk1: high behind the right shoulder, down across to low in front on the left.
-const A1_COCK = pose(READY, { x: -2, y: 4, lean: -6, twist: -30, head: -2, look: 2, footF: [10, -1, 5.4], footB: [-11, 0, 5.2], handF: [-9, -8, 13], handB: undefined, grip: 0, weapon: -42, roll: 45, yaw: -6, wind: 0.25, lift: 0.2, sway: 0.3, phase: 0.1, face: 'grit', fx: { rune: 0.5 } });
-const A1_SWING = pose(READY, { x: 3, y: 4, lean: 10, twist: -4, head: 2, footF: [14, 0, 5.6], handF: [12, 3, 6], handB: undefined, grip: 0, weapon: 72, roll: 40, yaw: 0, wind: 0.45, lift: 0, phase: 0.25, face: 'shout', fx: { rune: 0.8 } });
-const A1_HIT = pose(READY, { x: 6, y: 8, lean: 24, twist: 14, head: 1, look: -4, footF: [15, 0, 5.8], footB: [-12, 0, 5.2], handF: [17, 14, -3], handB: undefined, grip: 0, weapon: 114, roll: 40, yaw: 0, wind: 0.8, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 0.9, dust: 0.7, rune: 1 } });
-const A1_FOLLOW = pose(A1_HIT, { y: 9, lean: 26, twist: 18, head: 2, handF: [16, 16, -4], weapon: 124, wind: 0.95, lift: 0.2, phase: 0.55, face: 'grit', fx: { dust: 0.4, rune: 0.6 } });
+const A1_COCK = pose(READY, { x: -6, y: 6, lean: -15, twist: -44, head: 2, look: 14, footF: [13, -3, 5.6], footB: [-14, 0, 5.4], handF: [-11, -7, 14], handB: undefined, grip: 0, weapon: -64, roll: 45, yaw: -8, big: 1.12, wind: 0.1, lift: 0.3, sway: 0.4, phase: 0.1, face: 'grit', fx: { rune: 0.6 } });
+const A1_SWING = pose(READY, { x: 7, y: 6, lean: 14, twist: -2, head: 2, footF: [21, 0, 5.8], footB: [-13, 0, 5.2], handF: [13, 1, 6], handB: undefined, grip: 0, weapon: 70, roll: 40, yaw: 0, big: 1.32, wind: 0.8, lift: 0, phase: 0.25, face: 'shout', fx: { rune: 1 } });
+const A1_HIT = pose(READY, { x: 13, y: 12, lean: 33, twist: 24, head: -6, look: -8, footF: [23, 0, 6], footB: [-15, 0, 5.2], handF: [18, 14, -4], handB: undefined, grip: 0, weapon: 122, roll: 40, yaw: 0, big: 1.28, wind: 1.1, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 1.4, dust: 1, rune: 1 } });
+const A1_FOLLOW = pose(A1_HIT, { y: 13, lean: 36, twist: 30, head: -6, handF: [16, 17, -6], weapon: 140, big: 1.15, wind: 1.2, lift: 0.35, phase: 0.55, face: 'grit', fx: { dust: 0.6, rune: 0.7 } });
 
 const atk1: ChibiPose[] = [
   A1_COCK,
   smear(A1_COCK, A1_SWING, 0.7),
-  smear(A1_COCK, A1_HIT, 0.55),
-  smear(A1_COCK, A1_FOLLOW, 0.5, 0.4),
-  pose(A1_FOLLOW, { y: 8, lean: 23, twist: 14, head: 1, handF: [15, 15, -2], weapon: 120, wind: 0.6, lift: 0.45, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
-  settle(A1_FOLLOW, 0.55, { wind: 0.35, lift: 0.25, phase: 0.85, face: 'stern', fx: undefined }),
-  settle(A1_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
+  smear(A1_COCK, A1_HIT, 0.75),
+  smear(A1_COCK, A1_FOLLOW, 0.6, 0.45),
+  pose(A1_FOLLOW, { y: 12, lean: 31, twist: 22, head: -3, handF: [15, 15, -3], weapon: 130, big: 1.05, wind: 0.7, lift: 0.5, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
+  settle(A1_FOLLOW, 0.55, { big: 1, wind: 0.35, lift: 0.25, phase: 0.85, face: 'stern', fx: undefined }),
+  settle(A1_FOLLOW, 0.88, { big: 1, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
 // atk2: coiled to the left out of the last cut, then once round on the spot, the blade level.
@@ -238,7 +238,8 @@ const whirl = (turn: number, tail: number, phase: number): ChibiPose =>
     lift: 0.15,
     phase,
     face: 'shout',
-    fx: { ring: { from: turn + 90 - tail, to: turn + 90, height: 40 }, rune: 1 },
+    big: 1.3,
+    fx: { ring: { from: turn + 90 - tail, to: turn + 90, height: 36, radius: 146, tilt: 7 }, rune: 1 },
   });
 const A2_LAND = pose(READY, { y: 7, lean: 14, twist: 4, turn: 352, head: 2, footF: [11, 0, 6], footB: [-10, 0, 5.4], handF: [9, 13, 8], handB: undefined, grip: 0, weapon: 84, roll: 0, yaw: 20, wind: 0.3, flare: 0.6, sway: -0.3, phase: 0.8, face: 'grit' });
 
@@ -248,7 +249,7 @@ const atk2: ChibiPose[] = [
   whirl(125, 250, 0.25),
   whirl(215, 300, 0.4),
   whirl(300, 330, 0.55),
-  pose(A2_LAND, { fx: { ring: { from: 150, to: 372, height: 38 }, rune: 0.7, dust: 0.6 } }),
+  pose(A2_LAND, { big: 1.15, fx: { ring: { from: 150, to: 372, height: 34, radius: 146, tilt: 7, alpha: 0.7 }, rune: 0.7, dust: 1 } }),
   settle(A2_LAND, 0.55, { turn: 360, wind: 0.3, flare: 0.3, phase: 0.9, fx: { rune: 0.4 } }),
   settle(A2_LAND, 0.9, { turn: 360, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];

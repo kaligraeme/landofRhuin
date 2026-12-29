@@ -416,8 +416,8 @@ const atk1: ChibiPose[] = [
 // swept up and out to his right in a broad teal arc, the left hand thrown open toward the aim.
 // On the way back it dips under his beard to cross to his left.
 const A2_COCK = pose(READY, { x: 0, y: 4, lean: 8, twist: 28, head: 1, look: -8, handF: [4, 15, 2], handB: [3, 13, 8], grip: -2, weapon: 112, roll: 0, yaw: -58, wind: 0.2, sway: -0.3, face: 'grit', fx: { rune: 0.8, extra: gather(0.8, 0.5) } });
-const A2_SWEEP = pose(READY, { x: 2, y: 4, lean: 12, twist: -2, head: 2, look: 0, handF: [10, 12, 9], handB: [12, 9, 5], grip: -2, weapon: 56, roll: 10, yaw: 10, wind: 0.5, sway: 0.3, phase: 0.2, face: 'shout', fx: { rune: 1, smear: { from: 90, roll: 4, yaw: -22, width: 0.95, alpha: 1 } } });
-const A2_HOLD = pose(A2_SWEEP, { y: 4.5, lean: 13, weapon: 54, yaw: 12, wind: 0.55, phase: 0.35, face: 'grit', fx: { rune: 0.7, smear: { from: 64, roll: 8, yaw: 2, width: 0.7, alpha: 0.55 } } });
+const A2_SWEEP = pose(READY, { x: 2, y: 4, lean: 12, twist: -2, head: 2, look: 0, handF: [10, 12, 9], handB: [12, 9, 5], grip: -2, weapon: 56, roll: 10, yaw: 10, wind: 0.5, sway: 0.3, phase: 0.2, face: 'shout', fx: { rune: 1, smear: { reach: 1.15, from: 90, roll: 4, yaw: -22, width: 0.95, alpha: 1 } } });
+const A2_HOLD = pose(A2_SWEEP, { y: 4.5, lean: 13, weapon: 54, yaw: 12, wind: 0.55, phase: 0.35, face: 'grit', fx: { rune: 0.7, smear: { reach: 1.15, from: 64, roll: 8, yaw: 2, width: 0.7, alpha: 0.55 } } });
 
 const atk2: ChibiPose[] = [
   A2_COCK,

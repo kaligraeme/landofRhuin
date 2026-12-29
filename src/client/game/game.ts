@@ -260,8 +260,12 @@ export class Game {
       case 'thrust': {
         // Melee swings are drawn from the attacker's current position so they stay attached.
         const p = at(ev.x, ev.y);
-        if (ev.s !== undefined) this.world.swings.set(ev.s, { at: performance.now() / 1000, kind: ev.k, a: ev.a ?? 1 });
-        this.fx.add({ ...base, kind: ev.k, x: p.x, y: p.y, follow: ev.s ?? null, life: ev.k === 'arc' ? 0.22 : 0.2 });
+        // Bigger sweeps take a little longer to go round. They start with the painted swing: at once
+        // out of a wind-up, else after the frame that cocks the weapon.
+        const spin = ev.k === 'arc' && (ev.a ?? 0) > 6;
+        const life = ev.k === 'thrust' ? 0.28 : spin ? 0.32 + 0.03 * (ev.r ?? 1) : 0.3;
+        const cocked = ev.s !== undefined && (this.world.acts.get(ev.s)?.d ?? 0) > 0;
+        this.fx.add({ ...base, kind: ev.k, x: p.x, y: p.y, follow: ev.s ?? null, born: performance.now() / 1000 + (cocked ? 0 : 0.05), life });
         break;
       }
       case 'burst':
@@ -278,7 +282,8 @@ export class Game {
         if (t) this.fx.add({ ...base, kind: ev.k, x: t.x, y: t.y, follow: ev.t ?? null, life: 0.9 });
         break;
       case 'dash':
-        if (s && ev.x !== undefined) this.fx.add({ ...base, kind: 'dash', x: ev.x, y: ev.y as number, x2: s.x, y2: s.y, life: 0.35 });
+        // Where it ended comes with it: the hero has yet to move here when the word arrives.
+        if (ev.x !== undefined && ev.l) this.fx.add({ ...base, kind: 'dash', x: ev.x, y: ev.y as number, x2: ev.x + Math.cos(base.d) * ev.l, y2: (ev.y as number) + Math.sin(base.d) * ev.l, life: ev.a ? 0.42 : 0.35 });
         break;
       case 'roll':
         if (ev.x !== undefined) this.fx.add({ ...base, kind: 'roll', x: ev.x, y: ev.y as number, follow: ev.s ?? null, life: 0.4 });

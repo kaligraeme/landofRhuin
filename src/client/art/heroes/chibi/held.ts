@@ -8,7 +8,7 @@
 import type { Canvas, RGB, Vec } from '../paint.js';
 import { type Held, type HeldItem, type PieceContext, WEAPON_TAG, type WeaponDesign } from './design.js';
 import { mixc, type Part } from './raster.js';
-import { add3, type Grip, type V3 } from './rig.js';
+import { add3, type Grip, norm3, type V3 } from './rig.js';
 
 /**
  * A held item's screen axes: the grip, along it and across it (with a floor on how thin it looks).
@@ -55,7 +55,7 @@ export const NO_WEAPON: WeaponDesign = { grip2: 0, reach: [0, 3], paint: () => {
  * (a bow's arrow, a shield's face), else its `tip` (or the end of its reach) along it.
  */
 export function aimOf(item: HeldItem, ctx: PieceContext, held: Held): { tip: V3; dir: V3 } {
-  return item.aim ? item.aim(ctx, held) : { tip: add3(held.grip.o, held.grip.u, item.tip ?? item.reach[1]), dir: held.grip.u };
+  return item.aim ? item.aim(ctx, held) : { tip: add3(held.grip.o, held.grip.u, item.tip ?? item.reach[1]), dir: norm3(held.grip.u) };
 }
 
 /** A glowing channel's colour as it blazes: its rest colour, through its colour, to its glow's. */

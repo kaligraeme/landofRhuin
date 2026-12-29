@@ -127,18 +127,32 @@ export interface FxContext {
  *
  *  - `smear`: a swoosh arc behind the blade, swept from where the blade was to where it is now.
  *    `from` is the weapon angle it swept from (same convention as `weapon`), `roll`/`yaw` that
- *    angle's plane (they default to the pose's), `width` how far down the blade the arc reaches
- *    (0 to 1, default 0.55), `alpha` its strength. The arc is white-hot (the aura's hot colour)
- *    along the cutting edge, fading through the aura's core colour to nothing; parts of it behind the body show only around it,
- *    and it never covers the head.
- *  - `ring`: a level ring around him at blade height, for spins: `from` and `to` are angles round
- *    him in degrees in the same frame as `turn` (0 is the way he faces at `turn: 0`, 90 his right
- *    there), so a ring stays put in the world while he spins inside it. It runs from its faint
- *    tail (`from`) to its bright head (`to`); a blade held out to his right is at `turn + 90`.
- *    `height` above the ground (default the height of the middle of the weapon's reach: the
- *    blade, or a pole arm's head), `radius` (default the blade's reach + 4).
- *    Smears are turned to show their face when a swing comes straight at the viewer; rings are
- *    not (they stay level).
+ *    angle's plane (they default to the pose's), `reach` how far out it is thrown, in lengths of
+ *    the weapon (default 1.45: swings are drawn big, well past the steel), `width` how much of the
+ *    weapon's length its belly is wide (default 0.55), `alpha` its strength. It is a crescent
+ *    moon: pointed where the swing began, swelling to its belly, narrowing again at the blade,
+ *    and flung a little outward as it goes. White-hot (the aura's hot colour) along the cutting
+ *    edge, it fades through the aura's core colour to nothing, sparks flying off its head; parts
+ *    of it behind the body show only around it, and it never covers the head.
+ *  - `ring`: a level crescent swept round him at blade height, for spins: `from` and `to` are
+ *    angles round him in degrees in the same frame as `turn` (0 is the way he faces at `turn: 0`,
+ *    90 his right there), so a ring stays put in the world while he spins inside it. It runs from
+ *    its faint tail (`from`) to its bright head (`to`); a blade held out to his right is at
+ *    `turn + 90`. `radius` is how far out its bright edge runs (default 1.9 lengths of the
+ *    weapon). Make it as wide as what the spin hits (the skill's radius in tiles over the hero's
+ *    `scale`, less a tenth), so the arc shows the reach; never wider. `band` is its width at its
+ *    belly as a share of that (default 0.5), `height` its height above the ground (default the
+ *    height of the middle of the weapon's reach: the blade, or a pole arm's head). `tilt` tips it
+ *    by so many degrees, its left side on screen up and its right down (negative the other way).
+ *    Smears are turned to show their face when a swing comes straight at
+ *    the viewer; rings are not (they stay as they lie).
+ *  - `pierce`: the streak of a thrust, a long spearhead of light driven along the weapon from
+ *    behind its tip to `len` ahead of it (default 60), `width` wide at its shoulders (default
+ *    22), white-hot down the middle, with rings of force bursting round it and lines of speed
+ *    beside it. `k` is how far spent it is: 0 just launched, whole and bright, to 1 gone, its
+ *    tail having run up to its point (step it 0, 0.3, 0.6 over the frames after the thrust).
+ *    `from` and `dir` place it elsewhere (default the main weapon's tip, along it); `rings` how
+ *    many rings (default 2). A thrust at the viewer opens out down the screen, one away up it.
  *  - `impact`: a starburst at the blade's tip (or at `impactAt`, a hero-space point), size 1 = 10 px.
  *  - `clang`: a guard's clang: a hard white flash and sparks on the blade, 0 to 1.
  *  - `dust`: dust kicked up at the feet. `speed`: speed lines trailing behind him.
@@ -206,8 +220,9 @@ export interface FxContext {
  *  - `extra`: paints anything else, after the built-in effects, from the choreography's own file.
  */
 export interface ChibiFx {
-  smear?: { from: number; roll?: number; yaw?: number; width?: number; alpha?: number };
-  ring?: { from: number; to: number; height?: number; radius?: number };
+  smear?: { from: number; roll?: number; yaw?: number; reach?: number; width?: number; alpha?: number };
+  ring?: { from: number; to: number; height?: number; radius?: number; band?: number; tilt?: number; alpha?: number };
+  pierce?: { k: number; len?: number; width?: number; rings?: number; from?: 'main' | 'off' | V3; dir?: V3 };
   impact?: number;
   impactAt?: V3;
   clang?: number;
@@ -221,7 +236,7 @@ export interface ChibiFx {
   blood?: number;
   rune?: number;
   glow?: number;
-  smearB?: { from: number; roll?: number; yaw?: number; width?: number; alpha?: number };
+  smearB?: { from: number; roll?: number; yaw?: number; reach?: number; width?: number; alpha?: number };
   runeB?: number;
   impactB?: number;
   lightning?: { from?: 'main' | 'off' | V3; to?: V3; dir?: V3; len?: number; seed?: number; forks?: number; alpha?: number };
@@ -291,6 +306,10 @@ export type Face = 'stern' | 'shout' | 'grit' | 'hurt' | 'closed' | 'smirk';
  *    left (so a blade resting back over his right shoulder takes a negative yaw to stand clear of
  *    his head seen from the front). A level blade held out to his right for Eclipse is
  *    `weapon: 90, yaw: 90`.
+ *  - `big`: how large the weapon is painted, about its grip (default 1). Real animators swell a
+ *    weapon as it swings and let it settle: 1.2 to 1.35 on the frames of the blow itself, 1.1 on
+ *    the wind-up and the follow-through, 1 at rest. Its arcs grow with it. `bigB` is the same for
+ *    the off-hand item.
  *  - `grip`: slides the right hand along the grip (+ toward the guard); `drop`: the sword is not
  *    held (ko, kneel) and lies where `dropAt` (hero space `[f, u, r]` of the grip) puts it, at
  *    `weapon`/`roll`/`yaw` as usual.
@@ -429,6 +448,7 @@ export interface ChibiPose {
   weapon: number;
   roll?: number;
   yaw?: number;
+  big?: number;
   grip?: number;
   grip2?: number;
   drop?: boolean;
@@ -436,6 +456,7 @@ export interface ChibiPose {
   weaponB?: number;
   rollB?: number;
   yawB?: number;
+  bigB?: number;
   dropB?: boolean;
   dropAtB?: V3;
   slingB?: boolean;
@@ -470,6 +491,8 @@ export function mix(a: ChibiPose, b: ChibiPose, k: number): ChibiPose {
     const v = o(a[key], b[key], near[key]);
     if (v !== undefined) extra[key] = v;
   }
+  // A swollen weapon settles toward its own size.
+  for (const key of ['big', 'bigB'] as const) if (a[key] !== undefined || b[key] !== undefined) extra[key] = n(a[key] ?? 1, b[key] ?? 1);
   return {
     ...near,
     ...extra,
@@ -527,7 +550,10 @@ export interface Limb {
   end: V3;
 }
 
-/** A weapon in hand: the grip point and its axes (u toward the tip, v toward the cutting edge, n the flat). */
+/**
+ * A weapon in hand: the grip point and its axes (u toward the tip, v toward the cutting edge, n the
+ * flat). u and v are unit length, or longer on a frame that paints it swollen (the pose's `big`).
+ */
 export interface Grip {
   o: V3;
   u: V3;
@@ -682,11 +708,16 @@ export function solveRig(b: Build, pose: ChibiPose, grip2: number, haft?: readon
     legL,
     toeR: toe(legR, 1),
     toeL: toe(legL, -1),
-    weapon: { o: gripO, ...ax },
+    weapon: swollen({ o: gripO, ...ax }, pose.big),
     twoHanded,
     grip2: at2,
-    offhand: worn ?? { o: offO, ...axB },
+    offhand: swollen(worn ?? { o: offO, ...axB }, pose.bigB),
   };
+}
+
+/** A grip with its item painted `k` times as large, about the hand. */
+function swollen(g: Grip, k = 1): Grip {
+  return k === 1 ? g : { ...g, u: mul3(g.u, k), v: mul3(g.v, k) };
 }
 
 /**

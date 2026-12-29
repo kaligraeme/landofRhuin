@@ -15,7 +15,7 @@ export interface Fx {
   follow: number | null;
   hue: number;
   r: number;
-  /** Arc angle or thrust width. */
+  /** Arc angle, or the width of a thrust or a dash. */
   a?: number;
   /** Direction. */
   d?: number;

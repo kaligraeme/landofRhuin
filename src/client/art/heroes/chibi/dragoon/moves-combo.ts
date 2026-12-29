@@ -113,15 +113,15 @@ const claw =
 // The hands slide back to the rear hip and the point drops level with the hip; then it snaps out at
 // hip height, the lead foot stamping forward, the lead hand sliding up the haft: a white-hot flash
 // at the point, streaks behind it and a short drill off it.
-const A1_DRAW = pose(READY, { x: -5, y: 8, lean: 4, twist: 28, head: headUp(4, 4), look: -6, footF: [-13, 0, 5], footB: [8, -1, 5.4], handF: [-12, 21, 8], weapon: 86, yaw: -30, grip: -8, grip2: 12, wind: 0.3, lift: 0.1, sway: 0.2, phase: 0.1, face: 'grit', fx: { rune: 0.6 } });
-const A1_HIT = pose(READY, { x: 5, y: 8, lean: 14, twist: 8, head: headUp(14), look: -2, footF: [-13, 0, 5], footB: [17, 0, 5.6], handF: [7, 20, 5], weapon: 93, yaw: -28, grip: -16, grip2: 24, wind: 0.8, phase: 0.3, face: 'shout', fx: { rune: 1 } });
-const A1_HOLD = pose(A1_HIT, { y: 8.5, lean: 15, head: headUp(15), handF: [7, 20.5, 5], wind: 0.9, lift: 0.15, phase: 0.45, face: 'grit', fx: { rune: 0.7 } });
+const A1_DRAW = pose(READY, { x: -9, y: 9, lean: -4, twist: 36, big: 1.08, head: headUp(4, 4), look: -6, footF: [-13, 0, 5], footB: [8, -1, 5.4], handF: [-12, 21, 8], weapon: 86, yaw: -30, grip: -8, grip2: 12, wind: 0.3, lift: 0.1, sway: 0.2, phase: 0.1, face: 'grit', fx: { rune: 0.6 } });
+const A1_HIT = pose(READY, { x: 13, y: 12, lean: 26, twist: 6, head: headUp(26), look: -2, footF: [-15, 0, 5], footB: [27, 0, 5.8], handF: [12, 17, 5], weapon: 92, yaw: -26, big: 1.28, grip: -16, grip2: 24, wind: 1.2, phase: 0.3, face: 'shout', fx: { rune: 1, dust: 1, pierce: { k: 0, len: 70, width: 26 } } });
+const A1_HOLD = pose(A1_HIT, { x: 14, y: 13, lean: 28, head: headUp(28), big: 1.2, wind: 1.3, lift: 0.15, phase: 0.45, face: 'grit', fx: { rune: 0.7, dust: 0.5, pierce: { k: 0.35, len: 74, width: 26 } } });
 
 const atk1: ChibiPose[] = [
   fromReady(A1_DRAW, 0.85),
   drill(withExtra(thrust(A1_HIT, 1, 3, 24), flash(0.9)), 1.1, 0.15, 20, 6),
   drill(thrust(A1_HOLD, 0.45, 3, 24), 0.75, 0.4, 22, 6.5),
-  drill(pose(A1_HOLD, { x: 3, y: 7.5, lean: 12, head: headUp(12), handF: [2, 19.5, 6], weapon: 88, grip: -12, grip2: 20, wind: 0.6, lift: 0.4, phase: 0.6, face: 'stern', fx: { rune: 0.4 } }), 0.3, 0.65, 22, 6.5),
+  pose(A1_HOLD, { x: 8, y: 10, lean: 18, head: headUp(18), handF: [6, 18, 6], weapon: 90, big: 1.08, grip: -12, grip2: 20, wind: 0.7, lift: 0.4, phase: 0.6, face: 'stern', fx: { rune: 0.4, pierce: { k: 0.7, len: 74, width: 26 } } }),
   settle(A1_HOLD, 0.5, { wind: 0.68, lift: 0.25, phase: 0.75, face: 'stern', fx: undefined }),
   settle(A1_HOLD, 0.8, { wind: 0.75, lift: 0.1, phase: 0.9, fx: undefined }),
   settle(A1_HOLD, 0.94, { wind: 0.78, lift: 0.05, phase: 1, fx: undefined }),

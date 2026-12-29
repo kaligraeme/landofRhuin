@@ -1,14 +1,14 @@
 /**
  * The chibi effects kit, painted on the soft effects layers of the Canvas after the figure is
- * outlined: swoosh arcs swept by the blade (or the off-hand item) in 3D (and a level ring for
- * spins), impact bursts, a guard's clang, dust, speed lines, a rim of power, rune circles and
+ * outlined: big crescents swept by the blade (or the off-hand item) in 3D (and round him for
+ * spins), the streaks of thrusts, impact bursts, a guard's clang, dust, speed lines, a rim of power, rune circles and
  * shockwaves on the ground, wisps drawn in from all around, a mist of blood, the blade's glowing
  * runes, lightning, a ward of runes or hexagons, spiralling wind and afterimages, a clang on a
  * shield, a shot's release flash and its trail, light rays (a burst of beams or a column of
  * light) and rising motes of light, all in the design's aura colours. Parts of an effect behind
  * the hero go on the under layer, so the figure hides them. `glowLine`, `puff`, `starburst`,
  * `lightning`, `ward`, `swirl`, `afterimages`, `clang`, `flash`, `trail`, `rays`, `column`,
- * `motes` and the dust colours are exported for a hero's own `fx.extra` painters.
+ * `motes`, `pierce` and the dust colours are exported for a hero's own `fx.extra` painters.
  */
 import type { Canvas, RGB, Vec } from '../paint.js';
 import { type ChibiDesign, HEAD_TAG, type Held, OFFHAND_TAG, type PieceContext } from './design.js';
@@ -40,11 +40,18 @@ export function puff(c: Canvas, x: number, y: number, r: number, col: RGB, a: nu
   }
 }
 
+/** How far past the weapon a swing's arc is thrown, and a spin's, in lengths of the weapon (`fx.smear.reach`, and the default `fx.ring.radius`). */
+const SWING_REACH = 1.45;
+const SPIN_REACH = 1.9;
+/** How far a spin's ring is opened toward the viewer (its far side raised, the near side dropped), so it reads as a wide disc rather than a line. */
+const SPIN_OPEN = 0.1;
+
 /**
- * A swoosh: a crescent swept between two sets of blade directions about the grip, in the design's
- * aura colours: white-hot (`aura.hot`) along its outer (cutting) edge, through the core colour to a
- * faint inner edge with a hint of the edge colour (crimson and violet for the Dark Knight), fading
- * toward its tail. `dirs` gives the blade's axis at each step from tail (0) to head (1).
+ * A swoosh: a crescent moon swept between two sets of blade directions about the grip, in the
+ * design's aura colours: white-hot (`aura.hot`) along its outer (cutting) edge, through the core
+ * colour to a faint inner edge with a hint of the edge colour (crimson and violet for the Dark
+ * Knight), fading toward its tail. `dirs` gives the blade's axis at each step from tail (0) to
+ * head (1), `rOut` how far out its edge runs at the head, `thick` how wide it is at its belly.
  */
 function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOut: number, thick: number, alpha: number, behindZ: number, level = false): void {
   const { c } = ctx;
@@ -52,51 +59,69 @@ function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOu
   if (n < 1) return;
   // A level ring stays level; a blade's swing is turned to show its face.
   if (!level) dirs = faceCamera(ctx, dirs);
-  // Carry the cutting edge past the steel. A detached thread of light on the outside
-  // and a thin reflected edge inside make the direction legible even on short blades.
-  rOut *= level ? 1.26 : 1.22;
-  thick = Math.min(rOut * 0.78, thick * 1.45);
+  // A short sweep is a slim one: never wider than about half its length.
+  let round = 0;
+  for (let i = 1; i <= n; i++) round += Math.hypot(...ctx.cam.vec(sub3(dirs[i] as V3, dirs[i - 1] as V3)));
+  thick = Math.min(rOut * 0.8, thick, rOut * round * 0.42);
+  const { hot, core, edge } = d.aura;
+  // From the outer edge in. The loose thread of light outside it and the dark gap within make the
+  // sweep's direction plain and keep so wide a band from reading as a solid slab.
   const bands: [number, number, RGB, number][] = [
-    [-0.14, -0.09, d.aura.hot, 0.85],
-    [0, 0.13, d.aura.hot, 1],
-    [0.13, 0.26, mixc(d.aura.hot, d.aura.core, 0.55), 0.95],
-    [0.26, 0.62, d.aura.core, 0.86],
-    [0.62, 0.84, mixc(d.aura.core, d.aura.edge, 0.5), 0.5],
-    [0.84, 1, d.aura.edge, 0.2],
-    [1.05, 1.09, d.aura.core, 0.72],
+    [-0.1, -0.055, hot, 0.85],
+    [0, 0.13, hot, 1],
+    [0.13, 0.25, mixc(hot, core, 0.55), 0.95],
+    [0.25, 0.5, core, 0.84],
+    [0.5, 0.55, mixc(core, edge, 0.75), 0.42],
+    [0.55, 0.78, mixc(core, edge, 0.4), 0.5],
+    [0.78, 1, edge, 0.22],
+    [1.06, 1.1, core, 0.6],
   ];
   // A blade's arc never covers his head: the face and hair stay readable through the swing.
   const onHead = (x: number, y: number): boolean => ctx.owner[y * c.w + x] === HEAD_TAG;
-  // The arc stops at the ground.
-  const at = (dir: V3, r: number): Vec => {
-    const p = add3(centre, dir, r);
-    return ctx.proj(p[1] < 0.5 ? [p[0], 0.5, p[2]] : p);
-  };
+  const at = (dir: V3, r: number): Vec => ctx.proj(add3(centre, dir, r));
+  // Pointed at the tail, widest past the middle, coming to a point again just past the blade; flung outward as it goes.
+  const wide = (k: number): number => thick * Math.pow(Math.sin(Math.PI * (0.015 + 0.95 * Math.pow(k, level ? 1.15 : 1.5))), 0.8);
+  const out = (k: number): number => rOut * (0.88 + 0.12 * Math.sqrt(k));
   for (let i = 0; i < n; i++) {
     const k0 = i / n;
     const k1 = (i + 1) / n;
-    const th = (k: number): number => thick * Math.pow(Math.sin((Math.min(1, k * 1.08) * Math.PI) / 2), 0.9);
-    const fade = 0.28 + 0.72 * Math.pow(k1, 0.85);
+    const fade = 0.25 + 0.75 * Math.pow(k1, 0.8);
     const da = dirs[i] as V3;
     const db = dirs[i + 1] as V3;
-    const mid = add3(centre, add3(da, db), rOut / 2);
+    const mid = add3(centre, add3(da, db), out(k1) / 2);
     const under = ctx.depth(mid) < behindZ;
     for (const [f0, f1, col, a] of bands) {
-      const pa0 = at(da, rOut - f0 * th(k0));
-      const pb0 = at(db, rOut - f0 * th(k1));
-      const pb1 = at(db, rOut - f1 * th(k1));
-      const pa1 = at(da, rOut - f1 * th(k0));
+      const pa0 = at(da, out(k0) - f0 * wide(k0));
+      const pb0 = at(db, out(k1) - f0 * wide(k1));
+      const pb1 = at(db, out(k1) - f1 * wide(k1));
+      const pa1 = at(da, out(k0) - f1 * wide(k0));
       glowPoly(c, [pa0, pb0, pb1, pa1], col, a * alpha * fade, under, onHead);
     }
+  }
+  if (alpha < 0.55) return;
+  // Sparks thrown off the head, on the way it was going.
+  const head = dirs[n] as V3;
+  const step = sub3(head, dirs[Math.max(0, n - 3)] as V3);
+  for (let i = 0; i < 6; i++) {
+    const r = rOut * (0.78 + 0.26 * hash(i, 91));
+    const a = add3(head, step, 0.2 + 1.1 * hash(i, 92));
+    const b = add3(head, step, 0.8 + 1.8 * hash(i, 92));
+    const p = at(a, r);
+    const q = at(b, r * 1.03);
+    if (onHead(Math.floor(p[0]), Math.floor(p[1])) || onHead(Math.floor(q[0]), Math.floor(q[1]))) continue;
+    const under = ctx.depth(add3(centre, a, r)) < behindZ;
+    glowLine(c, p, q, i % 3 ? hot : core, 0.9 * alpha, under);
+    if (i % 2) glowLine(c, [p[0], p[1] + 1], [q[0], q[1] + 1], core, 0.7 * alpha, under);
   }
 }
 
 /**
- * A swing seen edge on (a cut straight at the viewer) would smear into a sliver. As sprite artists
- * do, open it up on screen: the arc runs from where the blade started to where it ended as seen,
- * round the grip at full reach, the way the swing turns on screen (or, when it passes straight
- * through the grip, over the top for a falling cut and under for a rising one). Its depth runs from
- * the start's to the end's, so the parts behind him still go behind.
+ * A swing seen at a slant would squash into a thin ellipse, and edge on (a cut straight at the
+ * viewer) into a sliver. As sprite artists do, open it up on screen: the arc runs from where the
+ * blade started to where it ended as seen, round the grip at full reach, the way the swing turns on
+ * screen (or, seen edge on so that it passes straight through the grip, over the top for a falling
+ * cut and under for a rising one). Its depth runs from the start's to the end's, so the parts
+ * behind him still go behind.
  */
 function faceCamera(ctx: PieceContext, dirs: V3[]): V3[] {
   const end = dirs[dirs.length - 1] as V3;
@@ -106,7 +131,8 @@ function faceCamera(ctx: PieceContext, dirs: V3[]): V3[] {
   if (len3(nrm) < 0.05) return dirs;
   nrm = norm3(nrm);
   const cam = ctx.cam;
-  if (Math.abs(dot3(nrm, norm3(cam.local(TO_CAMERA)))) >= 0.55) return dirs;
+  const facing = Math.abs(dot3(nrm, norm3(cam.local(TO_CAMERA))));
+  if (facing >= 0.86) return dirs;
   // The swing as seen: its angles round the grip and its reach.
   const seen = dirs.map((d) => cam.vec(d));
   const rs = seen.map((v) => Math.hypot(v[0], v[1]));
@@ -116,7 +142,7 @@ function faceCamera(ctx: PieceContext, dirs: V3[]): V3[] {
   const aS = Math.atan2(S[1], S[0]);
   let sweep = Math.atan2(Math.sin(Math.atan2(E[1], E[0]) - aS), Math.cos(Math.atan2(E[1], E[0]) - aS));
   const other = sweep - Math.sign(sweep || 1) * Math.PI * 2;
-  if (Math.min(...rs) > rMax * 0.35) {
+  if (facing > 0.25 || Math.min(...rs) > rMax * 0.35) {
     // It turns round the grip on screen: follow it.
     let turned = 0;
     for (let i = 1; i < seen.length; i++) {
@@ -133,12 +159,13 @@ function faceCamera(ctx: PieceContext, dirs: V3[]): V3[] {
   }
   const zS = cam.world(start)[2];
   const zE = cam.world(end)[2];
-  const rS = rs[0] as number;
-  const rE = rs[rs.length - 1] as number;
+  const rS = Math.max(rs[0] as number, rMax * 0.75);
+  const rE = Math.max(rs[rs.length - 1] as number, rMax * 0.75);
   return dirs.map((_, i) => {
     const t = i / (dirs.length - 1);
     const a = aS + sweep * t;
-    const r = Math.max(lerp(rS, rE, t), rMax * (0.55 + 0.45 * Math.sin(Math.PI * t)));
+    const r0 = lerp(rS, rE, t);
+    const r = r0 + (rMax - r0) * Math.sin(Math.PI * t);
     const Z = lerp(zS, zE, t);
     const sx = Math.cos(a) * r;
     const sy = Math.sin(a) * r;
@@ -309,7 +336,8 @@ export function paintFx(ctx: PieceContext, d: ChibiDesign, fx: ChibiFx, behindZ:
       const k = i / n;
       dirs.push(weaponAxes(lerp(from, to, k), lerp(s.roll ?? pose.roll ?? 0, pose.roll ?? 0, k), lerp(s.yaw ?? pose.yaw ?? 0, pose.yaw ?? 0, k)).u);
     }
-    crescent(ctx, d, w.o, dirs, r1 + 2, (r1 - r0) * (s.width ?? 0.55), s.alpha ?? 1, behindZ);
+    const size = pose.big ?? 1;
+    crescent(ctx, d, w.o, dirs, r1 * size * (s.reach ?? SWING_REACH), (r1 - r0) * size * 1.2 * (s.width ?? 0.55), s.alpha ?? 1, behindZ);
   }
 
   if (fx.smearB && off) {
@@ -324,22 +352,32 @@ export function paintFx(ctx: PieceContext, d: ChibiDesign, fx: ChibiFx, behindZ:
       dirs.push(weaponAxes(lerp(s.from, to, k), -lerp(s.roll ?? pose.rollB ?? 0, pose.rollB ?? 0, k), -lerp(s.yaw ?? pose.yawB ?? 0, pose.yawB ?? 0, k)).u);
     }
     const [b0, b1] = off.reach;
-    crescent(ctx, d, wB.o, dirs, b1 + 2, (b1 - b0) * (s.width ?? 0.55), s.alpha ?? 1, behindZ);
+    const size = pose.bigB ?? 1;
+    crescent(ctx, d, wB.o, dirs, b1 * size * (s.reach ?? SWING_REACH), (b1 - b0) * size * 1.2 * (s.width ?? 0.55), s.alpha ?? 1, behindZ);
   }
 
   if (fx.ring) {
     const g = fx.ring;
     // By default at the height of the middle of the weapon's reach (a pole arm's head, not its grip).
     const centre: V3 = [rig.pelvis.o[0], g.height ?? Math.max(2, add3(w.o, w.u, (r0 + r1) / 2)[1]), rig.pelvis.o[2]];
-    const R = g.radius ?? r1 + 4;
+    const R = g.radius ?? r1 * (pose.big ?? 1) * SPIN_REACH;
+    const rise = Math.tan(rad(g.tilt ?? 0));
     const turn = pose.turn ?? 0;
     const n = Math.max(2, Math.ceil(Math.abs(g.to - g.from) / 5));
     const dirs: V3[] = [];
     for (let i = 0; i <= n; i++) {
-      const a = rad(lerp(g.from, g.to, i / n) - turn);
-      dirs.push([Math.cos(a), 0, Math.sin(a)]);
+      const round = lerp(g.from, g.to, i / n);
+      const a = rad(round - turn);
+      const flat: V3 = [Math.cos(a), 0, Math.sin(a)];
+      dirs.push([flat[0], -rise * cam.vec(flat)[0] - SPIN_OPEN * cam.world(flat)[2], flat[2]]);
     }
-    crescent(ctx, d, centre, dirs, R, R * 0.5, 1, ctx.depth(centre) + ctx.upper - 2, true);
+    crescent(ctx, d, centre, dirs, R, R * (g.band ?? 0.5), g.alpha ?? 1, ctx.depth(centre) + ctx.upper - 2, true);
+  }
+
+  if (fx.pierce) {
+    const g = fx.pierce;
+    const { at, dir } = source(g.from ?? 'main', g.dir);
+    pierce(fctx, at, dir, g.k, { ...g, skip: onHead });
   }
 
   if (fx.speed) {
@@ -904,6 +942,81 @@ function seenDir(x: FxContext, at: V3, dir: V3, least: number): { d: Vec; k: num
   const d: Vec = l > 1e-3 ? [(v[0] / l) * w, (v[1] / l) * w + toward * (1 - w)] : [0, toward];
   const dl = Math.hypot(d[0], d[1]) || 1;
   return { d: [d[0] / dl, d[1] / dl], k: least };
+}
+
+/**
+ * The streak of a thrust: a long spearhead of light driven along `dir` from behind `at` (the
+ * weapon's tip, hero space) to `len` ahead of it (default 60), `width` wide at its shoulders
+ * (default 22), white-hot down its middle, through the aura's core colour to a fringe of its edge
+ * colour, with `rings` rings of force (default 2) bursting round it and lines of speed beside it.
+ * `k` is how far spent it is: whole at 0; toward 1 its tail runs up to its point as it thins.
+ * Seen end on it opens out down the screen (at the viewer) or up it (away). `skip` names pixels
+ * to leave alone (his face).
+ */
+export function pierce(x: FxContext, at: V3, dir: V3, k: number, o: { len?: number; width?: number; rings?: number; skip?: (x: number, y: number) => boolean } = {}): void {
+  const { c, aura } = x;
+  k = clamp(k, 0, 1);
+  if (k >= 1) return;
+  dir = norm3(dir);
+  const { d, k: seen } = seenDir(x, at, dir, 0.6);
+  const n: Vec = [-d[1], d[0]];
+  const A = x.proj(at);
+  const under = x.behind(at) && x.behind(add3(at, dir, 8));
+  const ahead = (o.len ?? 60) * seen;
+  const back = ahead * 0.75;
+  const L = ahead + back;
+  const half = ((o.width ?? 22) / 2) * Math.pow(1 - k, 0.6);
+  const tail = k * 0.72;
+  const strength = 1 - k * k * 0.6;
+  // Along it, 0 at the tail as launched and 1 at the point: a leaf, broadest three quarters along.
+  const leaf = (t: number): number => {
+    const u = (t - tail) / (1 - tail);
+    if (u <= 0 || u >= 1) return 0;
+    return u < 0.74 ? Math.pow(u / 0.74, 1.25) : Math.pow((1 - u) / 0.26, 0.85);
+  };
+  const S: Vec = [A[0] - d[0] * back, A[1] - d[1] * back];
+  const m = half + 2;
+  const E: Vec = [S[0] + d[0] * L, S[1] + d[1] * L];
+  for (let py = Math.floor(Math.min(S[1], E[1]) - m); py <= Math.max(S[1], E[1]) + m; py++) {
+    for (let px = Math.floor(Math.min(S[0], E[0]) - m); px <= Math.max(S[0], E[0]) + m; px++) {
+      const rx = px + 0.5 - S[0];
+      const ry = py + 0.5 - S[1];
+      const t = (rx * d[0] + ry * d[1]) / L;
+      const w = half * leaf(t);
+      if (w <= 0) continue;
+      const f = Math.abs(rx * n[0] + ry * n[1]) / Math.max(0.8, w);
+      if (f > 1 || o.skip?.(px, py)) continue;
+      const [col, a]: [RGB, number] = f < 0.3 ? [aura.hot, 1] : f < 0.45 ? [mixc(aura.hot, aura.core, 0.5), 0.95] : f < 0.78 ? [aura.core, 0.85] : [aura.edge, 0.45];
+      c.glow(px, py, col, a * strength * clamp(0.25 + ((t - tail) / (1 - tail)) * 1.4, 0, 1), under);
+    }
+  }
+  // Rings of force opening round it, thin ellipses side on and full circles end on.
+  const squash = clamp(1.12 - Math.hypot(...x.cam.vec(dir)), 0.26, 1);
+  for (let i = 0; i < (o.rings ?? 2); i++) {
+    const t = 0.52 + i * 0.24 + k * 0.1;
+    const R = (half + 5) * (1.15 - i * 0.28) * (0.85 + k * 0.9);
+    const p: Vec = [S[0] + d[0] * L * t, S[1] + d[1] * L * t];
+    const steps = Math.ceil(R * 8);
+    for (let j = 0; j < steps; j++) {
+      const th = (j / steps) * Math.PI * 2;
+      for (const [dr, col, a] of [[0, aura.hot, 0.9], [-1, aura.core, 0.7]] as [number, RGB, number][]) {
+        const u = Math.cos(th) * (R + dr) * squash;
+        const v = Math.sin(th) * (R + dr);
+        const gx = p[0] + d[0] * u + n[0] * v;
+        const gy = p[1] + d[1] * u + n[1] * v;
+        // The half going round behind the shaft is hidden by it.
+        if (!o.skip?.(Math.floor(gx), Math.floor(gy))) c.glow(gx, gy, col, a * (1 - k) * (Math.cos(th) < 0 ? 0.45 : 1), under);
+      }
+    }
+  }
+  // Lines of speed beside it.
+  for (let i = 0; i < 6; i++) {
+    const side = (i % 2 ? 1 : -1) * (half * 0.9 + 3 + hash(i, 95) * 7);
+    const t0 = tail + hash(i, 96) * 0.4 * (1 - tail);
+    const t1 = Math.min(1, t0 + 0.2 + hash(i, 97) * 0.25);
+    const pt = (t: number): Vec => [S[0] + d[0] * L * t + n[0] * side, S[1] + d[1] * L * t + n[1] * side];
+    glowLine(c, pt(t0), pt(t1), i % 3 ? aura.core : aura.hot, 0.8 * (1 - k), under);
+  }
 }
 
 /**

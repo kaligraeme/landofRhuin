@@ -441,6 +441,11 @@ export function dodge(inst: Instance, p: Player, dx: number, dy: number): string
   return null;
 }
 
+/** Tells everyone a player has just dashed here from `from`: how far, which way, and `width` tiles wide if it cuts down all in its path. */
+function emitDash(inst: Instance, p: Player, from: Vec, hue: number, width = 0): void {
+  inst.emit({ e: 'fx', k: 'dash', s: p.id, x: from.x, y: from.y, d: Math.atan2(p.y - from.y, p.x - from.x), l: Math.hypot(p.x - from.x, p.y - from.y), a: width, hue });
+}
+
 /**
  * Pays for a skill and lets it go toward `aim`. Returns whether it dealt damage there and then
  * (projectiles and delayed blasts have yet to land).
@@ -471,8 +476,8 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
       const shape = skillShape(inst, p, skill, aim) as Shape;
       // Blasts as wide as the battlefield reach only what the user can see, not packs in the next room.
       const hits = enemiesIn(inst, shape).filter((m) => d.kind !== 'self' || !d.sight || lineOfSight(inst.map, p, m));
-      // A combo's spinning hit shows as a sweep all the way round; any other skill around the user as a blast.
-      const spin = d.kind === 'self' && skill.slot === 'basic';
+      // A spin (a combo's, or a skill's) shows as a sweep all the way round; any other skill around the user as a blast.
+      const spin = d.kind === 'self' && (skill.slot === 'basic' || !!skill.spin);
       const fxKind = d.kind === 'arc' || spin ? 'arc' : d.kind === 'thrust' ? 'thrust' : 'burst';
       inst.emit({ e: 'fx', k: fxKind, s: p.id, x: p.x, y: p.y, d: dir, r: d.kind === 'arc' ? d.radius + p.radius : d.kind === 'self' ? d.radius : d.length, a: d.kind === 'arc' ? d.angle : d.kind === 'thrust' ? d.width : spin ? Math.PI * 2 : 0, hue: skill.hue });
       dealt = applyEffects(inst, p, skill, hits, p, d.kind === 'self' ? alliesIn(inst, shape) : [p], aim);
@@ -517,14 +522,14 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
     case 'dash': {
       const { to, shape } = dashLane(inst, p, d, dir);
       inst.movePlayer(p, to.x, to.y);
-      inst.emit({ e: 'fx', k: 'dash', s: p.id, x: start.x, y: start.y, hue: skill.hue });
+      emitDash(inst, p, start, skill.hue, d.width);
       dealt = applyEffects(inst, p, skill, enemiesIn(inst, shape), start, [p], aim);
       break;
     }
     case 'leap': {
       const { to: at, shape } = leapLanding(inst, p, d, aim);
       inst.movePlayer(p, at.x, at.y);
-      inst.emit({ e: 'fx', k: 'dash', s: p.id, x: start.x, y: start.y, hue: skill.hue });
+      emitDash(inst, p, start, skill.hue);
       inst.emit({ e: 'fx', k: 'impact', x: at.x, y: at.y, r: d.radius, hue: skill.hue });
       dealt = applyEffects(inst, p, skill, enemiesIn(inst, shape), at, [p], aim);
       break;
@@ -677,7 +682,7 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
       const from = { x: p.x, y: p.y };
       const to = moveCircle(inst.map, p, Math.cos(a) * effect.distance, Math.sin(a) * effect.distance, p.radius);
       inst.movePlayer(p, to.x, to.y);
-      inst.emit({ e: 'fx', k: 'dash', s: p.id, x: from.x, y: from.y, hue: skill.hue });
+      emitDash(inst, p, from, skill.hue);
       break;
     }
   }
