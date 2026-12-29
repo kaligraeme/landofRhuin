@@ -134,8 +134,10 @@ export class World {
   holdBack(id: number, until: number, now: number): void {
     for (const [other, h] of this.held) if (h.until <= now) this.held.delete(other);
     const was = this.held.get(id);
-    const hp = was?.hp ?? this.ents.get(id)?.snap.hp;
-    if (hp !== undefined) this.held.set(id, { until: Math.max(until, was?.until ?? 0), hp });
+    const e = this.ents.get(id);
+    // One struck in the very message that brought it has yet to show any health: it had all of it.
+    const hp = was?.hp ?? (e?.samples.length ? e.snap.hp : Infinity);
+    if (e) this.held.set(id, { until: Math.max(until, was?.until ?? 0), hp });
   }
 
   /** Whether a blow on someone has yet to be seen to land. */
@@ -145,7 +147,7 @@ export class World {
 
   /** The health someone is seen to have. */
   hpShown(e: ClientEntity, now: number): number {
-    return this.heldBack(e.id, now) ? (this.held.get(e.id)?.hp ?? e.snap.hp) : e.snap.hp;
+    return this.heldBack(e.id, now) ? Math.min(this.held.get(e.id)?.hp ?? e.snap.hp, e.snap.mh) : e.snap.hp;
   }
 
   /** Estimated current server time (seconds since the instance began). */
@@ -214,11 +216,12 @@ export class World {
     this.telegraphs = tgs;
   }
 
-  /** A foe is in the air for this much longer: up it goes, unless it is on its way already. */
+  /** A foe is in the air for this much longer: up it goes with the blow that throws it, unless it is on its way already. */
   private thrown(e: ClientEntity, left: number, now = performance.now() / 1000): void {
     const f = this.flights.get(e.id);
     if (left < 0.15 || (f?.kind === 'thrown' && now + left < f.at + f.secs + 0.25)) return;
-    this.flights.set(e.id, { kind: 'thrown', at: now, secs: left, high: throwHeight(e.spawn.radius) });
+    const at = Math.max(now, Math.min(this.held.get(e.id)?.until ?? 0, now + 0.15));
+    this.flights.set(e.id, { kind: 'thrown', at, secs: now + left - at, high: throwHeight(e.spawn.radius) });
   }
 
   /** An attack or skill begins: one wound up in the air takes its user there, and a parry raises their guard. */

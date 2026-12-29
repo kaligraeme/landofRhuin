@@ -47,8 +47,8 @@ export interface FlyText {
   size: number;
   born: number;
   life: number;
-  /** Its place among the numbers that came to the same spot at about the same time (`text`): 0 has the spot itself. */
-  slot: number;
+  /** Where it stands from its spot (screen pixels), clear of the numbers there when it was first drawn (`findPlace`), and how wide it is. */
+  place?: { x: number; y: number; wide: number };
   /** A word that should not shout (a miss): lighter, and it does not pop. */
   quiet?: boolean;
   /** Goes with this entity, x and y then being offsets from it, rather than staying where it appeared. */
@@ -60,14 +60,34 @@ export interface FlyText {
 /** Seconds before the same word is said again of the same entity: a crowd's blows come faster than anyone could read. */
 const SAY_AGAIN = 0.9;
 
-/** Seconds before a number has risen clear of the place it took. */
-const CROWDED = 0.5;
-/** Places round a spot: three abreast, four lines high. */
-const SLOTS = 12;
+/** A number on the screen: its middle, and how wide and high it is (pixels). */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
-/** How far from its spot (screen pixels) a number in place `slot` stands, if it is `wide` across and `size` high. */
-export function slotAt(slot: number, wide: number, size: number): { x: number; y: number } {
-  return { x: [0, 1, -1][slot % 3] as number * (wide + 5), y: -Math.floor(slot / 3) * (size + 2) };
+/** Places to try round a spot, the nearest first: in half widths to the side and half lines up or down. */
+const PLACES = Array.from({ length: 9 * 9 }, (_, i) => ({ x: (i % 9) - 4, y: Math.floor(i / 9) - 4 }))
+  .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || a.y - b.y || a.x - b.x);
+
+/** How far to set a number out from its spot so that it stands clear of those `taken`; where there is no room, where it covers least of them. */
+export function findPlace(n: Box, taken: readonly Box[]): { x: number; y: number } {
+  let best = { x: 0, y: 0 };
+  let least = Infinity;
+  for (const p of PLACES) {
+    const x = p.x * 0.5 * (n.w + 4);
+    const y = p.y * 0.5 * (n.h + 2);
+    let covered = 0;
+    for (const t of taken) covered += Math.max(0, (n.w + t.w) / 2 + 2 - Math.abs(n.x + x - t.x)) * Math.max(0, (n.h + t.h) / 2 + 1 - Math.abs(n.y + y - t.y));
+    if (covered < least) {
+      best = { x, y };
+      least = covered;
+      if (covered === 0) break;
+    }
+  }
+  return best;
 }
 
 export class Effects {
@@ -81,23 +101,18 @@ export class Effects {
 
   /** A word over an entity that goes with it, through a dash too. */
   textOver(text: string, id: number, dy: number, color: string, size: number): void {
-    this.texts.push({ text, x: 0, y: dy, color, size, born: performance.now() / 1000, life: 1.25, slot: 0, follow: id });
+    this.texts.push({ text, x: 0, y: dy, color, size, born: performance.now() / 1000, life: 1.25, follow: id });
   }
 
   text(text: string, x: number, y: number, color: string, size = 14, quiet = false): void {
-    // Numbers that come to the same spot together take the free places round it, so each can be read.
-    const now = performance.now() / 1000;
-    const taken = new Set(this.texts.filter((t) => t.follow === undefined && now - t.born < CROWDED && Math.hypot(t.x - x, t.y - y) < 1).map((t) => t.slot));
-    let slot = 0;
-    while (taken.has(slot) && slot < SLOTS - 1) slot++;
-    this.texts.push({ text, x, y, color, size, born: now, life: 1.25, slot, ...(quiet ? { quiet } : {}) });
+    this.texts.push({ text, x, y, color, size, born: performance.now() / 1000, life: 1.25, ...(quiet ? { quiet } : {}) });
     if (this.texts.length > 120) this.texts.shift();
   }
 
   /** A word for what became of a blow on someone, over their name. Said once for all that come together. */
   said(text: string, id: number, color: string, size: number): void {
     if (this.lately(text, id)) return;
-    this.texts.push({ text, x: 0, y: 0, color, size, born: performance.now() / 1000, life: 1.1, slot: 0, follow: id, above: true, quiet: true });
+    this.texts.push({ text, x: 0, y: 0, color, size, born: performance.now() / 1000, life: 1.1, follow: id, above: true, quiet: true });
   }
 
   /** Whether a word was said of someone only just now; if not, it counts as said now. */

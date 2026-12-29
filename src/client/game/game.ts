@@ -664,6 +664,7 @@ export class Game {
         return this.later(wait + 0.02, this.waiting);
       }
     }
+    if (roots(id)) this.forget();
     // Where you plant your feet is where you are now, not where you were when you last told the
     // server; a roll stops there too.
     if (roots(id) && this.canWindUp() && this.rooted.sent(id, cooldown, now)) {
@@ -673,7 +674,7 @@ export class Game {
     this.net.send({ t: 'skill', id, ax: round(this.aim.x), ay: round(this.aim.y) });
     // A form skill off cooldown is as good as taken until the server says otherwise.
     if (cooldown <= 0) this.pendingForm.sent(id, now);
-    if (cooldown <= 0) this.lockedUntil = now + SKILL_LOCK;
+    if (cooldown <= 0 && now >= this.lockedUntil) this.lockedUntil = now + SKILL_LOCK;
   }
   /** Until when the last skill sent keeps the server from taking another (client seconds). */
   private lockedUntil = 0;

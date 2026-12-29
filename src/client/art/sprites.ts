@@ -17,7 +17,7 @@ import { cropRaster, opaqueBounds, shelfPack } from './atlas.js';
 import { creatureArt, type CreatureArt, type CreatureId } from './creature-art.js';
 import { heroArtId } from './heroArt.js';
 import { FORM_ART, formHero, heroForms } from './heroForms.js';
-import { ACTION_WINDUP, buildFrames, CLIP_LENGTH, CLIPS, rigSprite, SKILL_CHARGE, type Clip, type Raster } from './animation.js';
+import { ACTION_WINDUP, buildFrames, CLIP_LENGTH, CLIPS, posePoint, rigSprite, SKILL_CHARGE, type Clip, type FrameSet, type Raster } from './animation.js';
 import { auraFor, RIG_HINTS } from './rigs.js';
 import { CHIBI_CLIPS, CHIBI_HEROES, CHIBI_VIEWS, type ChibiClip, type ChibiHero, type ChibiView } from './heroes/chibi/index.js';
 import { FORM_CLIPS } from '../game/chibiState.js';
@@ -47,6 +47,8 @@ export interface SpriteAnim extends Sheet {
   /** Seconds the blow and the skill's release take to play out. */
   strike: number;
   release: number;
+  /** Where its eyes are in each frame, in the artwork's pixels, if they are marked (creature-art.ts). */
+  eyes?: Record<Clip, { x: number; y: number }[]>;
 }
 
 /**
@@ -217,6 +219,11 @@ function pack(frames: Record<Clip, Raster[]>, fw: number, fh: number): { atlas: 
   return { atlas, rows };
 }
 
+/** Where a point of the head goes in every frame of every clip. */
+export function eyesIn(set: FrameSet, eyes: { x: number; y: number }): Record<Clip, { x: number; y: number }[]> {
+  return Object.fromEntries(CLIPS.map((clip) => [clip, set.poses[clip].map((pose) => posePoint(set.rig, pose, 0, eyes))])) as Record<Clip, { x: number; y: number }[]>;
+}
+
 /** Monsters: rig the artwork and bend it through every clip. */
 function* monsterSteps(sprite: Sprite): Generator<void> {
   const { def } = sprite;
@@ -239,6 +246,7 @@ function* monsterSteps(sprite: Sprite): Generator<void> {
     charge: SKILL_CHARGE,
     strike: 0.32,
     release: 0.5,
+    ...(def.eyes ? { eyes: eyesIn(set, { x: def.eyes[0], y: def.eyes[1] }) } : {}),
   };
 }
 

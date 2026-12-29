@@ -132,15 +132,15 @@ its job, and each Tank does it differently:
   counts up as it absorbs. Raise it for a tank-buster or a whole pack; a parry nobody strikes gives
   back nothing.
 - **Foes in the air can do nothing**, and lose whatever they were casting. A stunned foe has stars
-  turning over its head for as long as it is held. Bosses cannot be thrown, nor stunned: a knock-up or
-  a stun builds their stagger instead.
+  turning over its head for as long as it is held. Bosses, elites and sentries cannot be thrown, nor
+  stunned; on a boss, a knock-up or a stun builds stagger instead.
 - **A blinded monster misses only what it aims at someone**: swings, cleaves, shots, bolts and
   tank-busters. The markers on the ground, raid-wide damage and the party's shared marks never miss.
   What misses shows as **Miss**, and the blinded have a band of white light across their eyes.
 - **Half is half.** The 50% of Deathless and of Shield's Up! multiply what everything else adds up to
   (`timesDealt`, `timesTaken`), so they are worth the same whatever other effects are on you.
-- **Shield's Up! moves with the Guardian.** Allies are covered while they stand within the dome, and
-  not a moment after they leave it, wherever they were when it went up.
+- **Shield's Up! moves with the Guardian.** Allies are covered while they stand within the dome, wherever
+  they were when it went up, and no longer once they step out of it.
 - **Deathless and Shield's Up! stop monsters from hurting you, not from moving you**: a knockback
   still throws you. (One passes beneath a Dark Knight in the air with Gravebreaker.) Both dim and
   flicker in their last second.
@@ -164,7 +164,8 @@ round to the first again.
 | Blademaster | Sabre Slash (sweep, 3.8) | Backhand Slash (sweep, 3.8) | Scissor Slash (sweep, 3.8) | Cyclone Slash (all around, 3.8) | Twin Moons (sweep, 4.1) | 0.9s |
 | Flame Warden | Ember Slash (sweep, 2.8) | Searing Cut (sweep, 2.8) | Flare Thrust (line, 2.9) | Ring of Fire (all around, 2.8) | Pyre Drop (wide sweep, 3.2) | 0.65s |
 
-The numbers in brackets are tiles, measured from the hero's centre.
+The numbers in brackets are tiles, measured from the hero's centre. A swing waits for the next of the
+server's ticks, so held down they come some 0.04s further apart than the table says.
 
 - **Only a hit that lands moves the combo on.** If a swing strikes nothing, the next one is the same
   hit again, so a miss costs time but not your place.
@@ -202,10 +203,11 @@ where it goes. Every one of the four does something different with it:
   flares on the skill the Gleam goes into; you see your friends' glints too.
 - **An attack that would strike nobody keeps it**, as does a Flash that would blind nobody, just as a
   miss keeps your place in the combo: dashing or vaulting out of trouble never wastes a Gleam.
-  (Blazing Crescent flies off to find its foes, so it takes the Gleam as it is flung.)
-- **It never pays to wait before you defend yourself.** Parry, Flash, Deathless and Shield's Up!
-  protect you by exactly as much with a Gleam as without: what it adds goes to your party, or against
-  the foes. A Gleam is spent when you press the skill, so it is safe through the 3s of a Parry.
+  (Two take it in any case: Blazing Crescent, which flies off to find its foes, and Parry.)
+- **It never pays to wait before you defend yourself.** Parry, Deathless and Shield's Up! protect you
+  by exactly as much with a Gleam as without: what it adds goes to your party, or against the foes.
+  (A gleaming Flash also takes a tenth off the blows that still land, on you as on anyone.) A Gleam is
+  spent when you press the skill, so it is safe through the 3s of a Parry.
 - **Another fifth hit** while your weapon gleams only starts the 4 seconds again. Ultimates, role
   skills, the Elixir and the dodge roll neither use it nor lose it; a fall or the Firebeast ends it.
 

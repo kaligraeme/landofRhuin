@@ -12,7 +12,7 @@ import { formSprite, spriteFor, type ChibiAnim, type ChibiFrame, type Facing, ty
 import type { Clip } from '../art/animation.js';
 import { actClip, formShow, shownClip, type ChibiPick, type FormShow } from './chibiState.js';
 import { dropping, flightPose, LANDING_DUST, shadowScale, sinceTouchdown, type FlightPose } from './flight.js';
-import { slotAt, type Effects, type Fx } from './fx.js';
+import { findPlace, type Box, type Effects, type Fx } from './fx.js';
 import { fillMoon } from './moon.js';
 import { swingTurn } from './swing.js';
 import { auraStrength, DEATHLESS_SECS, drawBlinded, drawComet, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawStunned, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft, stunLeft } from './tankFx.js';
@@ -1166,12 +1166,13 @@ export class Renderer {
 
   /** Light and sparks over the eyes of a blinded foe. */
   private drawDazed(e: ClientEntity, sprite: Sprite, now: number): void {
-    const { eyes, ax, h, height } = sprite.def;
-    if (!sprite.ready || !eyes) return drawBlinded(this.g, e.x + Math.cos(e.f) * e.spawn.radius * 0.3, e.y - e.spawn.radius * 0.6, clamp(e.spawn.radius * 0.8, 0.42, 0.9), now, e.id);
-    const k = height / h;
-    const top = this.tops.get(e.id) ?? e.y - height;
-    drawBlinded(this.g, e.x + (Math.cos(e.f) < FLIPS ? -1 : 1) * (eyes[0] - ax) * k, top + eyes[1] * k, clamp(eyes[2] * k * 1.25, 0.42, 0.9), now, e.id);
+    const { eyes, h, height } = sprite.def;
+    const at = this.eyes;
+    if (!sprite.ready || !eyes || !at) return drawBlinded(this.g, e.x + Math.cos(e.f) * e.spawn.radius * 0.3, e.y - e.spawn.radius * 0.6, clamp(e.spawn.radius * 0.8, 0.42, 0.9), now, e.id);
+    drawBlinded(this.g, at.x, at.y, clamp((eyes[2] * height * 1.25) / h, 0.42, 0.9), now, e.id);
   }
+  /** Where the eyes of the monster just drawn are, if they are marked. */
+  private eyes: { x: number; y: number } | null = null;
 
   /** Stars going round over someone stunned (or a boss staggered). One thrown into the air shows it well enough. */
   private drawHeld(e: ClientEntity, sprite: Sprite, age: number, now: number): void {
@@ -1318,6 +1319,7 @@ export class Renderer {
     const flash = hitAt !== undefined && now - hitAt < 0.1 && !e.diedAt ? (e.spawn.kind === 'boss' ? 0.35 : 0.6) * (1 - (now - hitAt) / 0.1) : 0;
     const dy = (-H * def.ay) / def.h;
     let feetY: number;
+    let eyes = def.eyes && { x: def.eyes[0], y: def.eyes[1] };
 
     g.save();
     if (anim) {
@@ -1326,6 +1328,7 @@ export class Renderer {
       const { clip, frame } = this.animState(view, e, anim, m.phase, now, moving);
       feetY = e.y + 0.15 - (def.floats ? 0.25 : 0);
       const k = anim.scale;
+      eyes = anim.eyes?.[clip][frame] ?? eyes;
       g.translate(e.x, feetY);
       if (flip) g.scale(-1, 1);
       g.scale(1, 1 - sink * 0.45);
@@ -1359,6 +1362,7 @@ export class Renderer {
     g.restore();
 
     this.tops.set(e.id, feetY + dy * (1 - sink * 0.45));
+    this.eyes = eyes ? { x: e.x + ((flip ? -1 : 1) * (eyes.x - def.ax) * H) / def.h, y: feetY + ((eyes.y - def.ay) * H) / def.h } : null;
     this.hitBoxes.set(e.id, { x0: e.x - W * 0.28, x1: e.x + W * 0.28, y0: feetY + dy * 0.9, y1: e.y + 0.3 });
   }
 
@@ -2414,6 +2418,7 @@ export class Renderer {
       }
     }
     // Floating numbers.
+    const numbers: Box[] = [];
     for (const t of view.fx.texts) {
       const k = (now - t.born) / t.life;
       const at = t.follow != null ? this.entityPos(view, t.follow) : { x: 0, y: 0 };
@@ -2427,10 +2432,17 @@ export class Renderer {
       const pop = k < 0.12 && !t.quiet ? 1 + (0.12 - k) * 4 : 1;
       g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       g.font = `${t.quiet ? 600 : 800} ${Math.round(t.size * pop)}px Inter, system-ui, sans-serif`;
-      if (t.slot) {
-        const off = slotAt(t.slot, g.measureText(t.text).width, t.size);
-        s.x += off.x;
-        s.y += off.y;
+      if (t.follow === undefined) {
+        // They all rise alike, so one that has found a place clear of the others keeps clear of them.
+        const h = t.size * 0.9;
+        const y = s.y - rise - t.size * 0.36;
+        if (!t.place) {
+          const wide = g.measureText(t.text).width / pop;
+          t.place = { ...findPlace({ x: s.x, y, w: wide, h }, numbers), wide };
+        }
+        numbers.push({ x: s.x + t.place.x, y: y + t.place.y, w: t.place.wide, h });
+        s.x += t.place.x;
+        s.y += t.place.y;
       }
       g.lineWidth = t.quiet ? 2.5 : 3.5;
       g.strokeStyle = 'rgba(0,0,0,0.85)';

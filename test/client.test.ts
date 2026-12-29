@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { session, type Session } from './clientRig.js';
+import { findPlace, type Box } from '../src/client/game/fx.js';
 import { DREAD_LEAP_SECS, stunLeft } from '../src/client/game/tankFx.js';
 import { gleamed, SKILLS } from '../src/shared/content/classes.js';
 import { GLEAM_WINDOW, ROLL_DISTANCE, SKILL_LOCK } from '../src/shared/constants.js';
@@ -59,16 +60,37 @@ describe('a skill that plants your feet, pressed while the last one still holds 
     expect(s.me.cast?.skillId).toBe('parry');
   });
 
-  it('gives way to another such skill pressed after it', async () => {
+  it('gives way to another such skill pressed after it, even at the last moment', async () => {
+    for (const after of [0.05, 0.15, 0.2, 0.21, 0.22, 0.24]) {
+      const s = await session(DK, [{ x: 4 }]);
+      s.aim(4, 0);
+      s.key('e');
+      s.run(0.05);
+      s.rightMouse();
+      s.run(after);
+      s.key('q');
+      s.run(0.6);
+      const ids = skillsSent(s).map((x) => x.id);
+      expect(ids, `${after}`).toContain('gravebreaker');
+      // Whatever went before it, nothing comes after.
+      expect(ids.at(-1), `${after}`).toBe('gravebreaker');
+      if (after <= 0.2) expect(ids, `${after}`).toEqual(['dreadLeap', 'gravebreaker']);
+    }
+  });
+
+  it('is not put off by a press that cannot be taken yet', async () => {
     const s = await session(DK, [{ x: 4 }]);
     s.aim(4, 0);
     s.key('e');
+    const leapt = s.now();
     s.run(0.05);
     s.rightMouse();
-    s.run(0.05);
-    s.key('q');
-    s.run(0.6);
-    expect(skillsSent(s).map((x) => x.id)).toEqual(['dreadLeap', 'gravebreaker']);
+    s.run(0.15);
+    s.key('r');
+    s.run(0.5);
+    const parry = skillsSent(s).find((x) => x.id === 'parry');
+    expect(parry!.at - leapt).toBeLessThan(SKILL_LOCK + 0.1);
+    expect(s.me.cast?.skillId).toBe('parry');
   });
 });
 
@@ -94,7 +116,10 @@ describe('a blow at the end of a wind-up', () => {
       const painted = act.at + act.d;
       let crater = 0;
       let number = 0;
+      let thrown = 0;
       s.run(0.8, () => {
+        const flight = world.flights.get(s.foes[0]!.id);
+        if (flight && flight.at > act.at) thrown ||= flight.at;
         crater ||= fx.fx.find((f) => f.kind === 'crater')?.born ?? 0;
         number ||= fx.texts[0]?.born ?? 0;
       });
@@ -103,6 +128,7 @@ describe('a blow at the end of a wind-up', () => {
       expect(crater - painted, label).toBeGreaterThan(-0.01);
       expect(crater - painted, label).toBeLessThan(late);
       expect(Math.abs(number - crater), label).toBeLessThan(0.02);
+      expect(Math.abs(thrown - crater), label).toBeLessThan(0.02);
     }
   });
 });
@@ -128,6 +154,31 @@ describe('a blow that is seen to land after the word of it', () => {
       expect(t[what] - t.told, what).toBeGreaterThan(DREAD_LEAP_SECS - 0.01);
       expect(t[what] - t.told, what).toBeLessThan(DREAD_LEAP_SECS + 0.04);
     }
+  });
+
+  it('one that has only just appeared is seen in full health until then, not with none', async () => {
+    const s = await session(DK, [{ x: 5 }]);
+    const { world } = s.game;
+    s.aim(5, 0);
+    s.key('e');
+    // Between the leap being heard and the next message, so that one message tells of both.
+    let id = 0;
+    const use = s.inst.requestSkill.bind(s.inst);
+    s.inst.requestSkill = (p, skill, aim) => {
+      const m = s.inst.spawnMob('brute', s.foes[0]!.x, s.foes[0]!.y + 1, 0, 0);
+      s.inst.engage(m);
+      id = m.id;
+      use(p, skill, aim);
+    };
+    const seen: number[] = [];
+    s.run(0.8, () => {
+      const e = world.ents.get(id);
+      if (e?.samples.length) seen.push(world.hpShown(e, s.now()) / e.snap.mh);
+    });
+    expect(seen[0]).toBe(1);
+    expect(seen.at(-1)).toBeLessThan(1);
+    expect(seen.at(-1)).toBeGreaterThan(0.3);
+    for (const [i, share] of seen.entries()) expect(share).toBeLessThanOrEqual(seen[i - 1] ?? 1);
   });
 
   it('the stun of a gleaming one shows then too, while one that already held them stays in sight', async () => {
@@ -173,17 +224,47 @@ describe('a blow that is seen to land after the word of it', () => {
 });
 
 describe('numbers', () => {
-  it('that come to one spot together stand clear of each other', async () => {
-    const { Effects, slotAt } = await import('../src/client/game/fx.js');
-    const fx = new Effects();
-    for (let i = 0; i < 9; i++) fx.text(`-${1000 + i}`, 5 + i * 0.01, 5, '#fff', 15);
-    const [wide, high] = [36, 15];
-    const at = fx.texts.map((t) => slotAt(t.slot, wide, high));
-    expect(at[0]).toEqual({ x: 0, y: -0 });
-    for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(Math.abs(a.x - b.x) >= wide || Math.abs(a.y - b.y) >= high, `${JSON.stringify(a)} ${JSON.stringify(b)}`).toBe(true);
-    // Somewhere else there is no crowd.
-    fx.text('-7', 9, 5, '#fff', 15);
-    expect(fx.texts.at(-1)!.slot).toBe(0);
+  /** How much of the smaller of two boxes the other covers. */
+  const covered = (a: Box, b: Box): number => (Math.max(0, Math.min(a.w, b.w, (a.w + b.w) / 2 - Math.abs(a.x - b.x))) * Math.max(0, Math.min(a.h, b.h, (a.h + b.h) / 2 - Math.abs(a.y - b.y)))) / Math.min(a.w * a.h, b.w * b.h);
+
+  it('that come to one spot stand clear of each other, small beside big, together or one soon after another', () => {
+    const RISES = 27;
+    for (const every of [0, 0.05, 0.1, 0.2, 0.3, 0.48, 0.6]) {
+      const shown: (Box & { born: number })[] = [];
+      for (let i = 0; i < 24; i++) {
+        const born = Math.floor(i / 3) * every;
+        const size = [20, 11, 11, 15][i % 4]!;
+        const n = { x: 300 + (i % 3) * 4, y: 200, w: size * 0.64 * (3 + (i % 2)), h: size * 0.9 };
+        const now = shown.filter((s) => born - s.born < 1.25).map((s) => ({ ...s, y: s.y - (born - s.born) * RISES }));
+        if (every && now.length > 12) continue;
+        if (!every && i > 8) break;
+        const at = findPlace(n, now);
+        const placed = { ...n, x: n.x + at.x, y: n.y + at.y };
+        for (const other of now) expect(covered(placed, other), `${i}, one lot every ${every} s`).toBe(0);
+        // Near enough to be known for whose it is.
+        expect(Math.hypot(at.x, at.y), `${i}, one lot every ${every} s`).toBeLessThan(90);
+        shown.push({ ...placed, born });
+      }
+      expect(shown.length).toBeGreaterThan(8);
+    }
+    expect(findPlace({ x: 5, y: 5, w: 30, h: 14 }, [])).toEqual({ x: 0, y: 0 });
+  });
+
+  it('are given their places as they are first drawn, and keep them', async () => {
+    const s = await session(DK, [{ x: 2 }], { drawn: true });
+    const { fx } = s.game;
+    const t = s.foes[0]!;
+    fx.texts = [];
+    fx.text('1486!', t.x, t.y, '#fff', 20);
+    fx.text('97', t.x, t.y, '#fff', 11);
+    s.run(0.2);
+    fx.text('88', t.x, t.y, '#fff', 11);
+    s.run(0.1);
+    const [first, second, third] = fx.texts.map((x) => x.place!);
+    expect(first).toMatchObject({ x: 0, y: 0 });
+    expect(new Set([first, second, third].map((p) => `${Math.round(p!.x)} ${Math.round(p!.y)}`)).size).toBe(3);
+    s.run(0.3);
+    expect(fx.texts.map((x) => x.place)).toEqual([first, second, third]);
   });
 });
 
