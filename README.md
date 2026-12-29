@@ -131,15 +131,19 @@ its job, and each Tank does it differently:
   out: five foes in the arc each take *all* of it. The guard burns hotter and the bar over your hotbar
   counts up as it absorbs. Raise it for a tank-buster or a whole pack; a parry nobody strikes gives
   back nothing.
-- **Foes in the air can do nothing**, and lose whatever they were casting. Bosses cannot be thrown,
-  nor stunned: a knock-up or a stun builds their stagger instead.
+- **Foes in the air can do nothing**, and lose whatever they were casting. A stunned foe has stars
+  turning over its head for as long as it is held. Bosses cannot be thrown, nor stunned: a knock-up or
+  a stun builds their stagger instead.
 - **A blinded monster misses only what it aims at someone**: swings, cleaves, shots, bolts and
   tank-busters. The markers on the ground, raid-wide damage and the party's shared marks never miss.
-  What misses shows as **Miss**.
+  What misses shows as **Miss**, and the blinded have a band of white light across their eyes.
+- **Half is half.** The 50% of Deathless and of Shield's Up! multiply what everything else adds up to
+  (`timesDealt`, `timesTaken`), so they are worth the same whatever other effects are on you.
 - **Shield's Up! moves with the Guardian.** Allies are covered while they stand within the dome, and
   not a moment after they leave it, wherever they were when it went up.
 - **Deathless and Shield's Up! stop monsters from hurting you, not from moving you**: a knockback
-  still throws you. Both dim and flicker in their last second.
+  still throws you. (One passes beneath a Dark Knight in the air with Gravebreaker.) Both dim and
+  flicker in their last second.
 - **Neither Tank heals themselves** any more, beyond the Elixir. In a long fight they need the healer.
 
 The rules for them are in `content/classes.ts` (`commit`, `during`, `liveAim`, `aloft`), `content/statuses.ts`
@@ -165,8 +169,8 @@ The numbers in brackets are tiles, measured from the hero's centre.
 - **Only a hit that lands moves the combo on.** If a swing strikes nothing, the next one is the same
   hit again, so a miss costs time but not your place.
 - **Your place is held for 3 seconds** after the last combo hit that landed, whatever else you do
-  (the seconds you spend rooted in a Parry do not count): use a skill, dodge out of a telegraph, step to the next foe, then go on from where you were. After
-  that the combo starts over.
+  (the seconds you spend rooted in a Parry do not count): use a skill, dodge out of a telegraph,
+  step to the next foe, then go on from where you were. After that the combo starts over.
 - **The left-click slot shows the hit that comes next**, a pip for each hit landed on the way to it,
   and a line that runs down as the 3 seconds do.
 
@@ -196,9 +200,9 @@ where it goes. Every one of the four does something different with it:
   frame, the word for their bonus, and a line that runs down as the 4 seconds do. A skill on cooldown
   shows its word dimly and lights up if it is ready in time. In the dungeon your weapon glints, and
   flares on the skill the Gleam goes into; you see your friends' glints too.
-- **An attack that would strike nobody keeps it**, just as a miss keeps your place in the combo, so
-  dashing or vaulting out of trouble never wastes a Gleam. (Blazing Crescent flies off to find its
-  foes, so it takes the Gleam as it is flung.)
+- **An attack that would strike nobody keeps it**, as does a Flash that would blind nobody, just as a
+  miss keeps your place in the combo: dashing or vaulting out of trouble never wastes a Gleam.
+  (Blazing Crescent flies off to find its foes, so it takes the Gleam as it is flung.)
 - **It never pays to wait before you defend yourself.** Parry, Flash, Deathless and Shield's Up!
   protect you by exactly as much with a Gleam as without: what it adds goes to your party, or against
   the foes. A Gleam is spent when you press the skill, so it is safe through the 3s of a Parry.
@@ -347,10 +351,10 @@ What that means in a fight:
   gives the wave its own blows back, beats it six times in ten and otherwise falls in 29 to 45, but a
   second wave three seconds later finishes him 97 times in 100. With the Staff healer behind them,
   both clear a wave every time, and a second one straight after nine times in ten.
-- The two Tanks keep a party alive about equally well. In the 384 test dungeons, half of them with each,
-  AI parties wipe in 7% of the Dark Knight's runs and 6% of the Guardian's, and he falls 0.10 times a run
-  to the Guardian's 0.08. With the skills they had before it was 35% and 1%, for the same clear time
-  (773 seconds then, 755 now). The monsters of a fight spend 3% of it on someone other than the Tank.
+- Either Tank keeps a party alive. In the 384 test dungeons, half of them with each, AI parties wipe
+  in 4% of the Dark Knight's runs and 8% of the Guardian's, and he falls 0.06 times a run to the
+  Guardian's 0.14. With the skills they had before it was 35% and 1%, for much the same clear time (773
+  seconds then, 755 now). The monsters of a fight spend 3% of it on someone other than the Tank.
 - An AI Dark Knight meets nine tank-busters in ten with Parry or Deathless. An AI Guardian meets seven
   in ten with Shield's Up!, or has blinded the boss that swung.
 

@@ -165,7 +165,7 @@ export interface FxContext {
  *  - `blood`: a red mist of blood around him (Ruination's price), 0 to 1.
  *  - `rune`: how brightly the weapon's rune channel glows: at 0 it smoulders in its rest colour
  *    with barely a glow, toward 1 it blazes (an aura makes it glow a little too).
- *  - `glow`: the body glows from within (Drain), 0 to 1.
+ *  - `glow`: the body glows from within (as when something mends it), 0 to 1.
  *  - `smearB`, `runeB`, `impactB`: the same for the off-hand item (the design's `offhand`): a
  *    smear it sweeps (`from`, `roll` and `yaw` given as `weaponB`, `rollB` and `yawB` are, so
  *    mirrored), its glow (a wand's crystal) and a starburst at its tip.
@@ -274,7 +274,7 @@ export type Face = 'stern' | 'shout' | 'grit' | 'hurt' | 'closed' | 'smirk';
  *    (the follow-through of such a cut). About 25 either way is a strong turn.
  *  - `tilt`: the torso leans sideways, + toward his right.
  *  - `turn`: the WHOLE body turns about the vertical, + toward his right. Side on, +58 turns him to
- *    face the viewer and 180 turns him to face left; Eclipse spins through 0..360.
+ *    face the viewer and 180 turns him to face left; a spin goes through 0..360.
  *  - `head`: the head tips down (+) or up (-). `look`: the head turns, + toward his right (side on,
  *    toward the viewer). The head follows half the torso's lean on its own.
  *  - `face`: the expression (default 'stern'). `wink`: 'R' or 'L' shuts his right or left eye
@@ -310,7 +310,7 @@ export type Face = 'stern' | 'shout' | 'grit' | 'hurt' | 'closed' | 'smirk';
  *  - `yaw`: turns the blade about the vertical like `turn` does the body (clockwise seen from
  *    above): a blade pointing ahead swings to his right, one pointing behind him swings to his
  *    left (so a blade resting back over his right shoulder takes a negative yaw to stand clear of
- *    his head seen from the front). A level blade held out to his right for Eclipse is
+ *    his head seen from the front). A level blade held out to his right for a spin is
  *    `weapon: 90, yaw: 90`.
  *  - `big`: how large the weapon is painted, about its grip (default 1). Real animators swell a
  *    weapon as it swings and let it settle: 1.2 to 1.4 on the frames of the blow itself; about 1.1
