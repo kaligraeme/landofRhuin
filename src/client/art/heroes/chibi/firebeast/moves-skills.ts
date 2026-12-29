@@ -19,7 +19,7 @@
  *               ring round its feet, climbing it as it curls down, into that same column, which
  *               hides all of it (the game then swaps the Warden back in)
  *
- * The effects painters are fire.ts's (`column`, `flare`, `slash`) and the jaws' fire (moves-core.ts
+ * The effects painters are fire.ts's (`column`, `flare`, `rake`) and the jaws' fire (moves-core.ts
  * `jaws`); the fire's level (`fire`) rises with every roar.
  */
 import type { FxContext } from '../rig.js';

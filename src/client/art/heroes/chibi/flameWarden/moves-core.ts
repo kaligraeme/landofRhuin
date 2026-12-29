@@ -301,7 +301,7 @@ const spin = (turn: number, phase: number, seed: number): ChibiPose => {
   const head = turn + 80;
   return pose(READY, { x: 0, y: 13, lean: 10, twist: -10, tilt: 8, turn, head: -2, look: 10, footF: [9, 0, 11], footB: [-10, 0, 12], handF: [4, 13, 19], weapon: 96, roll: 0, yaw: 84, big: 1.3, handB: [-3, 6, 18], wind: 0.8, flare: 1.3, lift: 0.4, sway: 0.5, phase, face: 'shout', fx: { rune: 1, dust: 0.7, extra: both(fireRing(Math.min(A4_FROM, head + 345), head, 24, 110, 0.6, 0, seed), flames(0.9, seed)) } });
 };
-const A4_END = pose(READY, { x: 2, y: 14, lean: 18, twist: -34, turn: -360, head: -4, look: 6, footF: [15, 0, 10], footB: [-13, 0, 11], handF: [10, 13, 15], weapon: 96, roll: 0, yaw: 40, big: 1.25, handB: [-8, 7, 17], wind: 0.9, flare: 1.1, lift: 0.5, sway: -0.4, phase: 0.55, face: 'shout', fx: { rune: 1, dust: 1 } });
+const A4_END = pose(READY, { x: 2, y: 14, lean: 18, twist: -34, turn: -360, head: -4, look: 6, footF: [16, 0, 9.5], footB: [-13, 0, 11], handF: [10, 13, 15], weapon: 96, roll: 0, yaw: 40, big: 1.25, handB: [-8, 7, 17], wind: 0.9, flare: 1.1, lift: 0.5, sway: -0.4, phase: 0.55, face: 'shout', fx: { rune: 1, dust: 1 } });
 
 const atk4: ChibiPose[] = [
   A4_COIL,

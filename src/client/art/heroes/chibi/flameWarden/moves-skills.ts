@@ -51,7 +51,7 @@ const special: ChibiPose[] = [
   // slash, a white-hot star at the blade's tip and the crescent born off its edge.
   plus(withFx(smear(SP_COIL, SP_THROW, { reach: 66, width: 0.4 }, 21), { impact: 1.8 }), both(flames(1, 22), crescent(0, 0, 1))),
   // Follow-through: the swoosh burning out, the crescent a moment further on and thinning.
-  plus(smear(SP_COIL, pose(SP_THROW, { y: 6, lean: -14, twist: -46, handF: [16, -9, 7], weapon: -338, big: 1.2, wind: 1.3, lift: 0.6, phase: 0.45, fx: { rune: 0.9, dust: 0.5 } }), { reach: 68, width: 0.4, cool: 0.7 }, 22), both(flames(0.9, 23), crescent(20, 0.42, 2))),
+  plus(smear(SP_COIL, pose(SP_THROW, { y: 6, lean: -14, twist: -46, handF: [16, -9, 7.5], weapon: -340, big: 1.2, wind: 1.3, lift: 0.6, phase: 0.45, fx: { rune: 0.9, dust: 0.5 } }), { reach: 68, width: 0.4, cool: 0.7 }, 22), both(flames(0.9, 23), crescent(20, 0.42, 2))),
   // The crescent is gone (the game's flies on): only embers and the afterglow on the blade.
   plus(pose(SP_THROW, { x: 10, y: 6, lean: -4, twist: -30, footF: [25, 0, 5.8], handF: [15, 0, 10], weapon: 34, roll: 24, big: 1.1, wind: 0.8, lift: 0.6, phase: 0.6, face: 'smirk', fx: { rune: 0.7 } }), both(flames(0.8, 24), embers(1, 24, [70, 44, 0], 56, 22))),
   plus(pose(SP_THROW, { x: 7, y: 6, lean: 6, twist: -14, footF: [20, 0, 5.8], handF: [10, 6, 10], weapon: 70, roll: 8, big: 1.04, wind: 0.5, flare: 0, lift: 0.45, phase: 0.75, face: 'smirk', fx: { rune: 0.55 } }), both(flames(0.6, 25), embers(0.7, 25, [80, 50, 0], 50, 12))),
