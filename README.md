@@ -351,10 +351,12 @@ What that means in a fight:
   gives the wave its own blows back, beats it six times in ten and otherwise falls in 29 to 45, but a
   second wave three seconds later finishes him 97 times in 100. With the Staff healer behind them,
   both clear a wave every time, and a second one straight after nine times in ten.
-- Either Tank keeps a party alive. In the 384 test dungeons, half of them with each, AI parties wipe
-  in 4% of the Dark Knight's runs and 8% of the Guardian's, and he falls 0.06 times a run to the
-  Guardian's 0.14. With the skills they had before it was 35% and 1%, for much the same clear time (773
-  seconds then, 755 now). The monsters of a fight spend 3% of it on someone other than the Tank.
+- Either Tank keeps a party alive. Over 1,152 test dungeons, half of them with each, AI parties wipe in
+  10% of the Dark Knight's runs and 6% of the Guardian's, and he falls 0.13 times a run to the
+  Guardian's 0.10. With the skills they had before it was 35% and 1%, for much the same clear time (773
+  seconds then, 749 now). The monsters of a fight spend 3% of it on someone other than the Tank. (Count
+  on a thousand runs or so to tell one setting from another: two sets of 192 with the same rules can
+  come out at 4% and 10%.)
 - An AI Dark Knight meets nine tank-busters in ten with Parry or Deathless. An AI Guardian meets seven
   in ten with Shield's Up!, or has blinded the boss that swung.
 
@@ -1014,7 +1016,7 @@ npx tsx scripts/chibi-sheet.ts   # contact sheets of a chibi hero's clips in thr
 
 The simulation tests have five AI parties with different weapons clear entire dungeons. That
 checks the generator, the combat rules, every boss and the AI together, and keeps the balance
-honest: AI parties clear a dungeon in about 10 to 15 minutes, one run in fifteen with a wipe, and with
+honest: AI parties clear a dungeon in about 10 to 15 minutes, one run in twelve or so with a wipe, and with
 the Ward of Rhuin in place of a Staff healer they do as well. `test/teamwork.test.ts` checks the
 aggro balance: damage dealers with a pack on them fall in seconds, a tank lasts far longer, and a
 tank facing big packs alone falls but wins with a healer. It also checks how AI companions take
