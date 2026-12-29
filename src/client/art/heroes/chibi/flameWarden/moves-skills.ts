@@ -85,7 +85,7 @@ const flashfire: ChibiPose[] = [
 // ── Inferno Burst ────────────────────────────────────────────────────────────────────────────
 
 /** Where the fireball blooms: ahead of him at chest height, past the thrust's point. */
-const BURST: [number, number, number] = [82, 34, -4];
+const BURST: [number, number, number] = [76, 34, -4];
 
 /** The thrust: a long lunge, the blade driven straight ahead at the arm's full stretch, the left hand flung back. */
 const THRUST: ChibiPose = pose(S, { x: 12, y: 13, lean: 30, twist: -34, head: -8, look: 12, footF: [31, 0, 6], footB: [-10, 0, 5.6], handF: [21, 6, 2], weapon: 88, roll: 0, yaw: -6, big: 1.28, handB: [-12, 6, 13], face: 'shout', wind: 0.9 });

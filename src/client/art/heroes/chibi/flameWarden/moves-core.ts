@@ -265,8 +265,8 @@ const A2_FOLLOW = pose(A2_HIT, { y: 16, lean: 43, twist: -32, head: -10, handF: 
 const atk2: ChibiPose[] = [
   A2_COCK,
   smear(A2_COCK, A2_SWING, { reach: 90, width: 0.52 }, 4),
-  smear(A2_COCK, A2_HIT, { reach: 87, width: 0.57 }, 5),
-  smear(A2_COCK, A2_FOLLOW, { reach: 88, width: 0.57, cool: 0.62 }, 6),
+  smear(A2_COCK, A2_HIT, { reach: 83, width: 0.59 }, 5),
+  smear(A2_COCK, A2_FOLLOW, { reach: 84, width: 0.59, cool: 0.62 }, 6),
   pose(A2_FOLLOW, { x: 10, y: 13, lean: 34, twist: -18, head: -6, footF: [30, 0, 5.8], handF: [12, 17, -2], weapon: 150, roll: 20, big: 1.07, wind: 0.75, lift: 0.5, phase: 0.7, face: 'smirk', fx: { rune: 0.5, extra: flames(0.7, 9) } }),
   settle(pose(A2_FOLLOW, { weapon: -148, roll: 0, yaw: -20 }), 0.55, { big: 1, wind: 0.4, lift: 0.3, phase: 0.85, face: 'smirk' }),
   settle(pose(A2_FOLLOW, { weapon: -140, roll: 0, yaw: -24 }), 0.88, { big: 1, wind: 0.27, lift: 0.05, phase: 1 }),
@@ -326,8 +326,8 @@ const A5_DROP = pose(A5_RISE, { x: 15, y: 17, lean: 42, twist: -4, head: -18, lo
 const atk5: ChibiPose[] = [
   A5_RISE,
   A5_TOP,
-  smear(A5_TOP, pose(A5_DROP, { fx: { ...A5_DROP.fx, extra: pyre(0.6, 0, 0, 1) } }), { reach: 102, width: 0.54, lift: 24 }, 24),
-  smear(A5_TOP, pose(A5_DROP, { y: 17.5, wind: 1, lift: 0.5, phase: 0.52, fx: { rune: 1, dust: 1, extra: pyre(1, 0.04, 0, 2) } }), { reach: 103, width: 0.54, cool: 0.6, lift: 24 }, 25),
+  smear(A5_TOP, pose(A5_DROP, { fx: { ...A5_DROP.fx, extra: pyre(0.6, 0, 0, 1) } }), { reach: 101, width: 0.54, lift: 24 }, 24),
+  smear(A5_TOP, pose(A5_DROP, { y: 17.5, wind: 1, lift: 0.5, phase: 0.52, fx: { rune: 1, dust: 1, extra: pyre(1, 0.04, 0, 2) } }), { reach: 102, width: 0.54, cool: 0.6, lift: 24 }, 25),
   pose(A5_DROP, { y: 17, big: 1.25, wind: 0.95, lift: 0.6, phase: 0.64, face: 'grit', fx: { rune: 1, dust: 0.5, extra: both(pyre(1.08, 0.28, 3, 3), flames(0.8, 26)) } }),
   pose(A5_DROP, { x: 14, y: 16, lean: 38, big: 1.15, wind: 0.7, lift: 0.5, phase: 0.76, face: 'grit', fx: { rune: 0.8, extra: both(pyre(0.8, 0.68, 16, 4), flames(0.7, 27)) } }),
   pose(A5_DROP, { x: 11, y: 13, lean: 30, twist: 6, head: -10, footF: [30, 0, 6.5], handF: [12, 14, 5], handB: [4, 12, 9], weapon: 122, big: 1.05, wind: 0.5, lift: 0.4, phase: 0.86, face: 'smirk', fx: { rune: 0.6, extra: both(embers(1, 28, [88, 28, 0], 56, 22), flames(0.6, 28)) } }),
