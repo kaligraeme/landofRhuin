@@ -100,11 +100,13 @@ const within =
   ({ c, proj }) => {
     const [mx, my] = proj([0, 40, 0]);
     for (let y = 0; y < c.h; y++) {
+      // Each row's pixels out past where the fading starts.
+      const half = Math.sqrt(Math.max(0, (r - 3) ** 2 - (y - my) ** 2));
       for (let px = 0; px < c.w; px++) {
-        const far = Math.hypot(px - mx, y - my);
-        if (far <= r - 3) continue;
-        const keep = clamp((r - far) / 3, 0, 1);
+        if (Math.abs(px - mx) < half) px = Math.max(px, Math.ceil(mx + half));
         const i = (y * c.w + px) * 4 + 3;
+        if (px >= c.w || (c.fx[i] === 0 && c.under[i] === 0)) continue;
+        const keep = clamp((r - Math.hypot(px - mx, y - my)) / 3, 0, 1);
         c.fx[i] = (c.fx[i] as number) * keep;
         c.under[i] = (c.under[i] as number) * keep;
       }
@@ -134,17 +136,20 @@ const beam = (x: FxContext, a: V3, b: V3, w0: number, w1: number, k: number): vo
 
 /** How far ahead of the shield the bash's wave flies: out to just short of what the bash hits. */
 const BASH_FLIES = 84;
+/** How far to either side of her aim its light may stand: half the width of what it hits (2.2 tiles, 90 px). */
+const BASH_WIDE = 44;
 
 /**
  * The light a bash throws off the shield's face (`k` from 0, just struck, to 1, spent): a great
  * star and long beams bursting off it ahead and to all sides, a spearhead of light driven out in
  * front, and waves in the kite's own shape flying on ahead, growing as they go until they stand
- * taller than she does. Seen from behind it all blazes out round the figure.
+ * taller than she does. Toward the viewer they run down the screen ahead of her feet, clear of her
+ * face; seen from behind it all blazes out round the figure.
  */
 const bashLight =
   (k: number): Extra =>
   (x) => {
-    const { c, tipB, aura, hash } = x;
+    const { c, cam, tipB, aura, hash } = x;
     const fade = 1 - k * 0.7;
     const under = x.behind(tipB);
     for (let i = 0; i < 16 && k < 0.6; i++) {
@@ -152,16 +157,24 @@ const bashLight =
       const al = rad(i % 2 ? 36 : 66);
       const dir: V3 = [Math.cos(al), Math.sin(al) * Math.sin(phi), Math.sin(al) * Math.cos(phi)];
       const from = 12 + 34 * k;
-      // Longer up and down than out to the sides, to keep to the width of what the bash hits.
       const len = (i % 2 ? 54 : 36 + 22 * Math.abs(Math.sin(phi))) * (0.85 + 0.25 * hash(i, 153)) * (1 - 0.45 * k);
-      beam(x, add3(tipB, dir, from), add3(tipB, dir, from + len), 2, i % 2 ? 6 : 8, fade * (under ? 1.3 : 1));
+      const a = add3(tipB, dir, from);
+      const b = add3(tipB, dir, from + len);
+      // Cut short where it would stand out past the width of what the bash hits: out to her sides, or, side on, down the floor.
+      const [p, q] = [x.proj(a), x.proj(b)];
+      const over = cam.view === 'side' ? [p[1] - cam.ay, q[1] - cam.ay] : [Math.abs(p[0] - cam.ax), Math.abs(q[0] - cam.ax)];
+      const [near, far] = over as [number, number];
+      if (near >= BASH_WIDE) continue;
+      beam(x, a, far > BASH_WIDE ? lerp3(a, b, (BASH_WIDE - near) / (far - near)) : b, 2, i % 2 ? 6 : 8, fade * (under ? 1.3 : 1));
     }
-    if (k < 0.6) pierce(x, add3(tipB, [1, 0, 0], 32), [1, 0, 0], k, { len: 46, width: 50, rings: 1, skip: (px, py) => onHead(x, px, py) });
+    // Toward the viewer the spearhead is thrown farther, or its foreshortening would keep it on the shield.
+    const [out, len] = cam.view === 'front' ? [60, 110] : [32, 46];
+    if (k < 0.6) pierce(x, add3(tipB, [1, 0, 0], out), [1, 0, 0], k, { len, width: 50, rings: 1, skip: (px, py) => onHead(x, px, py) });
     for (const [lag, a] of [[0.56, 0.35], [0.28, 0.6], [0, 1]] as const) {
       const t = k - lag;
       if (t < 0) continue;
       const d = 8 + (BASH_FLIES - 8) * Math.pow(t, 0.85);
-      kiteWave(x, d, 1.45 + 0.016 * d, a * (1 - k * k * 0.6));
+      kiteWave(x, d, 1.45 + 0.016 * d, a * (1 - k * k * 0.6), t);
     }
     if (k < 0.7) starburst(c, x.proj(tipB), 2.8 * (1 - k * 0.8), aura.hot, aura.core, 1, under);
   };

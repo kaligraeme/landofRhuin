@@ -53,12 +53,12 @@ const SPIN_OPEN = 0.1;
  * Knight), fading toward its tail. `dirs` gives the blade's axis at each step from tail (0) to
  * head (1), `rOut` how far out its edge runs at the head, `thick` how wide it is at its belly.
  */
-function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOut: number, thick: number, alpha: number, behindZ: number, level = false): void {
+function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOut: number, thick: number, alpha: number, behindZ: number, level = false, way?: 1 | -1): void {
   const { c } = ctx;
   const n = dirs.length - 1;
   if (n < 1) return;
   // A level ring stays level; a blade's swing is turned to show its face.
-  if (!level) dirs = faceCamera(ctx, dirs);
+  if (!level) dirs = faceCamera(ctx, dirs, way);
   // A short sweep is a slim one: never wider than about half its length.
   let round = 0;
   for (let i = 1; i <= n; i++) round += Math.hypot(...ctx.cam.vec(sub3(dirs[i] as V3, dirs[i - 1] as V3)));
@@ -125,10 +125,10 @@ function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOu
  * viewer) into a sliver. As sprite artists do, open it up on screen: the arc runs from where the
  * blade started to where it ended as seen, round the grip at full reach, the way the swing turns on
  * screen (or, seen edge on so that it passes straight through the grip, over the top for a falling
- * cut and under for a rising one). Its depth runs from the start's to the end's, so the parts
- * behind him still go behind.
+ * cut and under for a rising one), or the `way` it is told, 1 clockwise and -1 against it. Its depth
+ * runs from the start's to the end's, so the parts behind him still go behind.
  */
-function faceCamera(ctx: PieceContext, dirs: V3[]): V3[] {
+function faceCamera(ctx: PieceContext, dirs: V3[], way?: 1 | -1): V3[] {
   const end = dirs[dirs.length - 1] as V3;
   const start = dirs[0] as V3;
   let nrm = cross3(start, end);
@@ -147,7 +147,9 @@ function faceCamera(ctx: PieceContext, dirs: V3[]): V3[] {
   const aS = Math.atan2(S[1], S[0]);
   let sweep = Math.atan2(Math.sin(Math.atan2(E[1], E[0]) - aS), Math.cos(Math.atan2(E[1], E[0]) - aS));
   const other = sweep - Math.sign(sweep || 1) * Math.PI * 2;
-  if (facing > 0.25 || Math.min(...rs) > rMax * 0.35) {
+  if (way) {
+    if (Math.sign(sweep) !== way) sweep = other;
+  } else if (facing > 0.25 || Math.min(...rs) > rMax * 0.35) {
     // It turns round the grip on screen: follow it.
     let turned = 0;
     for (let i = 1; i < seen.length; i++) {
@@ -342,7 +344,7 @@ export function paintFx(ctx: PieceContext, d: ChibiDesign, fx: ChibiFx, behindZ:
       dirs.push(weaponAxes(lerp(from, to, k), lerp(s.roll ?? pose.roll ?? 0, pose.roll ?? 0, k), lerp(s.yaw ?? pose.yaw ?? 0, pose.yaw ?? 0, k)).u);
     }
     const size = pose.big ?? 1;
-    crescent(ctx, d, w.o, dirs, r1 * size * (s.reach ?? SWING_REACH), (r1 - r0) * size * 1.2 * (s.width ?? 0.55), s.alpha ?? 1, behindZ);
+    crescent(ctx, d, w.o, dirs, r1 * size * (s.reach ?? SWING_REACH), (r1 - r0) * size * 1.2 * (s.width ?? 0.55), s.alpha ?? 1, behindZ, false, fx.way?.[cam.view]);
   }
 
   if (fx.smearB && off) {
@@ -358,7 +360,7 @@ export function paintFx(ctx: PieceContext, d: ChibiDesign, fx: ChibiFx, behindZ:
     }
     const [b0, b1] = off.reach;
     const size = pose.bigB ?? 1;
-    crescent(ctx, d, wB.o, dirs, b1 * size * (s.reach ?? SWING_REACH), (b1 - b0) * size * 1.2 * (s.width ?? 0.55), s.alpha ?? 1, behindZ);
+    crescent(ctx, d, wB.o, dirs, b1 * size * (s.reach ?? SWING_REACH), (b1 - b0) * size * 1.2 * (s.width ?? 0.55), s.alpha ?? 1, behindZ, false, fx.way?.[cam.view]);
   }
 
   if (fx.ring) {

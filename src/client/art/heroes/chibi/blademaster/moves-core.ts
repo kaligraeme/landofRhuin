@@ -516,8 +516,9 @@ export const crossMark =
         for (const { d, n } of strokes) {
           const t = (dx * d[0] + dy * d[1]) / half;
           if (Math.abs(t) >= 1) continue;
-          const w = Math.max(0.6, thick * Math.pow(1 - t * t, 1.15));
-          const q = (dx * n[0] + dy * n[1] - bow * (0.35 - t * t)) / w;
+          const across = dx * n[0] + dy * n[1] - bow * (0.35 - t * t);
+          if (Math.abs(across) > thick) continue;
+          const q = across / Math.max(0.6, thick * Math.pow(1 - t * t, 1.15));
           if (Math.abs(q) < Math.abs(best)) best = q;
         }
         if (Math.abs(best) > 1) continue;
@@ -552,9 +553,10 @@ export const quake =
       for (let px = Math.floor(C[0] - R) - 1; px <= C[0] + R + 1; px++) {
         const dx = px + 0.5 - C[0];
         const dz = (py + 0.5 - C[1]) / flat;
-        const rr = Math.hypot(dx, dz);
+        const r2 = dx * dx + dz * dz;
+        if (r2 > R * R || r2 < (R - band) ** 2) continue;
+        const rr = Math.sqrt(r2);
         const inset = R - rr;
-        if (inset < 0 || inset > band) continue;
         // On screen the ring's band is as thin as the floor is flat to the view: its hot edge keeps a pixel.
         const s = Math.hypot(dx, dz * flat) / Math.max(1, rr);
         const on = inset * s;

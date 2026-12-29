@@ -425,17 +425,17 @@ mirrored to face left), toward you and away from you. It draws the head, hair an
 with a closer camera, keeping the eyes, highlights and outlines crisp at the native pixel size.
 
 Each design sets its own colour ramps and `head.scale`. Attacks are drawn big on purpose: the hero
-lunges deep, the weapon swells up to a third larger on the frame that strikes (`big`, `bigB`), and
-the light behind it runs well past the steel. A cut leaves a crescent moon pointed at both ends
-(`smear`), a spin a broad band right round the hero (`ring`), and a thrust a spearhead of light with
-rings bursting round it (`pierce`). A swing that would be seen edge on is opened up toward you, so
-it reads as well facing up or down as from the side. On top of that the game draws each blow in the
-world (`renderer.ts`): a moon for a sweep, one that goes all the way round for a spin (every
-all-around combo hit, and skills marked `spin`), a lance of light for a thrust or a cutting dash.
-A sweep goes round the way the painted blade does, worked out from the poses (`swing.ts`).
-Those use the server's own attack dimensions, and the painted arcs stay within them, so however
-big a swing looks it never promises more than it hits. Other players' are fainter than yours.
-Editing the art leaves hit detection and skill timing unchanged.
+lunges deep, the weapon swells by a fifth to two fifths on the frames that strike (`big`, `bigB`)
+and settles again after, and the light behind it runs well past the steel. A cut leaves a crescent
+moon pointed at both ends (`smear`), a spin a broad band right round the hero (`ring`), and a thrust
+a spearhead of light with rings bursting round it (`pierce`). A swing that would be seen edge on is
+opened up toward you, so it reads as well facing up or down as from the side. On top of that the
+game draws each blow in the world (`renderer.ts`): a moon for a sweep, one that goes all the way
+round for a spin (every all-around combo hit, and skills marked `spin`), a lance of light for a
+thrust or a cutting dash. A sweep goes round the way the painted blade does, worked out from the
+poses (`swing.ts`). Those use the server's own attack dimensions, and the painted arcs stay within
+them, so however big a swing looks it never promises more than it hits. Other players' are fainter
+than yours. Editing the art leaves hit detection and skill timing unchanged.
 
 Each has the same sixteen clips, and the Tanks and the Duelists two more for the fourth and fifth
 hits of their combos (`clips.ts`). The server's act event names the skill used (`s`) and the hit of

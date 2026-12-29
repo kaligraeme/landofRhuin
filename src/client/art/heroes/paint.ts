@@ -57,14 +57,18 @@ export class Canvas implements Raster {
 
   /** Outlines the whole figure. */
   outline(c: RGB = INK): this {
+    const { w, h, data } = this;
+    // The clear pixels beside its own: found from the figure, a small part of the canvas.
     const add: number[] = [];
-    for (let y = 0; y < this.h; y++) {
-      for (let x = 0; x < this.w; x++) {
-        if (this.opaque(x, y)) continue;
-        if (this.opaque(x - 1, y) || this.opaque(x + 1, y) || this.opaque(x, y - 1) || this.opaque(x, y + 1)) add.push(x, y);
-      }
+    for (let i = 0; i < w * h; i++) {
+      if (data[i * 4 + 3] === 0) continue;
+      const x = i % w;
+      if (x > 0 && data[(i - 1) * 4 + 3] === 0) add.push(i - 1);
+      if (x < w - 1 && data[(i + 1) * 4 + 3] === 0) add.push(i + 1);
+      if (i >= w && data[(i - w) * 4 + 3] === 0) add.push(i - w);
+      if (i < w * (h - 1) && data[(i + w) * 4 + 3] === 0) add.push(i + w);
     }
-    for (let i = 0; i < add.length; i += 2) this.setPx(add[i] as number, add[i + 1] as number, c);
+    for (const i of add) this.setPx(i % w, Math.floor(i / w), c);
     return this;
   }
 
@@ -84,19 +88,19 @@ export class Canvas implements Raster {
 
   /** Blends the ground effects under the figure and the effects layer over it. */
   flatten(): Raster {
-    const d = this.data;
-    for (let i = 0; i < this.w * this.h; i++) {
-      const ua = this.under[i * 4 + 3] as number;
-      if (ua > 0 && (d[i * 4 + 3] as number) === 0) {
-        for (let k = 0; k < 3; k++) d[i * 4 + k] = this.under[i * 4 + k] as number;
-        d[i * 4 + 3] = ua * 255;
+    const { data: d, fx, under, w, h } = this;
+    for (let i = 0; i < w * h * 4; i += 4) {
+      const ua = under[i + 3] as number;
+      if (ua > 0 && d[i + 3] === 0) {
+        for (let k = 0; k < 3; k++) d[i + k] = under[i + k] as number;
+        d[i + 3] = ua * 255;
       }
-      const a = this.fx[i * 4 + 3] as number;
+      const a = fx[i + 3] as number;
       if (a <= 0) continue;
-      const da = (d[i * 4 + 3] as number) / 255;
+      const da = (d[i + 3] as number) / 255;
       const oa = a + da * (1 - a);
-      for (let k = 0; k < 3; k++) d[i * 4 + k] = ((this.fx[i * 4 + k] as number) * a + (d[i * 4 + k] as number) * da * (1 - a)) / oa;
-      d[i * 4 + 3] = oa * 255;
+      for (let k = 0; k < 3; k++) d[i + k] = ((fx[i + k] as number) * a + (d[i + k] as number) * da * (1 - a)) / oa;
+      d[i + 3] = oa * 255;
     }
     return { w: this.w, h: this.h, data: d };
   }
