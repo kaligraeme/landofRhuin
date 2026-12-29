@@ -197,9 +197,11 @@ export function shard(x: FxContext, at: V3, lean: V3, h: number, w: number, k: n
  * out from his middle over the floor, as seen in a view: where it starts on screen, which way it
  * runs and how long it is, and how much of a length along it shows there (`seen`; `at` is its start
  * in hero space, `u` its direction). Coming at the viewer or going away the lance is foreshortened
- * but the floor it strikes along is not, so there the line is drawn nearly as long as side on.
+ * but the floor it strikes along is not, so there the line is drawn nearly as long as side on, as
+ * far as the frame holds it. Seen at less than `least` of its length it turns toward where he aims,
+ * straight down the screen or up it.
  */
-export function thrustLine(p: ChibiPose, start: number, end: number): (x: FxContext) => { s: Vec; d: Vec; L: number; seen: number; at: V3; u: V3 } {
+export function thrustLine(p: ChibiPose, start: number, end: number, least = 0.6): (x: FxContext) => { s: Vec; d: Vec; L: number; seen: number; at: V3; u: V3 } {
   const w = solveRig(BUILD, p, W.grip2, W.haft).weapon;
   const u = norm3(w.u);
   // How far along the lance's line it is `r` out from his middle.
@@ -213,8 +215,16 @@ export function thrustLine(p: ChibiPose, start: number, end: number): (x: FxCont
   const full = out(end) - out(start);
   return (x) => {
     const v = x.cam.vec(u);
-    const seen = Math.max(0.35, Math.hypot(v[0], v[1]));
-    return { s: x.proj(at), d: [v[0] / seen, v[1] / seen], L: full * Math.max(seen, 0.84), seen, at, u };
+    const seen = Math.max(0.05, Math.hypot(v[0], v[1]));
+    const s = x.proj(at);
+    // Turned toward straight down the screen (or up it) the more end on it is seen, as the engine's `pierce` is.
+    const w = Math.min(1, seen / Math.max(1e-3, least));
+    const down = x.depth(add3(at, u)) >= x.depth(at) ? 1 : -1;
+    const to: Vec = [(v[0] / seen) * w, (v[1] / seen) * w + down * (1 - w)];
+    const l = Math.hypot(to[0], to[1]);
+    const d: Vec = [to[0] / l, to[1] / l];
+    const room = d[1] > 0 ? (x.c.h - 14 - s[1]) / d[1] : (14 - s[1]) / Math.min(-1e-3, d[1]);
+    return { s, d, L: Math.min(room, full * Math.max(seen, 0.84)), seen, at, u };
   };
 }
 
@@ -229,11 +239,12 @@ export function thrustLine(p: ChibiPose, start: number, end: number): (x: FxCont
 export const spearhead = (p: ChibiPose, k: number, start: number, end: number, width: number, rings = 2): ((x: FxContext) => void) => {
   const line = thrustLine(p, start, end);
   return (x) => {
-    const { L, seen, at, u } = line(x);
+    const { d, L, seen, at, u } = line(x);
     // `pierce` runs three quarters as far behind its point as it does ahead of it, at least 0.6 of its length on screen.
     const ahead = L / 1.75;
+    const mid = add3(at, x.cam.local([d[0] * 0.75 * ahead, -d[1] * 0.75 * ahead, 0]));
     const neck = x.proj(x.rig.neck)[1];
-    pierce(x, add3(at, u, (0.75 * ahead) / seen), u, k, { len: ahead / Math.max(0.6, seen), width: width * clamp(0.55 + 0.45 * seen, 0.75, 1), rings, skip: (px, py) => py < neck && x.c.opaque(px, py) });
+    pierce(x, mid, u, k, { len: ahead / Math.max(0.6, seen), width: width * clamp(0.55 + 0.45 * seen, 0.75, 1), rings, skip: (px, py) => py < neck && x.c.opaque(px, py) });
   };
 };
 
@@ -249,8 +260,10 @@ export const forceRings = (p: ChibiPose, k: number, start: number, end: number, 
     const { s, d, L, seen, at, u } = line(x);
     const under = x.behind(add3(at, u, 20));
     const squash = clamp(1.12 - seen, 0.24, 0.7);
+    // Smaller in step where the line is drawn short.
+    const fit = clamp((1.15 * L) / (end - start), 0.7, 1);
     for (const [t, size] of rings) {
-      const R = size * (0.8 + 0.55 * k);
+      const R = size * (0.8 + 0.55 * k) * fit;
       const o: Vec = [s[0] + d[0] * L * t, s[1] + d[1] * L * t];
       const n = Math.ceil(R * 9);
       for (let i = 0; i < n; i++) {

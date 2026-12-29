@@ -108,7 +108,7 @@ function claw(x: FxContext, along: readonly Vec[], from: number, to: number, k: 
 // forward, the lead hand sliding up the haft, a spearhead of light sheathing the lance's head and
 // running on past it.
 const A1_DRAW = pose(READY, { x: -11, y: 10, lean: -8, twist: 40, big: 1.1, head: headUp(-8, 4), look: -6, footF: [-16, 0, 5], footB: [8, -2, 5.4], handF: [-14, 20, 8], weapon: 86, yaw: -32, grip: -6, grip2: 14, wind: 0.3, lift: 0.1, sway: 0.2, phase: 0.1, face: 'grit', fx: { rune: 0.6 } });
-const A1_HIT = pose(READY, { x: 13, y: 12, lean: 28, twist: 4, head: headUp(28), look: -2, footF: [-15, 0, 5], footB: [27, 0, 5.8], handF: [10, 17, 5], weapon: 91, yaw: -26, big: 1.28, grip: -10, grip2: 26, wind: 1.2, phase: 0.3, face: 'shout', fx: { rune: 1, dust: 1 } });
+const A1_HIT = pose(READY, { x: 13, y: 12, lean: 28, twist: 4, head: headUp(28), look: -2, footF: [-15, 0, 5], footB: [27, 0, 5.8], handF: [10, 17, 5], weapon: 91, yaw: -18, big: 1.28, grip: -10, grip2: 26, wind: 1.2, phase: 0.3, face: 'shout', fx: { rune: 1, dust: 1 } });
 const A1_HOLD = pose(A1_HIT, { x: 14, y: 13, lean: 30, head: headUp(30), big: 1.2, wind: 1.3, lift: 0.15, phase: 0.45, face: 'grit' });
 /** The jab's streak: from the hands to just short of all it strikes. */
 const jab = (k: number): ((x: FxContext) => void) => spearhead(A1_HIT, k, 46, 150, 34);
@@ -262,7 +262,7 @@ const recoil = (a: ChibiPose, b: ChibiPose, over: Partial<ChibiPose>): ChibiPose
  * while the next one goes out.
  */
 const fang = (of: ChibiPose, start: number, end: number, bend: number, half: number, root = 0.3): ((k: number) => (x: FxContext) => void) => {
-  const line = thrustLine(of, start, end);
+  const line = thrustLine(of, start, end, 0);
   return (k) => (x) => {
     const { s, d, L, at, u } = line(x);
     const under = x.behind(add3(at, u, 40));
@@ -310,7 +310,7 @@ const atk4: ChibiPose[] = [
 // far ahead, the cape thrown up behind, held while the ridge runs out.
 const A5_SPRING = pose(READY, { x: -5, y: 14, lean: 16, twist: 24, head: headUp(16, 2), look: -4, footF: [-14, 0, 5.4], footB: [10, 0, 5.8], handF: [-9, 9, 12], weapon: -34, roll: 10, yaw: 0, big: 1.08, grip: -4, grip2: -20, wind: 0.2, lift: -0.4, phase: 0.1, face: 'grit', fx: { rune: 0.8, aura: 0.4, dust: 1 } });
 const A5_LEAP = pose(READY, { x: 4, y: -50, lean: -12, twist: 24, head: headUp(-12, 8), look: -8, footF: [-15, -52, 5.2], footB: [11, -61, 5.6], handF: [-9, -10, 14], handB: [14, 0, 8], weapon: -58, roll: 14, yaw: 0, big: 1.2, grip: -10, wind: 0.5, lift: 0.8, phase: 0.2, face: 'shout', fx: { rune: 1, aura: 0.7 } });
-const A5_STRIKE = pose(READY, { x: 15, y: 15, lean: 34, twist: 0, head: headUp(34, 2), look: -4, footF: [-15, 0, 5.4], footB: [27, 0, 6], handF: [7, 8, 6], weapon: 116, roll: 0, yaw: -24, big: 1.26, grip: 2, grip2: 16, wind: 1.1, lift: 0.45, phase: 0.35, face: 'shout', fx: { rune: 1, aura: 0.5, dust: 1 } });
+const A5_STRIKE = pose(READY, { x: 15, y: 15, lean: 34, twist: 0, head: headUp(34, 2), look: -4, footF: [-15, 0, 5.4], footB: [27, 0, 6], handF: [7, 8, 6], weapon: 116, roll: 0, yaw: -22, big: 1.26, grip: 2, grip2: 16, wind: 1.1, lift: 0.45, phase: 0.35, face: 'shout', fx: { rune: 1, aura: 0.5, dust: 1 } });
 
 /** Where the line of Wyrmfall's burst starts on the floor, the point the lance strikes, and where it ends, straight on, just short of all it hits. */
 const LINE_FROM: V3 = ((p: V3): V3 => [p[0], 0, p[2]])(alongOf(A5_STRIKE, 3));
@@ -338,7 +338,7 @@ const ridge =
     const under = x.behind(LINE_FROM);
     const reach = Math.min(1, run);
     const seen = Math.hypot(...x.cam.vec(norm3(LINE_FROM)));
-    const far = lerp3(LINE_FROM, LINE_TO, Math.max(seen, 0.74) / seen);
+    const far = lerp3(LINE_FROM, LINE_TO, Math.max(seen, 0.72) / seen);
     const along = (t: number): V3 => lerp3(LINE_FROM, far, t);
     // The glow it throws on the floor.
     for (let i = 0; i <= 8; i++) {

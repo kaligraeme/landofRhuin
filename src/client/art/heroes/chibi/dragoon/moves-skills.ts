@@ -208,9 +208,9 @@ const special: ChibiPose[] = [
 // toward the viewer its length and point still show; all his weight over the back foot. Then the
 // lunge drives the haft out through the lead hand nearly its whole length, the right hand sliding
 // back to the butt end, the body stretched out flat behind it over the longest stride he has.
-const Q_DRAW = pose(S, { x: -10, y: 11, lean: -6, twist: 38, head: headUp(-6, 4), look: -8, footF: [-18, 0, 5.2], footB: [7, -1, 5.6], handF: [-16, 14, 9], weapon: 82, yaw: -38, big: 1.1, grip: 14, grip2: 32, wind: 0.3, lift: 0.2, sway: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.3, dust: 0.4 } });
+const Q_DRAW = pose(S, { x: -10, y: 11, lean: -6, twist: 38, head: headUp(-6, 4), look: -8, footF: [-18, 0, 5.2], footB: [7, -1, 5.6], handF: [-16, 14, 9], weapon: 82, yaw: -30, big: 1.1, grip: 14, grip2: 32, wind: 0.3, lift: 0.2, sway: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.3, dust: 0.4 } });
 const Q_COIL = pose(Q_DRAW, { x: -12, y: 14, lean: -8, twist: 42, head: headUp(-8, 4), handF: [-17, 15, 9], weapon: 80, big: 1.15, wind: 0.35, lift: 0.4, phase: 0.1, fx: { rune: 1, aura: 0.7, wisps: 0.72 } });
-const Q_LUNGE = pose(S, { x: 18, y: 15, lean: 34, twist: 0, head: headUp(34), look: -2, footF: [-16, 0, 5], footB: [33, 0, 6], handF: [13, 13, 4], weapon: 85, yaw: -30, big: 1.32, grip: -24, grip2: 36, wind: 1.35, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.6, dust: 1, speed: 1 } });
+const Q_LUNGE = pose(S, { x: 18, y: 15, lean: 34, twist: 0, head: headUp(34), look: -2, footF: [-16, 0, 5], footB: [33, 0, 6], handF: [13, 13, 4], weapon: 85, yaw: -20, big: 1.32, grip: -24, grip2: 36, wind: 1.35, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.6, dust: 1, speed: 1 } });
 const Q_MID = pose(Q_LUNGE, { x: 10, y: 12, lean: 24, head: headUp(24), footB: [24, -2, 6], handF: [9, 13, 5], big: 1.25, grip: -12, grip2: 32, wind: 1, phase: 0.2, fx: { rune: 1, aura: 0.7, dust: 0.7, speed: 0.7 } });
 /** How far out the thrust runs: from his hands to as near all it strikes as the frame holds. */
 const Q_FROM = 34;
@@ -527,16 +527,14 @@ const COUCH: ChibiPose = pose(S, { x: 10, y: 6, lean: 31, twist: 14, head: headU
  * ship. White-hot along its leading edges, violet within, a dart of white light down its middle from
  * the lance's point to the apex, streaks of light streaming back along its faces. It lies under
  * him, so he and the lance stay clear; coming at the viewer or going away it is drawn nearly as
- * long (`thrustLine`), as far as the frame holds it.
+ * long (`thrustLine`).
  */
 const prow = (p: ChibiPose, k: number, spin: number, ahead = 214, wide = 50): ((x: FxContext) => void) => {
   const line = thrustLine(p, 4, ahead);
   return (x) => {
     const { c, aura } = x;
-    const { s, d, L: full, seen } = line(x);
+    const { s, d, L, seen } = line(x);
     const w = wide * clamp(0.7 + 0.3 * seen, 0.8, 1);
-    const room = d[1] > 0 ? (c.h - 6 - s[1]) / d[1] : (6 - s[1]) / Math.min(-1e-3, d[1]);
-    const L = Math.min(full, room);
     const A: Vec = [s[0] + d[0] * L, s[1] + d[1] * L];
     // All of it by how far behind the apex: its shoulders, the notch he rides in, the tails' ends.
     const shoulder = L * 0.74;
