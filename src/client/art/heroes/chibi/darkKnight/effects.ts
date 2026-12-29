@@ -45,14 +45,17 @@ export interface Tongue {
   wave?: number;
 }
 
-/** `f` from 0 to 1 worked out at `n` steps, to be read off between them: for curves asked for at every pixel. */
-function curve(n: number, f: (t: number) => number): (t: number) => number {
-  const at = Float64Array.from({ length: n + 2 }, (_, i) => f(Math.min(1, i / n)));
-  return (t) => {
-    const s = t * n;
-    const i = Math.floor(s);
-    return (at[i] as number) + ((at[i + 1] as number) - (at[i] as number)) * (s - i);
-  };
+/** `f` from 0 to 1 worked out at `n` steps (and one past the end), to be read off with `read`: for curves asked for at every pixel. */
+function curve(n: number, f: (t: number) => number): Float64Array {
+  const at = new Float64Array(n + 2);
+  for (let i = 0; i < at.length; i++) at[i] = f(Math.min(1, i / n));
+  return at;
+}
+
+function read(at: Float64Array, t: number): number {
+  const s = t * (at.length - 2);
+  const i = Math.floor(s);
+  return (at[i] as number) + ((at[i + 1] as number) - (at[i] as number)) * (s - i);
 }
 
 /** How far a tongue wavers from side to side. */
@@ -71,7 +74,6 @@ export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, u
     const ex = g.at[0] + Math.cos(rad(g.dir)) * g.len;
     const ey = g.at[1] + Math.sin(rad(g.dir)) * g.len;
     return {
-      aside,
       x0: Math.max(0, Math.floor(Math.min(g.at[0], ex) - aside)),
       x1: Math.min(c.w - 1, Math.ceil(Math.max(g.at[0], ex) + aside)),
       y0: Math.max(0, Math.floor(Math.min(g.at[1], ey) - aside)),
@@ -92,6 +94,7 @@ export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, u
     const bend = g.bend ?? 0;
     const wave = waver(g);
     const taper = g.taper ?? 1.45;
+    const reach = g.w + wave + 1.6;
     const steps = Math.ceil(g.len * 2);
     // A leaf: rounded at the root, broadest a fifth of the way along, drawn out to a point; and where its middle runs.
     const wide = curve(steps, (t) => g.w * (t < 0.2 ? 0.8 + 0.2 * Math.sin((t / 0.2) * (Math.PI / 2)) : Math.pow((1 - t) / 0.8, taper)));
@@ -102,17 +105,23 @@ export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, u
       let from = box.x0;
       let to = box.x1;
       if (Math.abs(uy) > 0.02) {
-        const p = (ry * ux - box.aside) / uy;
-        const q = (ry * ux + box.aside) / uy;
-        from = Math.max(from, Math.floor(g.at[0] + Math.min(p, q)) - 1);
-        to = Math.min(to, Math.ceil(g.at[0] + Math.max(p, q)) + 1);
+        const p = (ry * ux - Math.max(0, bend) - reach) / uy;
+        const q = (ry * ux - Math.min(0, bend) + reach) / uy;
+        from = Math.max(from, Math.floor(g.at[0] + Math.min(p, q) - 0.5));
+        to = Math.min(to, Math.ceil(g.at[0] + Math.max(p, q) - 0.5));
+      }
+      if (Math.abs(ux) > 0.02) {
+        const p = (-g.w - ry * uy) / ux;
+        const q = (g.len - ry * uy) / ux;
+        from = Math.max(from, Math.floor(g.at[0] + Math.min(p, q) - 0.5));
+        to = Math.min(to, Math.ceil(g.at[0] + Math.max(p, q) - 0.5));
       }
       for (let px = from; px <= to; px++) {
         const rx = px + 0.5 - g.at[0];
         const u = rx * ux + ry * uy;
         if (u < -g.w || u > g.len) continue;
         const v = -rx * uy + ry * ux;
-        const d = u < 0 ? g.w * 0.8 * Math.sqrt(1 - (u / g.w) ** 2) - Math.abs(v) : wide(u / g.len) - Math.abs(v - middle(u / g.len));
+        const d = u < 0 ? g.w * 0.8 * Math.sqrt(1 - (u / g.w) ** 2) - Math.abs(v) : read(wide, u / g.len) - Math.abs(v - read(middle, u / g.len));
         const i = (py - y0) * w + px - x0;
         if (d > (depth[i] as number)) depth[i] = d;
       }
@@ -265,9 +274,9 @@ export function moon(x: FxContext, m: Moon, under = true): void {
       const R = Math.sqrt(dx * dx + dy * dy) / rr;
       const edge = 0.9 + 0.1 * Math.sqrt(t);
       const deep = (edge - rr) * R;
-      const f = deep / Math.max(1, belly(t));
+      const f = deep / Math.max(1, read(belly, t));
       if (f < -0.085) continue;
-      const fade = fading(t);
+      const fade = read(fading, t);
       if (f < 0) {
         // A loose thread of light flung off outside it.
         if (f < -0.05 && f > -0.085 && shed < 0.6) c.glow(px, py, aura.hot, 0.85 * a * fade * (1 - shed), under);
