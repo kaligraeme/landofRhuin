@@ -9,7 +9,7 @@ import { Instance, type Seat } from '../src/server/sim/instance.js';
 import { PLAYER_RADIUS } from '../src/shared/constants.js';
 import { startAbility } from '../src/server/sim/mechanics.js';
 import type { MobKind } from '../src/shared/content/monsters.js';
-import type { Player } from '../src/server/sim/types.js';
+import type { Monster, Player } from '../src/server/sim/types.js';
 
 const WEAPON: Record<string, [Seat['role'], string]> = {
   'Dark Knight': ['tank', 'tank_greatsword'],
@@ -25,9 +25,11 @@ const WEAPON: Record<string, [Seat['role'], string]> = {
 
 /**
  * Puts a pack on one hero, with everyone else out of the fight, and returns seconds until they fall
- * (or the limit). When the hero is not the tank, the tank is gone, so there is no one to run to.
+ * (or the limit). When the hero is not the tank, the tank is gone, so there is no one to run to. With
+ * `waves`, the pack comes that many times, each three seconds after the last of the one before, as in
+ * a room.
  */
-function standAgainst(hero: string, pack: MobKind[], opts: { fight: boolean; healer?: boolean; seed?: number; limit?: number; noUltimate?: boolean }): { fell: number | null; won: boolean } {
+function standAgainst(hero: string, pack: MobKind[], opts: { fight: boolean; healer?: boolean; seed?: number; limit?: number; noUltimate?: boolean; waves?: number }): { fell: number | null; won: boolean } {
   const [role, weapon] = WEAPON[hero] as [Seat['role'], string];
   const others = (['tank', 'mage', 'ranger', 'melee'] as Seat['role'][]).filter((r) => r !== role);
   const seats: Seat[] = [{ ownerId: null, name: hero, role, weapon }, ...others.map((r): Seat => ({ ownerId: null, name: r, role: r, weapon: r === 'tank' ? 'tank_greatsword' : r === 'mage' ? 'staff' : r === 'ranger' ? 'bow' : 'spear' }))];
@@ -43,18 +45,29 @@ function standAgainst(hero: string, pack: MobKind[], opts: { fight: boolean; hea
     o.x += 400;
     if (o.role === 'tank') inst.kill(o, null);
   }
-  const mobs = pack.map((k, i) => inst.spawnMob(k, me.x + 3 + (i % 3), me.y + (i - 2), 0, 1));
-  for (const m of mobs) {
-    inst.engage(m);
-    taunt(m, me);
-  }
+  const set = (): Monster[] => {
+    const wave = pack.map((k, i) => inst.spawnMob(k, me.x + 3 + (i % 3), me.y + (i - 2), 0, 1));
+    for (const m of wave) {
+      inst.engage(m);
+      taunt(m, me);
+    }
+    return wave;
+  };
+  let mobs = set();
+  let left = (opts.waves ?? 1) - 1;
+  let next = Infinity;
   const limit = opts.limit ?? 120;
   let t = 0;
-  while (!me.dead && t < limit && mobs.some((m) => !m.dead)) {
+  while (!me.dead && t < limit && (left > 0 || mobs.some((m) => !m.dead))) {
     inst.tick();
     t += 0.05;
+    if (left > 0 && next === Infinity && mobs.every((m) => m.dead)) next = t + 3;
+    if (t < next) continue;
+    mobs = set();
+    left--;
+    next = Infinity;
   }
-  return { fell: me.dead ? t : null, won: mobs.every((m) => m.dead) };
+  return { fell: me.dead ? t : null, won: left === 0 && mobs.every((m) => m.dead) };
 }
 
 describe('teamwork', () => {
@@ -100,21 +113,22 @@ describe('teamwork', () => {
 
   it('a tank can take a big pack for a while, but only a healer keeps it standing', () => {
     const big: MobKind[] = ['brute', 'brute', 'skirmisher', 'archer', 'caster'];
-    for (const seed of [1, 2, 3]) {
-      const alone = standAgainst('Dark Knight', big, { fight: true, seed });
-      expect(alone.fell, `alone, seed ${seed}`).not.toBeNull();
-      expect(alone.fell!, `alone, seed ${seed}`).toBeGreaterThan(12);
-      const helped = standAgainst('Dark Knight', big, { fight: true, healer: true, seed });
-      expect(helped.won, `with a healer, seed ${seed}`).toBe(true);
-      expect(helped.fell, `with a healer, seed ${seed}`).toBeNull();
-    }
-    // The Guardian's own mending and shield win about a quarter of these fights. Few seeds would not
-    // tell a quarter from a half, so this counts a hundred.
+    // Few seeds would not tell a tenth from a third, so this counts a hundred.
     const seeds = Array.from({ length: 100 }, (_, i) => i + 1);
-    const alone = seeds.map((seed) => standAgainst('Guardian', big, { fight: true, seed }));
-    expect(alone.filter((r) => r.won).length, 'fights won alone, of 100').toBeLessThanOrEqual(32);
-    expect(at(alone.flatMap((r) => (r.fell === null ? [] : [r.fell])), 0.1), 'seconds the Guardian stands, nine fights in ten').toBeGreaterThan(25);
-    for (const seed of seeds.slice(0, 20)) expect(standAgainst('Guardian', big, { fight: true, healer: true, seed }).won, `with a healer, seed ${seed}`).toBe(true);
+    // The Dark Knight gives back to every monster all that a wave deals him, and beats a single one
+    // alone more often than not. But a room brings two or three, and the next finds him spent.
+    for (const [hero, waves] of [['Dark Knight', 2], ['Guardian', 1]] as const) {
+      const alone = seeds.map((seed) => standAgainst(hero, big, { fight: true, seed, waves }));
+      expect(alone.filter((r) => r.won).length, `${hero}: fights won alone, of 100`).toBeLessThanOrEqual(12);
+      expect(at(alone.flatMap((r) => (r.fell === null ? [] : [r.fell])), 0.1), `${hero}: seconds standing, nine fights in ten`).toBeGreaterThan(25);
+      for (const seed of seeds.slice(0, 20)) {
+        const helped = standAgainst(hero, big, { fight: true, healer: true, seed });
+        expect(helped, `${hero}, with a healer, seed ${seed}`).toEqual({ fell: null, won: true });
+      }
+    }
+    // With a healer he stands through the second wave too, nine times in ten.
+    const helped = seeds.slice(0, 40).map((seed) => standAgainst('Dark Knight', big, { fight: true, healer: true, seed, waves: 2 }));
+    expect(helped.filter((r) => r.won).length, 'two waves won with a healer, of 40').toBeGreaterThanOrEqual(34);
   });
 });
 

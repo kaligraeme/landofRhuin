@@ -18,7 +18,8 @@ export const SLIDECAST_WINDOW = 0.15;
 export const CHAIN_RESET = 1.2;
 /**
  * The Tanks' and Duelists' combos: the potency of the first hit, and how much more each hit after it
- * has. A combo climbs only on hits that land, and is lost this many seconds after the last one.
+ * has. A combo climbs only on hits that land, and is lost this many seconds after the last one, not
+ * counting those spent rooted in a wind-up (a parry).
  */
 export const COMBO_START = 150;
 export const COMBO_STEP = 50;

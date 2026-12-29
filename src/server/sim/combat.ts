@@ -476,8 +476,9 @@ export function chainStep(inst: Instance, p: Player): number {
  * Swings the next hit of the basic attack chain toward the player's aim. A form's chain keeps its
  * own rhythm whatever haste says (the Firebeast's claws are balanced on it); a weapon's hurries.
  * A chain moves on with every swing; a combo only when the swing lands on a foe, and it is held for
- * COMBO_HOLD seconds after the last that did, whatever else the player does meanwhile. Landing a
- * combo's last hit makes the weapon gleam.
+ * COMBO_HOLD seconds after the last that did, whatever else the player does meanwhile (those spent
+ * rooted in a wind-up do not count: Instance.updatePlayer). Landing a combo's last hit makes the
+ * weapon gleam.
  */
 export function basicAttack(inst: Instance, p: Player): void {
   const basic = basicChain(p);

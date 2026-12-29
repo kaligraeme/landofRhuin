@@ -11,7 +11,7 @@ import { surgeOf } from '../src/server/sim/aggro.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import { startAbility } from '../src/server/sim/mechanics.js';
 import type { Monster, Player } from '../src/server/sim/types.js';
-import { GLEAM_WINDOW } from '../src/shared/constants.js';
+import { COMBO_HOLD, GLEAM_WINDOW } from '../src/shared/constants.js';
 import { gleamed, SKILLS, WEAPONS, type Effect } from '../src/shared/content/classes.js';
 import type { AbilityDef, MobKind, Pattern } from '../src/shared/content/monsters.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
@@ -108,12 +108,12 @@ describe('the Tanks’ skills', () => {
   it('say their numbers in their tooltips', () => {
     const says: Record<string, string[]> = {
       parry: ['3s', 'only 10%', 'equal to everything the parry kept off you', `4.5 tiles`],
-      gravebreaker: ['0.6s', 'potency 300', '4.5 tiles', '1s'],
-      dreadLeap: ['8 tiles', 'potency 240', '3 tiles'],
+      gravebreaker: ['0.6s', 'potency 240', '4.5 tiles', '1s'],
+      dreadLeap: ['8 tiles', 'potency 180', '3 tiles'],
       deathless: ['5s', '50% more damage'],
       flash: ['6s', '8 tiles', '40%', '20% for a boss'],
-      dawnbreak: ['potency 280', '4.5 tiles', '1s stun'],
-      dawnglide: ['8 tiles', 'potency 230'],
+      dawnbreak: ['potency 230', '4.5 tiles', '1s stun'],
+      dawnglide: ['8 tiles', 'potency 180'],
       shieldsUp: ['5s', '8 tiles', '50% less damage'],
     };
     for (const [id, words] of Object.entries(says)) for (const w of words) expect(SKILLS[id]!.description, id).toContain(w);
@@ -200,6 +200,38 @@ describe('a wind-up the user is committed to', () => {
         f.inst.drainEvents();
         ticks(f, n - 1);
         expect(f.inst.drainEvents().filter((ev) => ev.e === 'act' && ev.i === f.p.id)).toEqual([]);
+      });
+
+      it('keeps their place in the combo waiting: its seconds stop for as long as they are rooted, and no longer', () => {
+        const f = fight(DK);
+        const step = (): number => f.inst.meSnap(f.p).chain;
+        const swing = (): void => {
+          f.p.attacking = true;
+          for (let i = 0; i < 40 && step() === was; i++) f.inst.tick();
+          f.p.attacking = false;
+        };
+        const was = step();
+        swing();
+        expect(step()).toBe(1);
+        run(f, 1);
+        const left = f.p.chainResetAt - f.inst.now;
+        use(f, skill.id);
+        ticks(f, n);
+        expect(f.p.cast).toBeNull();
+        expect(step()).toBe(1);
+        expect(f.p.chainResetAt - f.inst.now).toBeGreaterThan(left - 0.11);
+        expect(f.p.chainResetAt - f.inst.now).toBeLessThanOrEqual(left + 1e-6);
+        // Broken off, it has waited only for the time they were at it.
+        use(f, skill.id);
+        ticks(f, 4);
+        dodge(f.inst, f.p, 0, 1);
+        expect(f.p.chainResetAt - f.inst.now).toBeLessThanOrEqual(left + 1e-6);
+        run(f, COMBO_HOLD);
+        expect(step()).toBe(0);
+        // A place already lost does not come back.
+        use(f, skill.id);
+        ticks(f, n);
+        expect(step()).toBe(0);
       });
 
       it('is not broken by what throws the user about', () => {
@@ -521,7 +553,7 @@ describe('the parry', () => {
     expect(damageTo(f.inst.drainEvents(), f.foe.id)).toEqual([Math.round(8100 * 1.25)]);
   });
 
-  it('builds half as much aggro again as a blow of that size', () => {
+  it('builds three times the aggro of a blow of that size, for the three seconds he struck none', () => {
     const f = fight(DK);
     use(f, 'parry');
     blow(f, 2000);
@@ -530,7 +562,7 @@ describe('the parry', () => {
     f.foe.touched.add(f.p.id);
     f.foe.enmity.set(f.p.id, 0);
     f.inst.tick();
-    expect(f.foe.enmity.get(f.p.id)!).toBeCloseTo(1800 * 3 * 1.5 * surgeOf(1800), -2);
+    expect(f.foe.enmity.get(f.p.id)!).toBeCloseTo(1800 * 3 * 3 * surgeOf(1800), -2);
   });
 
   it('leaves no opening: an avoidable blow it catches adds no Vulnerability', () => {
@@ -883,5 +915,196 @@ describe('AI tanks', () => {
     run(f, 0.1);
     const evs = f.inst.drainEvents();
     expect(f.foes.map((m) => evs.filter((ev) => ev.e === 'dmg' && ev.t === m.id && ev.n === 'Parry').length)).toEqual([0, 1, 1]);
+  });
+
+  /**
+   * An AI tank against foes that fight back, moment by moment: `each` sees it before every tick, and
+   * what it has just begun to use comes back with the time of it. Its health is as the test leaves it.
+   */
+  function watch(f: Fight, seconds: number, each: (t: number) => void = () => {}): { id: string; at: number }[] {
+    const start = f.inst.now;
+    const used: { id: string; at: number }[] = [];
+    f.p.botControlled = true;
+    for (let i = 0; i < seconds * 20; i++) {
+      each(f.inst.now - start);
+      f.inst.tick();
+      for (const ev of f.inst.drainEvents()) if (ev.e === 'act' && ev.i === f.p.id && ev.k === 'sk' && ev.s) used.push({ id: ev.s, at: f.inst.now - start });
+    }
+    return used;
+  }
+  /** Has the foes fight: they swing and walk, and are on the tank, who has a firm hold of them. */
+  function rouse(f: Fight, held = 1e6): void {
+    for (const m of f.foes) {
+      Object.assign(m, { autoNext: 0, speed: 4, targetId: f.p.id });
+      m.touched.add(f.p.id);
+      m.enmity.set(f.p.id, held);
+    }
+  }
+  const PACK = [{ x: 2 }, { x: 2.5, y: 2 }, { x: 2.5, y: -2 }, { x: 3.5, y: 1 }];
+  const buster = ability({ kind: 'tankbuster', radius: 3 }, { cast: 5, potency: 4800 });
+
+  it('a Dark Knight keeps his parry for the tank-buster on him, begins it late, and catches it', () => {
+    const f = fight(DK, [{ x: 3.5, kind: 'boss' }]);
+    rouse(f);
+    startAbility(f.inst, f.foe, buster);
+    const land = [...f.inst.telegraphs.values()].find((t) => t.style === 'buster')!.end - f.inst.now;
+    let before = 0;
+    let after = 0;
+    const used = watch(f, land + 0.2, (t) => {
+      if (t < land - 0.1) before = f.p.hp;
+      after = f.p.hp;
+    });
+    const parry = used.filter((u) => u.id === 'parry');
+    expect(parry).toHaveLength(1);
+    expect(parry[0]!.at).toBeGreaterThan(land - 3);
+    expect(parry[0]!.at).toBeLessThan(land - 0.3);
+    // A tenth of a blow that takes a third of a tank's health.
+    expect(before - after).toBeLessThan(f.p.maxHp * 0.06);
+    expect(used.map((u) => u.id)).not.toContain('deathless');
+  });
+
+  it('he knows the boss’s pattern, and does not parry its blows just before its tank-buster', () => {
+    for (const next of ['buster', 'cleave'] as const) {
+      const f = fight(DK, [{ x: 3.5, kind: 'boss' }]);
+      rouse(f);
+      const cleave = ability({ kind: 'cleave', radius: 6, angle: Math.PI / 2 }, { id: 'cleave', cast: 5 });
+      f.foe.boss = { ...f.foe.boss!, abilities: { buster: { ...buster, id: 'buster' }, cleave }, phases: [{ ...f.foe.boss!.phases[0]!, intro: undefined, steps: [{ use: [next], gap: 60 }] }] };
+      Object.assign(f.foe, { phase: 0, step: 0, inIntro: false, nextStepAt: f.inst.now + 3 });
+      const used = watch(f, 5);
+      // Its first blows land at once: with nothing heavy to come they are worth a parry, but the
+      // buster would land seconds after it, with the next parry far off.
+      expect(used.some((u) => u.id === 'parry'), next).toBe(next === 'cleave');
+    }
+  });
+
+  it('he never roots himself while a spread or a stack wants him to move', () => {
+    for (const kind of ['spread', 'stack'] as const) {
+      const f = fight(DK, PACK);
+      rouse(f);
+      // One whose cast his stun does not break off.
+      f.foes[3]!.stunImmune = true;
+      startAbility(f.inst, f.foes[3]!, ability({ kind, radius: 4 }, { cast: 4 }));
+      const marker = [...f.inst.telegraphs.values()].filter((t) => t.style === kind);
+      expect(marker.length, kind).toBeGreaterThan(0);
+      const land = Math.max(...marker.map((t) => t.end)) - f.inst.now;
+      f.p.hp = f.p.maxHp = 1e6;
+      const used = watch(f, 12);
+      const parry = used.find((u) => u.id === 'parry');
+      expect(parry, kind).toBeDefined();
+      // Not until it has landed; a leap has to be over in good time to get there.
+      expect(used.filter((u) => u.at < land - 0.05 && (u.id === 'parry' || (u.id === 'gravebreaker' && u.at + 0.6 > land - 1))), kind).toEqual([]);
+    }
+  });
+
+  it('keep Deathless and Shield’s Up! for real danger: not to open a fight, nor because they gleam', () => {
+    for (const [weapon, guard] of [[DK, 'deathless'], [GUARDIAN, 'shieldsUp']] as const) {
+      const fresh = fight(weapon, PACK);
+      rouse(fresh);
+      const opening = watch(fresh, 8, () => {
+        gleam(fresh);
+        fresh.p.hp = Math.max(fresh.p.hp, fresh.p.maxHp * 0.7);
+      });
+      expect(opening.map((u) => u.id), weapon).not.toContain(guard);
+      // Nearly down with all of them on it, and nothing else left: at once.
+      const falling = fight(weapon, PACK);
+      rouse(falling);
+      falling.p.hp = falling.p.maxHp * 0.3;
+      for (const id of falling.p.hotbar) if (id !== guard) falling.p.cooldowns.set(id, 1e9);
+      expect(watch(falling, 0.5).map((u) => u.id), weapon).toEqual([guard]);
+    }
+  });
+
+  it('a Guardian meets a tank-buster with Shield’s Up!, late enough that most of it is still to come', () => {
+    const f = fight(GUARDIAN, [{ x: 3.5, kind: 'boss' }]);
+    rouse(f);
+    startAbility(f.inst, f.foe, buster);
+    const land = [...f.inst.telegraphs.values()].find((t) => t.style === 'buster')!.end - f.inst.now;
+    const struck: number[] = [];
+    f.p.botControlled = true;
+    const used: number[] = [];
+    for (let i = 0; i < (land + 0.2) * 20; i++) {
+      f.inst.tick();
+      for (const ev of f.inst.drainEvents()) {
+        if (ev.e === 'dmg' && ev.t === f.p.id && ev.n === 'Test') struck.push(ev.v);
+        if (ev.e === 'act' && ev.i === f.p.id && ev.s === 'shieldsUp') used.push(i * 0.05);
+      }
+    }
+    expect(struck).toEqual([]);
+    expect(used).toHaveLength(1);
+    expect(used[0]!).toBeGreaterThan(land - 1.6);
+  });
+
+  it('and raises it over friends whom a blow at the whole party would fell', () => {
+    for (const health of [1, 0.25]) {
+      const f = fight(GUARDIAN, [{ x: 3.5, kind: 'boss' }]);
+      rouse(f);
+      startAbility(f.inst, f.foe, ability({ kind: 'raidwide' }, { cast: 4, potency: 1500 }));
+      // They keep close to it.
+      const used = watch(f, 3.9, () => f.others.forEach((o, i) => Object.assign(o, { x: f.p.x - 2, y: f.p.y - 2 + i * 2, hp: o.maxHp * health })));
+      expect(used.some((u) => u.id === 'shieldsUp'), `the others at ${health * 100}%`).toBe(health < 1);
+    }
+  });
+
+  it('get to a foe winding up a spell and break it off, with the gap-closer when it is too far to walk', () => {
+    for (const [weapon, closer, stun] of [[DK, 'dreadLeap', 'gravebreaker'], [GUARDIAN, 'dawnglide', 'dawnbreak']] as const) {
+      for (const x of [4, 11]) {
+        const f = fight(weapon, [{ x: 2 }, { x, y: 1, kind: 'caster' }]);
+        rouse(f);
+        const caster = f.foes[1]!;
+        caster.speed = 0;
+        const spell = ability({ kind: 'bolt' }, { name: 'Spell', cast: 3.5, interruptible: true });
+        caster.cast = { ability: spell, name: spell.name, start: f.inst.now, end: startAbility(f.inst, caster, spell), telegraphs: [], targetId: f.p.id };
+        // The Luminaire would break it off as well.
+        f.p.cooldowns.set('luminaire', 1e9);
+        // It takes a moment to see it.
+        run(f, 0.7);
+        let left = 9;
+        const used = watch(f, 2.7, () => void (left = caster.cast?.name === 'Spell' ? caster.cast.end - f.inst.now : left)).map((u) => u.id);
+        const label = `${weapon}, ${x} tiles: ${used.join(', ')}; broken off with ${left.toFixed(2)}s to go`;
+        expect(left, label).toBeGreaterThan(0.2);
+        expect(used, label).toContain(stun);
+        if (x > 9) expect(used.indexOf(closer), label).toBe(used.indexOf(stun) - 1);
+      }
+    }
+  });
+
+  it('go after a loose monster with their gap-closer, and it is theirs when they get there', () => {
+    for (const [weapon, closer] of [[DK, 'dreadLeap'], [GUARDIAN, 'dawnglide']] as const) {
+      const f = fight(weapon, [{ x: 2 }, { x: -9 }]);
+      rouse(f);
+      const [, loose] = f.foes as [Monster, Monster];
+      Object.assign(loose, { targetId: f.others[1]!.id, speed: 0 });
+      loose.enmity.clear();
+      loose.touched.clear();
+      loose.enmity.set(f.others[1]!.id, 3000);
+      // Its shout is spent.
+      f.p.cooldowns.set('challenge', 1e9);
+      const used = watch(f, 1.2).map((u) => u.id);
+      expect(used, weapon).toContain(closer);
+      expect(loose.targetId, weapon).toBe(f.p.id);
+    }
+  });
+
+  it('a Guardian blinds a pack, or a boss, early in the fight', () => {
+    for (const foes of [PACK, [{ x: 3.5, kind: 'boss' as const }]]) {
+      const f = fight(GUARDIAN, foes);
+      rouse(f);
+      const flash = watch(f, 5).find((u) => u.id === 'flash');
+      expect(flash, `${foes.length} foes`).toBeDefined();
+      expect(flash!.at, `${foes.length} foes`).toBeLessThan(3);
+    }
+  });
+
+  it('do not spend the skills that take hold of a wave on the last of the one before', () => {
+    for (const weapon of [DK, GUARDIAN]) {
+      const [, q, e] = WEAPONS[weapon]!.skills;
+      for (const hp of [6000, 1e9]) {
+        const f = fight(weapon);
+        rouse(f);
+        const used = watch(f, 3, () => void (f.foe.hp = hp)).map((u) => u.id);
+        const grabs = used.filter((id) => id === q || id === e);
+        expect(grabs.length > 0, `${weapon}, ${hp} health left: ${used.join(', ')}`).toBe(hp > 1e6);
+      }
+    }
   });
 });

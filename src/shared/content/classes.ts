@@ -254,15 +254,15 @@ const tgBasic = combo('tank_greatsword', 350, [
 ]);
 const tgSkills: WeaponDef['skills'] = [
   def({
-    id: 'parry', name: 'Parry', glyph: '⟋', hue: 215, slot: 'special', cooldown: 12, windup: 3, commit: true, liveAim: true, during: [{ status: 'parry' }], aggro: 1.5, delivery: sweep(4.5, 180), description: 'Plant your feet and parry for 3s: you take only 10% of all damage. Then a great slash over your shoulder, toward your aim as it is by then: every foe in a wide sweep 4.5 tiles ahead takes damage equal to everything the parry kept off you, each of them all of it. A dodge roll breaks the parry off, and the slash is lost.', effects: [{ kind: 'reprisal', pct: 1 }],
+    id: 'parry', name: 'Parry', glyph: '⟋', hue: 215, slot: 'special', cooldown: 16, windup: 3, commit: true, liveAim: true, during: [{ status: 'parry' }], aggro: 3, delivery: sweep(4.5, 180), description: 'Plant your feet and parry for 3s: you take only 10% of all damage. Then a great slash over your shoulder, toward your aim as it is by then: every foe in a wide sweep 4.5 tiles ahead takes damage equal to everything the parry kept off you, each of them all of it. A dodge roll breaks the parry off, and the slash is lost.', effects: [{ kind: 'reprisal', pct: 1 }],
     gleam: { plate: 'BREAK', text: 'The slash also stuns every foe it strikes for 1.5s, and builds a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }, { kind: 'stagger', amount: 15 }] },
   }),
   def({
-    id: 'gravebreaker', name: 'Gravebreaker', glyph: '⇓', hue: 285, slot: 'q', cooldown: 9, windup: 0.6, commit: true, during: [{ status: 'aloft' }], aloft: 3, aggro: 3, delivery: { kind: 'self', radius: 4.5 }, description: 'Leap high into the air, where nothing can touch you, and come down blade first 0.6s later: potency 300 to every foe within 4.5 tiles, and they are thrown into the air, helpless, for 1s. Builds a great deal of aggro.', effects: [dmg(300), { kind: 'knockup', duration: 1 }, { kind: 'stagger', amount: 20 }],
+    id: 'gravebreaker', name: 'Gravebreaker', glyph: '⇓', hue: 285, slot: 'q', cooldown: 8, windup: 0.6, commit: true, during: [{ status: 'aloft' }], aloft: 3, aggro: 4, delivery: { kind: 'self', radius: 4.5 }, description: 'Leap high into the air, where nothing can touch you, and come down blade first 0.6s later: potency 240 to every foe within 4.5 tiles, and they are thrown into the air, helpless, for 1s. Builds a great deal of aggro.', effects: [dmg(240), { kind: 'knockup', duration: 1 }, { kind: 'stagger', amount: 20 }],
     gleam: { plate: 'GATHER', text: 'Reaches 7 tiles instead of 4.5 and drags the foes it lifts up to 5 tiles toward you.', delivery: { kind: 'self', radius: 7 }, effects: [{ kind: 'pull', distance: 5 }] },
   }),
   def({
-    id: 'dreadLeap', name: 'Dread Leap', glyph: '⤵', hue: 265, slot: 'e', cooldown: 8, iframes: 0.3, aggro: 1.5, delivery: { kind: 'leap', range: 8, radius: 3 }, description: 'Leap up to 8 tiles to your aim and crash down among your foes: potency 240 to everything within 3 tiles of where you land, and a great deal of aggro.', effects: [dmg(240), { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 10 }],
+    id: 'dreadLeap', name: 'Dread Leap', glyph: '⤵', hue: 265, slot: 'e', cooldown: 7, iframes: 0.3, aggro: 3, delivery: { kind: 'leap', range: 8, radius: 3 }, description: 'Leap up to 8 tiles to your aim and crash down among your foes: potency 180 to everything within 3 tiles of where you land, and a great deal of aggro.', effects: [dmg(180), { kind: 'aggro', amount: 4000 }, { kind: 'stagger', amount: 10 }],
     gleam: { plate: 'STUN', text: 'Stuns the foes where you land for 1.5s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({
@@ -282,15 +282,15 @@ const ssBasic = combo('sword_shield', 48, [
 ]);
 const ssSkills: WeaponDef['skills'] = [
   def({
-    id: 'flash', name: 'Flash', glyph: '✧', hue: 52, slot: 'special', cooldown: 12, delivery: { kind: 'self', radius: 8, sight: true }, description: 'Raise your blade in a blaze of blinding light. For 6s every foe in sight within 8 tiles is slowed, and 40% of the blows and shots it aims miss (20% for a boss). It draws those in the fight to you.', effects: [{ kind: 'status', status: 'slow', duration: 6, to: 'hit' }, { kind: 'status', status: 'blinded', duration: 6, to: 'hit' }, { kind: 'aggro', amount: 2500 }],
+    id: 'flash', name: 'Flash', glyph: '✧', hue: 52, slot: 'special', cooldown: 10, delivery: { kind: 'self', radius: 8, sight: true }, description: 'Raise your blade in a blaze of blinding light. For 6s every foe in sight within 8 tiles is slowed, and 40% of the blows and shots it aims miss (20% for a boss). It draws those in the fight to you.', effects: [{ kind: 'status', status: 'slow', duration: 6, to: 'hit' }, { kind: 'status', status: 'blinded', duration: 6, to: 'hit' }, { kind: 'aggro', amount: 2500 }],
     gleam: { plate: 'DAZZLE', text: 'Dazzles them too, bosses as well: they deal 10% less damage for 6s.', effects: [{ kind: 'status', status: 'dazzled', duration: 6, to: 'hit' }] },
   }),
   def({
-    id: 'dawnbreak', name: 'Dawnbreak', glyph: '✹', hue: 45, slot: 'q', cooldown: 9, aggro: 3, delivery: { kind: 'self', radius: 4.5 }, description: 'Drive your sword into the ground and light bursts out around you: potency 280 to every foe within 4.5 tiles and a 1s stun. Builds a great deal of aggro.', effects: [dmg(280), { kind: 'stun', duration: 1 }, { kind: 'stagger', amount: 20 }],
+    id: 'dawnbreak', name: 'Dawnbreak', glyph: '✹', hue: 45, slot: 'q', cooldown: 8, aggro: 4, delivery: { kind: 'self', radius: 4.5 }, description: 'Drive your sword into the ground and light bursts out around you: potency 230 to every foe within 4.5 tiles and a 1s stun. Builds a great deal of aggro.', effects: [dmg(230), { kind: 'stun', duration: 1 }, { kind: 'stagger', amount: 20 }],
     gleam: { plate: 'STUN', text: 'The stun lasts 2s instead of 1s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 2 }] },
   }),
   def({
-    id: 'dawnglide', name: 'Dawnglide', glyph: '⇝', hue: 48, slot: 'e', cooldown: 8, iframes: 0.25, aggro: 1.5, delivery: { kind: 'dash', distance: 8, width: 2.4 }, description: 'Glide 8 tiles on a wake of light, through every foe in your path: potency 230 to each, and a great deal of aggro.', effects: [dmg(230), { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 10 }],
+    id: 'dawnglide', name: 'Dawnglide', glyph: '⇝', hue: 48, slot: 'e', cooldown: 7, iframes: 0.25, aggro: 3, delivery: { kind: 'dash', distance: 8, width: 2.4 }, description: 'Glide 8 tiles on a wake of light, through every foe in your path: potency 180 to each, and a great deal of aggro.', effects: [dmg(180), { kind: 'aggro', amount: 4000 }, { kind: 'stagger', amount: 10 }],
     gleam: { plate: 'SHIELD', text: `Everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles gains a barrier of 6% of their max HP.`, effects: [{ kind: 'barrier', pct: 0.06, to: 'allies' }] },
   }),
   def({

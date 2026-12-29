@@ -612,6 +612,8 @@ export class Instance {
     }
 
     if (p.cast) {
+      // Rooted, a hero cannot swing: their place in the combo waits for them.
+      if (committedTo(p) && p.chainResetAt >= this.now - dt) p.chainResetAt += dt;
       const moved = !committedTo(p) && dist(p, p.cast) > 0.2;
       if (isStunned(p) || (moved && p.cast.end - this.now > SLIDECAST_WINDOW)) {
         endCast(p);

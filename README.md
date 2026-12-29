@@ -110,7 +110,8 @@ The Sage's Staff is the party's healer. An AI companion filling the Mage slot is
 AI companions play any of their role's heroes. A party without a Staff gets the *Ward of Rhuin*: 15% less damage taken and a slow heal in combat.
 
 In AI-only test runs, Duelists deal about 1,600 damage per second (the Flame Warden nearly 2,000),
-Rangers about 1,100, Mages about 700 and Tanks 550 (Guardian) to 750 (Dark Knight).
+Rangers about 1,100, Mages about 700 and Tanks 600 (Guardian) to 800 (Dark Knight, a fifth of it with
+the slashes of his Parry).
 
 ### The Tanks' skills
 
@@ -119,22 +120,24 @@ its job, and each Tank does it differently:
 
 | Key | Its job | Dark Knight | Guardian |
 | --- | --- | --- | --- |
-| **Q** | Attack and crowd control | **Gravebreaker**: 0.6s high in the air, where nothing can touch you, then potency 300 to every foe within 4.5 tiles, thrown into the air and helpless for 1s | **Dawnbreak**: potency 280 to every foe within 4.5 tiles and a 1s stun, at once |
+| **Q** | Attack and crowd control | **Gravebreaker**: 0.6s high in the air, where nothing can touch you, then potency 240 to every foe within 4.5 tiles, thrown into the air and helpless for 1s | **Dawnbreak**: potency 230 to every foe within 4.5 tiles and a 1s stun, at once |
 | **Right mouse** | Blunt the monsters' attack | **Parry**: for 3s you stand your ground and take only 10% of all damage. Then a slash over your shoulder, in a half circle 4.5 tiles ahead, deals everything the parry absorbed to each foe it strikes | **Flash**: for 6s every foe in sight within 8 tiles is slowed and misses 40% of the blows and shots it aims (a boss 20%) |
-| **E** | Close the gap | **Dread Leap**: up to 8 tiles to your aim, potency 240 to every foe within 3 tiles of where you land | **Dawnglide**: 8 tiles straight through your foes, potency 230 to each |
+| **E** | Close the gap | **Dread Leap**: up to 8 tiles to your aim, potency 180 to every foe within 3 tiles of where you land | **Dawnglide**: 8 tiles straight through your foes, potency 180 to each |
 | **R** | Five seconds nothing can hurt you | **Deathless**: and your attacks deal 50% more damage | **Shield's Up!**: and every ally within 8 tiles takes 50% less damage |
 
-- **A parry is a promise.** You are rooted until it ends, and every other skill waits. A dodge roll
-  breaks it off, but then the slash is lost. The slash goes where you aim *when it falls*, not when
-  you raised your guard, and what it absorbed does not wear off or get shared out: five foes in the
-  arc each take all of it. The guard burns hotter and the bar over your hotbar counts up as it
-  absorbs. Raise it for a tank-buster or a whole pack; a parry nobody strikes gives back nothing.
-- **Bosses are not thrown or stunned.** A knock-up builds their stagger instead, as a stun does.
+- **A parry is a promise.** You are rooted until it ends, and every other skill waits, though your
+  place in the combo does too. A dodge roll breaks it off, but then the slash is lost. The slash goes
+  where you aim *when it falls*, not when you raised your guard, and what it absorbed is not shared
+  out: five foes in the arc each take *all* of it. The guard burns hotter and the bar over your hotbar
+  counts up as it absorbs. Raise it for a tank-buster or a whole pack; a parry nobody strikes gives
+  back nothing.
+- **Foes in the air can do nothing**, and lose whatever they were casting. Bosses cannot be thrown,
+  nor stunned: a knock-up or a stun builds their stagger instead.
 - **A blinded monster misses only what it aims at someone**: swings, cleaves, shots, bolts and
   tank-busters. The markers on the ground, raid-wide damage and the party's shared marks never miss.
+  What misses shows as **Miss**.
 - **Shield's Up! moves with the Guardian.** Allies are covered while they stand within the dome, and
-  not a moment after they leave it. It does not cover those who are out of reach when it goes up
-  until they come in.
+  not a moment after they leave it, wherever they were when it went up.
 - **Deathless and Shield's Up! stop monsters from hurting you, not from moving you**: a knockback
   still throws you. Both dim and flicker in their last second.
 - **Neither Tank heals themselves** any more, beyond the Elixir. In a long fight they need the healer.
@@ -161,8 +164,8 @@ The numbers in brackets are tiles, measured from the hero's centre.
 
 - **Only a hit that lands moves the combo on.** If a swing strikes nothing, the next one is the same
   hit again, so a miss costs time but not your place.
-- **Your place is held for 3 seconds** after the last combo hit that landed, whatever else you do:
-  use a skill, dodge out of a telegraph, step to the next foe, then go on from where you were. After
+- **Your place is held for 3 seconds** after the last combo hit that landed, whatever else you do
+  (the seconds you spend rooted in a Parry do not count): use a skill, dodge out of a telegraph, step to the next foe, then go on from where you were. After
   that the combo starts over.
 - **The left-click slot shows the hit that comes next**, a pip for each hit landed on the way to it,
   and a line that runs down as the 3 seconds do.
@@ -182,8 +185,8 @@ where it goes. Every one of the four does something different with it:
 
 | Hero | Special (RMB) | Q | E | R |
 | --- | --- | --- | --- | --- |
-| Dark Knight | Parry · **BREAK**: the slash also stuns for 1.5s and builds a boss's stagger | Gravebreaker · **GATHER**: reaches 7 tiles instead of 4.5 and drags in the foes it lifts | Dread Leap · **STUN**: 1.5s where you land | Deathless · **POWER**: 75% more damage instead of 50% |
-| Guardian | Flash · **DAZZLE**: foes in the light, bosses too, also deal 10% less damage | Dawnbreak · **STUN**: 2s instead of 1s | Dawnglide · **SHIELD**: a barrier of 6% of their health for the rest of the party | Shield's Up! · **HEAL**: heals the rest of the party for 10% as it goes up |
+| Dark Knight | Parry · **BREAK**: the slash stuns every foe it strikes for 1.5s and builds a boss's stagger | Gravebreaker · **GATHER**: reaches 7 tiles instead of 4.5 and drags the foes it lifts toward you | Dread Leap · **STUN**: 1.5s where you land | Deathless · **POWER**: 75% more damage instead of 50% |
+| Guardian | Flash · **DAZZLE**: foes in the light, bosses too, deal 10% less damage for 6s | Dawnbreak · **STUN**: 2s instead of 1s | Dawnglide · **SHIELD**: a barrier of 6% of their health for the rest of the party | Shield's Up! · **HEAL**: heals the rest of the party for 10% |
 | Dragoon | Sweeping Strike · **SHIELD**: a barrier of 12% of your health | Piercing Thrust · **POWER**: potency 500 instead of 320 | Vault Strike · **STUN**: 1.5s where you land | Whirling Lance · **GATHER**: reaches 6 tiles instead of 3.8 and draws foes in |
 | Blademaster | Rising Slash · **STUN**: 2s instead of 0.8s | Whirlwind · **LIFE**: heals for 20% of the damage | Blademaster's Lunge · **COMBO**: the combo goes on from its third hit | Executioner · **POWER**: potency 650 instead of 460, with no wind-up |
 | Flame Warden | Blazing Crescent · **WIDE**: twice as wide, and every foe it cuts burns for 9s | Flashfire · **SLIP**: sheds 40% of your aggro on the foes you dash through | Inferno Burst · **POWER**: potency 430 instead of 290 | Kindle · **SHARE**: the rest of the party gets it too, for 3s |
@@ -196,7 +199,7 @@ where it goes. Every one of the four does something different with it:
 - **An attack that would strike nobody keeps it**, just as a miss keeps your place in the combo, so
   dashing or vaulting out of trouble never wastes a Gleam. (Blazing Crescent flies off to find its
   foes, so it takes the Gleam as it is flung.)
-- **It never pays to wait before you defend yourself.** Parry, Deathless and Shield's Up!
+- **It never pays to wait before you defend yourself.** Parry, Flash, Deathless and Shield's Up!
   protect you by exactly as much with a Gleam as without: what it adds goes to your party, or against
   the foes. A Gleam is spent when you press the skill, so it is safe through the 3s of a Parry.
 - **Another fifth hit** while your weapon gleams only starts the 4 seconds again. Ultimates, role
@@ -206,9 +209,10 @@ To pay for the bonuses, most of the Duelists' damaging skills are a little weake
 they were (Piercing Thrust 320 where it was 360, Executioner 460 where it was 520). AI companions use the Gleam
 too: they hold a skill back when the next swing is the fifth, and spend it where it does the most.
 Monsters have 5% more health and damage than before it, and bosses' stagger bars are a tenth longer
-(`MONSTER_HEALTH`, `MONSTER_DAMAGE`): in the same 384 test dungeons AI parties take as long as they did
-(773 seconds against 766) and wipe less often (in 15% of runs against 24%). The bonuses are the `gleam` entries in `content/classes.ts`, the rules are in `sim/combat.ts` (`gleamNow`)
-and the times in `constants.ts` (`GLEAM_WINDOW`, `GLEAM_GRACE`).
+(`MONSTER_HEALTH`, `MONSTER_DAMAGE`): when the Gleam came in, in the same 384 test dungeons, AI parties
+took as long as they had (773 seconds against 766) and wiped less often (in 15% of runs against 24%).
+The bonuses are the `gleam` entries in `content/classes.ts`, the rules are in `sim/combat.ts`
+(`gleamNow`) and the times in `constants.ts` (`GLEAM_WINDOW`, `GLEAM_GRACE`).
 
 ### The Flame Warden and the Firebeast
 
@@ -255,23 +259,25 @@ Tank's hotbar says how many are on the Firebeast and for how long, and counts th
 last second and a half.
 
 What the sims show, with AI parties in the same 128 dungeons for each Duelist (64 seeds, each with
-a Guardian–Sage–Bowmaster party and a Dark Knight–Sage–Arbalest one):
+a Guardian–Sage–Bowmaster party and a Dark Knight–Sage–Arbalest one; the figures for whole dungeons
+are with the Tanks' present skills):
 
 - Against a training dummy for two minutes, without his ultimate, the Flame Warden deals about
   1,750 damage per second to the Dragoon's 1,500 and the Blademaster's 1,350. Against four dummies
   bunched together he deals about 3,900 (5,300 with the Firebeast) to the Dragoon's 3,750 and the
   Blademaster's sweeping 5,250.
-- Over whole dungeons he deals about 1,975 damage per second (1,983 and 1,968 in the two parties)
-  to the Dragoon's 1,600 to 1,650 and the Blademaster's 1,550 to 1,600, about a quarter more, and
-  every party clears every dungeon, his a little faster (about 12:20, against 12:40 to 13:10). The
+- Over whole dungeons he deals about 1,950 damage per second (2,005 and 1,895 in the two parties)
+  to the Dragoon's 1,580 to 1,680 and the Blademaster's 1,535 to 1,630, about a fifth more, and
+  every party clears every dungeon, his a little faster (about 12:00, against 12:45 to 13:00). The
   Firebeast comes out about eight times a run and deals about a fifth of his damage.
-- He falls 0.7 times a run (0.55 and 0.94 in the two parties), against the Dragoon's 0.4 (0.23 and
-  0.52) and the Blademaster's 0.5 (0.31 and 0.69). His party wipes 0.09 times a run with the
-  Guardian, against 0.06 and 0.05 for theirs, and 0.59 with the Dark Knight, against 0.39 and 0.33.
+- He falls 0.33 times a run (0.27 and 0.38 in the two parties), against the Dragoon's 0.21 (0.20 and
+  0.22) and the Blademaster's 0.30 (0.23 and 0.38). His party wipes 0.11 times a run with either
+  Tank, against 0.03 for theirs with the Guardian and 0.05 to 0.06 with the Dark Knight.
 - Alone against a pack of three with no Tank, he wins every time with the Firebeast ready, and falls
   like any Duelist with it on cooldown.
 
-These were measured before the five-hit combos, with the three-hit ones the Duelists had then:
+These were measured before the five-hit combos, with the three-hit ones the Duelists had then, and
+with the Tanks' earlier skills:
 
 - What killed him was what killed the others: spread markers (31 of his 79 deaths), routine blows,
   ground areas and raid-wide blasts. Seven came within three seconds of a form ending, none of them
@@ -279,7 +285,7 @@ These were measured before the five-hit combos, with the three-hit ones the Duel
 - Busters used to be what killed him: about once a run, two in three of his deaths. An AI Tank
   charging to brace against a buster dragged it onto the Duelists behind the boss (0.7 to 0.8 deaths
   a run for him and the Blademaster, 0.25 for the Dragoon, whose reach keeps him further back); it
-  now charges a way that keeps them clear. And no AI damage dealer tried to escape a buster begun on
+  now goes a way that keeps them clear. And no AI damage dealer tried to escape a buster begun on
   them, which cost him 0.3 deaths a run (the others 0.1), many of them from a boss his claws held on
   him past the Firebeast; now they roll through it as it lands. Those two fixes took his deaths from
   1.6 a run to 0.6, the Blademaster's from 1.5 to 0.5 and the Dragoon's from 0.9 to 0.7.
@@ -306,9 +312,9 @@ Every monster keeps its own aggro table: how much each hero has drawn its attent
 whoever tops that table.
 
 - **Damage builds aggro**, one point per point of damage. The Tank builds three times as much.
-  Gravebreaker and Dawnbreak build three times as much again. Dread Leap and Dawnglide build half as
-  much again, plus a flat 3,000, Flash a flat 2,500, and the slash of a Parry, Ruination and
-  Luminaire half as much again.
+  Gravebreaker and Dawnbreak build four times as much again, and Parry's slash three times. Dread Leap
+  and Dawnglide build three times as much and a flat 4,000 on top, and Flash, which deals no damage,
+  a flat 2,500. Ruination and Luminaire build half as much again.
 - **Healing builds aggro** on every monster in the fight within 30 tiles of the healer: 0.6 per
   point actually healed. Overhealing does not count.
 - **First contact** adds a flat 1,500 the first time a hero strikes a monster, twice that for the
@@ -337,9 +343,16 @@ What that means in a fight:
   fairer fight: the Blademaster beats it about half the time, other damage dealers now and then,
   and the Sage can hold out for a minute by healing.
 - A Tank lasts far longer: about 11 seconds standing still, and much longer fighting.
-- Alone against a wave of five, the Dark Knight falls in 18 to 27 seconds and the Guardian mostly in
-  30 to 50. A Guardian outlasts about one wave in five alone, and falls to the next. With the Staff healer behind them,
-  both clear wave after wave and usually end each one above three-quarters health.
+- Alone against a wave of five, the Guardian falls, mostly in 27 to 38 seconds. The Dark Knight, who
+  gives the wave its own blows back, beats it six times in ten and otherwise falls in 29 to 45, but a
+  second wave three seconds later finishes him 97 times in 100. With the Staff healer behind them,
+  both clear a wave every time, and a second one straight after nine times in ten.
+- The two Tanks keep a party alive about equally well. In the 384 test dungeons, half of them with each,
+  AI parties wipe in 7% of the Dark Knight's runs and 6% of the Guardian's, and he falls 0.10 times a run
+  to the Guardian's 0.08. With the skills they had before it was 35% and 1%, for the same clear time
+  (773 seconds then, 755 now). The monsters of a fight spend 3% of it on someone other than the Tank.
+- An AI Dark Knight meets nine tank-busters in ten with Parry or Deathless. An AI Guardian meets seven
+  in ten with Shield's Up!, or has blinded the boss that swung.
 
 Reading aggro on screen:
 
@@ -352,19 +365,33 @@ Reading aggro on screen:
   are close to pulling a monster off the Tank; "You have aggro! … get to the tank" when
   something has come for you. The Tank sees "2 loose on the party — grab them!", or, for monsters
   on the Firebeast, how many there are and how long until they must be taken back.
-- A hit your shield or barrier takes in full shows as **Blocked**; otherwise you see what got
-  through.
+- A hit your barrier takes in full shows as **Blocked**, and one that cannot hurt you as **Immune**;
+  otherwise you see what got through.
 
 AI companions play by the same rules. Damage dealers ease off a monster when they come close to
-the Tank's aggro, and run to the Tank when something comes for them. An AI Tank charges
-and taunts whatever gets loose. A hero with a tank-buster on them never dashes or leaps to where
-it would land on someone else, since it follows them wherever they go. That matters most for the
-Tank, which charges to brace against a buster (both charges give 35% less damage taken): straight
-through the boss would carry the buster onto the Duelists behind it, too late for them to step out,
-so it charges the nearest way that keeps them clear (or not at all). A damage dealer who has pulled
-a boss cannot outrun a buster on them either, and it kills anyone but a braced Tank: they roll
-through it as it lands (or dash through it on a skill that cannot be hurt), the way that keeps it off
-the others.
+the Tank's aggro, leave a Tank who is rooted in a Parry more room still, and run to the Tank when
+something comes for them. An AI Tank goes after whatever gets loose with its gap-closer and its taunt,
+aims its leaps and glides where they take hold of the most monsters, and keeps them for the next wave
+when the last of this one is about to fall. It breaks off spells that can be broken off, with the
+gap-closer first when the caster is out of reach. Both know what a boss does next, as anyone does who
+has fought it a few times:
+
+- The Dark Knight keeps Parry for a tank-buster due within 10 seconds and begins it so that the blow
+  lands inside its 3 seconds; otherwise he uses it once every monster is firmly on him, and turns the
+  slash to where most of them stand. He never roots himself with a spread or stack marker about to
+  land, or an area he would still be standing in when he is free.
+- The Guardian blinds a pack, or a boss, as soon as the fight has begun, and meets a tank-buster with
+  Shield's Up!, late enough that most of its 5 seconds are still to come.
+- Neither opens a fight with Deathless or Shield's Up!: they are for a tank-buster nothing else can
+  meet, a crowd that is getting the better of them or, with the Guardian's, friends whom the next blow
+  at the whole party would fell.
+
+A hero with a tank-buster on them never dashes or leaps to where it would land on someone else, since
+it follows them wherever they go. That matters most for the Tank: straight through the boss would
+carry the buster onto the Duelists behind it, too late for them to step out, so it goes the nearest
+way that keeps them clear (or not at all). A damage dealer who has pulled a boss cannot outrun a
+buster on them either, and it kills anyone but a Tank: they roll through it as it lands (or dash
+through it on a skill that cannot be hurt), the way that keeps it off the others.
 
 ![The aggro table on a Fire Drake: the Dark Knight holds it, the others well behind](docs/screenshots/aggro.jpg)
 
@@ -979,14 +1006,15 @@ npx tsx scripts/chibi-sheet.ts   # contact sheets of a chibi hero's clips in thr
 
 The simulation tests have five AI parties with different weapons clear entire dungeons. That
 checks the generator, the combat rules, every boss and the AI together, and keeps the balance
-honest: AI parties clear a dungeon in about 10 to 14 minutes. Without the Staff healer they can
-take twice as long and wipe once or twice. `test/teamwork.test.ts` checks the
+honest: AI parties clear a dungeon in about 10 to 15 minutes, one run in fifteen with a wipe, and with
+the Ward of Rhuin in place of a Staff healer they do as well. `test/teamwork.test.ts` checks the
 aggro balance: damage dealers with a pack on them fall in seconds, a tank lasts far longer, and a
-tank facing a big pack alone falls but wins with a healer. It also checks how AI companions take
-tank-busters: a Tank's charge never carries its buster onto the others, and a Duelist with one on
-him rolls through it and lands it on no one. `test/tanks.test.ts` checks the Tanks' skills: what a parry absorbs
-and gives back, what breaks it, the knock-up, what a blinded monster can and cannot miss, five
-seconds of nothing getting through, and who the dome covers. `test/gleam.test.ts` checks the Gleam: how it is gained,
+tank facing big packs alone falls but wins with a healer. It also checks how AI companions take
+tank-busters: a Tank's gap-closer never carries its buster onto the others, and a Duelist with one on
+him rolls through it and lands it on no one. `test/tanks.test.ts` checks the two Tanks' kits: that they
+share one structure, what each skill does and says, the rules they brought (wind-ups you are rooted
+in, the parry's memory, blows that miss, foes in the air, the shield over the whole line), and how AI
+Tanks play them. `test/gleam.test.ts` checks the Gleam: how it is gained,
 kept, spent and lost, what each of the twenty bonuses does and says, that no guard protects its user
 better with one, and that AI companions put it to use. `test/flameWarden.test.ts` checks the
 Flame Warden's kit and the Firebeast: what it refuses, its claws' potency and rhythm (and Kindle's
