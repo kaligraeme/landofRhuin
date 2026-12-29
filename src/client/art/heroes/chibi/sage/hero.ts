@@ -57,7 +57,7 @@ export const SAGE_HERO: ChibiHero = chibiHero(
   {
     side: { w: 206, h: 200, ax: 72, ay: 153 },
     front: { w: 144, h: 204, ax: 72, ay: 156 },
-    back: { w: 144, h: 196, ax: 72, ay: 150 },
+    back: { w: 152, h: 196, ax: 76, ay: 150 },
   },
   2.3 / 88,
   88,

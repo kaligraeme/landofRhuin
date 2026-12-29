@@ -99,15 +99,20 @@ function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOu
     }
   }
   if (alpha < 0.55) return;
-  // Sparks thrown off the head, on the way it was going.
+  // Sparks thrown off the head, on round the way it was going, no further out than the arc itself.
   const head = dirs[n] as V3;
   const step = sub3(head, dirs[Math.max(0, n - 3)] as V3);
+  const reach = len3(head);
+  const onRound = (k: number): V3 => {
+    const v = add3(head, step, k);
+    return mul3(v, reach / (len3(v) || 1));
+  };
   for (let i = 0; i < 6; i++) {
-    const r = rOut * (0.78 + 0.26 * hash(i, 91));
-    const a = add3(head, step, 0.2 + 1.1 * hash(i, 92));
-    const b = add3(head, step, 0.8 + 1.8 * hash(i, 92));
+    const r = rOut * (0.76 + 0.22 * hash(i, 91));
+    const a = onRound(0.2 + 1.1 * hash(i, 92));
+    const b = onRound(0.8 + 1.8 * hash(i, 92));
     const p = at(a, r);
-    const q = at(b, r * 1.03);
+    const q = at(b, r * 1.02);
     if (onHead(Math.floor(p[0]), Math.floor(p[1])) || onHead(Math.floor(q[0]), Math.floor(q[1]))) continue;
     const under = ctx.depth(add3(centre, a, r)) < behindZ;
     glowLine(c, p, q, i % 3 ? hot : core, 0.9 * alpha, under);
