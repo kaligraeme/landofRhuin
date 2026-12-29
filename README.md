@@ -474,7 +474,8 @@ Each dungeon is the lair of one clan, with its own monsters, bosses, rooms, colo
 | ![An orc boss](docs/screenshots/orc-boss.jpg) | ![A dragon clan boss](docs/screenshots/dragon-boss.jpg) | ![An undead boss](docs/screenshots/undead-boss.jpg) |
 
 The art lives in `src/client/art/`. Monsters and bosses are transparent pixel sprites in
-`creatures/`, each with a ground anchor and a display height. Their frames are built as they load
+`creatures/`, each with a ground anchor, a display height and the place of its eyes (where the light of
+Flash lies over a blinded one) in `metrics.json`. Their frames are built as they load
 (`animation.ts`): each gets a rig (`rigs.ts`) of two legs, a robe, four legs, a hovering form, or a
 rigid object such as a totem, and the rig is posed frame by frame, bending the original artwork.
 Heroes have no artwork to bend: they are painted in code (`heroes/chibi/`), and their lobby and
@@ -1021,9 +1022,11 @@ tank-busters: a Tank's gap-closer never carries its buster onto the others, and 
 him rolls through it and lands it on no one. `test/tanks.test.ts` checks the two Tanks' kits: that they
 share one structure, what each skill does and says, the rules they brought (wind-ups you are rooted
 in, the parry's memory, blows that miss, foes in the air, the shield over the whole line), and how AI
-Tanks play them. `test/gleam.test.ts` checks the Gleam: how it is gained,
-kept, spent and lost, what each of the twenty bonuses does and says, that no guard protects its user
-better with one, and that AI companions put it to use. `test/flameWarden.test.ts` checks the
+Tanks play them. `test/client.test.ts` plays the real client against the real server on a made-up
+clock (`test/clientRig.ts`), without a browser: when a skill you press is sent, and that a blow, its
+number and what it leaves on a foe are seen at one moment. `test/gleam.test.ts` checks the Gleam: how
+it is gained, kept, spent and lost, what each of the twenty bonuses does and says, that no guard
+protects its user better with one, and that AI companions put it to use. `test/flameWarden.test.ts` checks the
 Flame Warden's kit and the Firebeast: what it refuses, its claws' potency and rhythm (and Kindle's
 flames on them), its immunity to every kind of monster damage, how it still stands in the way of
 stacks and shots, its duration and cooldown, and how the AI uses it: markers that land after the
