@@ -4,7 +4,7 @@
  * thick tail, its digitigrade feet with their claws, glowing cracks down its limbs, the long claws
  * on both hands (held items, so the engine's impacts leave from them) and the glow its fire, its
  * magma seams and its eyes throw over everything near them, with embers rising off it and heat
- * shimmer over its flames. And its own effects: crescent slashes of fire for its strikes, the
+ * shimmer over its flames. And its own effects: great raking gashes of fire for its strikes, the
  * column of fire it emerges from and collapses into (the Warden's own), a ring of fire round its
  * feet, bursts of flame with a pale violet shock ring, and smoke as its fire dies.
  *
@@ -16,10 +16,11 @@
  */
 import type { Canvas, RGB, Vec } from '../../paint.js';
 import { type DrawItem, GEAR_ID, type Held, type HeadPiece, type HeldItem, type Piece, type PieceContext } from '../design.js';
+import { onSweep, shed, smooth, sweptAt, sweptOut, thrown, toothRow } from '../flameWarden/fire.js';
 import { mainHeld } from '../held.js';
 import { hash } from '../pieces.js';
 import { dim, flat as flatMat, type Mat, mixc, type Part, scanPoly, toneLight } from '../raster.js';
-import { add3, at3, type ChibiPose, clamp, cross3, dirIn, dot3, type FxContext, type Limb, lerp, lerp3, mul3, norm3, rad, sub3, TO_CAMERA, type V3 } from '../rig.js';
+import { add3, at3, type ChibiPose, clamp, cross3, DEPTH, dirIn, dot3, type FxContext, type Limb, lerp, lerp3, mul3, norm3, rad, sub3, TO_CAMERA, type V3 } from '../rig.js';
 
 /**
  * A pose of the beast: a chibi pose with how high its fire burns (`fire`, default 1): the mane,
@@ -657,176 +658,103 @@ const RED: RGB = [216, 64, 26];
 const VIOLET_PALE: RGB = [222, 214, 255];
 const VIOLET: RGB = [164, 146, 238];
 
-/** A slash's ramp, from its white-hot leading edge back to the dark embers of its trailing edge. */
-const SLASH_RAMP: readonly RGB[] = [W_HOT, W_GOLD, W_FLAME, W_ORANGE, W_RED, [150, 38, 14], [92, 22, 10]];
-/** How deep each band of the ramp is, as a share of the slash's depth (the last two dithered out). */
-const SLASH_BANDS = [0.09, 0.14, 0.2, 0.2, 0.15, 0.12, 0.1];
-
 /** A 4x4 ordered dither threshold in [0, 1): a pixel shows where its strength is over it. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 export const dither = (px: number, py: number): number => BAYER[(py & 3) * 4 + (px & 3)] as number;
 
+/** How the gashes of a rake lie beside each other, outermost first: where each starts and ends along the sweep (the middle claws lead) and how wide it is beside the widest. */
+const GASHES: Record<number, readonly (readonly [number, number, number])[]> = {
+  3: [[0.1, 0.93, 0.95], [0, 1, 1], [0.14, 0.9, 0.85]],
+  4: [[0.14, 0.91, 0.9], [0, 0.985, 1], [0.05, 1, 0.95], [0.22, 0.87, 0.75]],
+};
+
 /**
- * A slash of fire: a great crescent swept round a centre (the striking shoulder, hero space)
- * through the points the claws passed (`tips`, from where the swing began to where the claws are
- * now), its leading edge `over` beyond them. It tapers to a point at both ends, its head at the
- * claws and its body thickest just behind them (`thick` deep there): a white-hot leading edge, then
- * gold, flame and orange, and a ragged trailing edge licking back into flame that cools through red
- * and dark embers to nothing, dithered out rather than blended. Toward its tail it cools and thins
- * the same way. `k` its strength. Seen edge on, it is opened up on screen round the centre at full
- * reach, the way the swing turns, as the engine's swooshes are; the parts of it behind the figure go
- * under it (only what sticks out shows), and it never covers the head (`skip`). Sparks fly off its head.
+ * A rake of its claws: great gashes of fire side by side, one to a claw (`gashes` of them, 3 or 4),
+ * swept round `centre` (hero space) through the directions `dirs` (tail first; as the camera should
+ * see them, see the Warden's `faceCamera`), the outermost `reach` pixels out and each up to
+ * `pitch` pixels inside the last: they fan out from where they start to their heads, the middle ones
+ * leading, as fingers spread. Each is a long, slim crescent of its own, pointed at both ends and
+ * broadest behind its head: a clean, white-hot outer edge, then gold, flame and orange, its inner
+ * side breaking into tongues of flame that stream back the way it came and cool to red. Bare floor
+ * shows between them, so they read as claws, not as one blade. `cool` (0 to 1) burns them out: they
+ * thin, redden and break up into separate licks. What passes behind the beast, and whatever lies
+ * over its head and mane, goes under it. Streaks and embers fly off the heads while they are hot.
  */
-export function slash(x: FxContext, centre: V3, tips: readonly V3[], o: { k: number; thick: number; over?: number; seed?: number; skip?: (px: number, py: number) => boolean }): void {
-  const { c, proj, cam } = x;
-  if (o.k <= 0 || tips.length < 2) return;
-  const over = o.over ?? 1.3;
-  const n = 24;
-  // Round the centre from tip to tip, in hero space.
-  const offs = tips.map((t) => sub3(t, centre));
-  const way: V3[] = [];
-  for (let i = 0; i <= n; i++) {
-    const f = (i / n) * (offs.length - 1);
-    const j = Math.min(offs.length - 2, Math.floor(f));
-    const t = f - j;
-    const a = offs[j] as V3;
-    const b = offs[j + 1] as V3;
-    const na = norm3(a);
-    const nb = norm3(b);
-    const om = Math.acos(clamp(dot3(na, nb), -1, 1));
-    const d = om < 1e-3 ? na : norm3(add3(mul3(na, Math.sin((1 - t) * om) / Math.sin(om)), nb, Math.sin(t * om) / Math.sin(om)));
-    way.push(mul3(d, lerp(Math.hypot(...a), Math.hypot(...b), t)));
+export function rake(x: FxContext, centre: V3, dirs: readonly V3[], o: { reach: number; gashes?: 3 | 4; pitch?: number; cool?: number; seed?: number; under?: boolean }): void {
+  const n = dirs.length - 1;
+  if (n < 1) return;
+  const { c, cam, hash } = x;
+  // Perfectly round on screen, whatever the claws' own path: from its tail's angle to its head's.
+  const seen = dirs.map((d) => cam.vec(d));
+  const from = Math.atan2((seen[0] as Vec)[1], (seen[0] as Vec)[0]);
+  let turn = 0;
+  for (let i = 1; i <= n; i++) {
+    const a = seen[i - 1] as Vec;
+    const b = seen[i] as Vec;
+    turn += Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
   }
-  const C = proj(centre);
-  const first = way[0] as V3;
-  const last = way[n] as V3;
-  const at3d = way.map((d) => add3(centre, d, over));
-  let P = at3d.map((p) => proj([p[0], Math.max(0.5, p[1]), p[2]]));
-  // Seen edge on (on screen it is hardly a curve at all): open it up round the centre, as the
-  // engine does a blade's swing, round the outside of the body where it would cross it.
-  const A0 = P[0] as Vec;
-  const B0 = P[n] as Vec;
-  const chord = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
-  let bulge = 0;
-  let path = 0;
-  P.forEach((p, i) => {
-    bulge = Math.max(bulge, Math.abs((p[0] - A0[0]) * (B0[1] - A0[1]) - (p[1] - A0[1]) * (B0[0] - A0[0])) / (chord || 1));
-    if (i) path += Math.hypot(p[0] - (P[i - 1] as Vec)[0], p[1] - (P[i - 1] as Vec)[1]);
+  const ring = dirs.map((d, i): V3 => {
+    const a = from + turn * (i / n);
+    const z = cam.world(d)[2];
+    return cam.local([Math.cos(a), z * DEPTH - Math.sin(a), z]);
   });
-  // Nearly straight on screen, or folding back on itself (swung toward or away from the viewer).
-  if (bulge < Math.max(6, chord * 0.3) || path > chord * 1.8 + 6) {
-    const seen = way.map((d) => cam.vec(d));
-    const rs = seen.map((v) => Math.hypot(v[0], v[1]));
-    const rMax = Math.max(...rs);
-    const S = seen[0] as Vec;
-    const E = seen[n] as Vec;
-    const aS = Math.atan2(S[1], S[0]);
-    let sweep = Math.atan2(Math.sin(Math.atan2(E[1], E[0]) - aS), Math.cos(Math.atan2(E[1], E[0]) - aS));
-    const other = sweep - Math.sign(sweep || 1) * Math.PI * 2;
-    const body = proj(x.rig.chest.o);
-    const R = rMax * over;
-    // Round the outside of the body: the way whose middle lies farther from the chest on screen.
-    const out = (sw: number): number => Math.abs(C[0] + Math.cos(aS + sw / 2) * R - body[0]);
-    let turned = 0;
-    for (let i = 1; i <= n; i++) {
-      const a = seen[i - 1] as Vec;
-      const b = seen[i] as Vec;
-      turned += Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
-    }
-    if (Math.min(...rs) > rMax * 0.35 && Math.abs(turned) > 0.6) {
-      // It turns round the centre on screen: follow it.
-      if (Math.sign(turned) !== Math.sign(sweep)) sweep = other;
-    } else if (out(other) > out(sweep) && Math.abs(other) < Math.PI * 1.3) sweep = other;
-    // Never less than a third of a turn, so it reads as a sweep (round the outside when it barely turns).
-    if (Math.abs(sweep) < 2.1) sweep = Math.abs(sweep) > 0.6 ? Math.sign(sweep) * 2.1 : out(2.1) >= out(-2.1) ? 2.1 : -2.1;
-    const rS = rs[0] as number;
-    const rE = rs[n] as number;
-    P = way.map((_, i) => {
-      const t = i / n;
-      const a = aS + sweep * t;
-      const r = Math.max(lerp(rS, rE, t), rMax * (0.8 + 0.2 * Math.sin(Math.PI * t))) * over;
-      return [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r];
-    });
-  }
-  // Which parts lie behind the figure: those go under it.
-  const deep = at3d.map((p, i) => x.behind(lerp3(add3(centre, first, over), add3(centre, last, over), i / n)) && x.behind(p));
-  // Its inner edge: toward the centre (or across the chord where it is opened up).
-  const A = P[0] as Vec;
-  const B = P[n] as Vec;
-  const mid = P[n >> 1] as Vec;
-  const inward = (i: number): Vec => {
-    const p = P[i] as Vec;
-    const a = P[Math.max(0, i - 1)] as Vec;
-    const b = P[Math.min(n, i + 1)] as Vec;
-    const tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    let nx = -(b[1] - a[1]) / tl;
-    let ny = (b[0] - a[0]) / tl;
-    const tx = (A[0] + B[0]) / 2 - mid[0] || C[0] - p[0];
-    const ty = (A[1] + B[1]) / 2 - mid[1] || C[1] - p[1];
-    if (nx * tx + ny * ty < 0) {
-      nx = -nx;
-      ny = -ny;
-    }
-    return [nx, ny];
-  };
-  const inn = P.map((_, i) => inward(i));
+  const lanes = GASHES[o.gashes ?? 4] as readonly (readonly [number, number, number])[];
+  const pitch = o.pitch ?? 21;
+  const cool = o.cool ?? 0;
   const seed = o.seed ?? 0;
-  // Thickest just behind its head, tapering to a point at both ends; its trailing edge ragged with
-  // tongues of flame leaning back toward its tail.
-  const depthAt = (i: number): number => {
-    const t = i / n;
-    const body = Math.pow(Math.sin(Math.PI * Math.pow(t, 2.1)), 0.7);
-    const lick = 0.82 + 0.38 * ((i + seed) % 3) / 2 + 0.12 * hash(i, 91 + seed);
-    return o.thick * body * (i > 0 && i < n ? lick : 1);
-  };
-  for (let i = 0; i < n; i++) {
-    const t1 = (i + 1) / n;
-    // Toward its tail it cools (its hot bands give way to the cooler ones) and dithers out.
-    const cool = Math.pow(clamp((0.6 - t1) / 0.6, 0, 1), 1.2) * 3;
-    const presence = clamp(o.k * (0.25 + 1.6 * t1), 0, 1);
-    const pa = P[i] as Vec;
-    const pb = P[i + 1] as Vec;
-    const na = inn[i] as Vec;
-    const nb = inn[i + 1] as Vec;
-    const da = depthAt(i);
-    const db = depthAt(i + 1);
-    const under = deep[i] as boolean;
-    let f0 = 0;
-    SLASH_BANDS.forEach((bw, band) => {
-      const f1 = f0 + bw;
-      const quad: Vec[] = [
-        [pa[0] + na[0] * da * f0, pa[1] + na[1] * da * f0],
-        [pb[0] + nb[0] * db * f0, pb[1] + nb[1] * db * f0],
-        [pb[0] + nb[0] * db * f1, pb[1] + nb[1] * db * f1],
-        [pa[0] + na[0] * da * f1, pa[1] + na[1] * da * f1],
-      ];
-      f0 = f1;
-      const step = band + cool;
-      if (step >= SLASH_RAMP.length) return;
-      const col = SLASH_RAMP[Math.min(SLASH_RAMP.length - 1, Math.round(step))] as RGB;
-      // The trailing embers and the cooling tail dither out; the rest is solid.
-      const solid = band < 5 ? presence : presence * (band === 5 ? 0.6 : 0.3);
-      scanPoly(quad, c.w, c.h, (px, py) => {
-        if (solid < 1 && dither(px, py) > solid) return;
-        if (!o.skip?.(px, py)) c.glow(px, py, col, 1, under);
-      });
-    });
+  const { C, far } = sweptOut(x, centre, ring, () => o.reach);
+  const L = Math.abs(turn) * o.reach;
+  const unders = dirs.map((d) => o.under || x.behind(add3(centre, d, o.reach * 0.75)));
+  const row = (step: number, salt: number): ((u: number) => number) => toothRow(hash, -20, L + pitch * 3, step, salt, seed);
+  const broad = row(15, 331);
+  const fine = row(7, 341);
+  const gaps = cool > 0.3 ? row(26, 351) : null;
+  const head = x.proj(x.rig.head.o);
+  const x0 = Math.max(0, Math.floor(C[0] - far - 1));
+  const x1 = Math.min(c.w - 1, Math.ceil(C[0] + far + 1));
+  const y0 = Math.max(0, Math.floor(C[1] - far - 1));
+  const y1 = Math.min(c.h - 1, Math.ceil(C[1] + far + 1));
+  for (let py = y0; py <= y1; py++) {
+    for (let px = x0; px <= x1; px++) {
+      const dx = px + 0.5 - C[0];
+      const dy = py + 0.5 - C[1];
+      const r = Math.sqrt(dx * dx + dy * dy);
+      if (r > far + 1 || r < 2 || !onSweep(dx, dy)) continue;
+      const t = sweptAt.t;
+      const deep = (1 - r / sweptAt.r) * o.reach;
+      if (deep < 0) continue;
+      // They fan out from the tail to the heads, as the fingers spread.
+      const apart = pitch * (0.42 + 0.58 * smooth(0, 0.75, t));
+      const i = Math.floor(deep / apart);
+      const lane = lanes[i];
+      if (!lane) continue;
+      // How far along this gash, how wide it is there, and how far across it.
+      const s = (t - lane[0]) / (lane[1] - lane[0]);
+      if (s <= 0 || s >= 1) continue;
+      const most = Math.min(apart * 0.86, L * 0.15) * lane[2] * (1 - cool * 0.3);
+      const w = most * Math.pow(Math.sin(Math.PI * (0.01 + 0.98 * Math.pow(s, 1.7))), 0.85);
+      const d = deep - i * apart - (most - w) * 0.45;
+      if (d < 0 || w < 0.5) continue;
+      const u = t * L + i * 57;
+      const lean = u + d * 1.7;
+      const tongues = broad(lean) * 0.8 + fine(lean + d * 0.4) * 0.24;
+      const hot = smooth(-0.2, 0.7, s) * (1 - cool);
+      const q = d / w;
+      const low = cool * 0.6;
+      let col: RGB | null = null;
+      if (q < 0.26 * smooth(0.25, 0.95, hot) * (0.9 + 0.35 * tongues)) col = W_HOT;
+      else if (q < 0.46 * smooth(0.12, 0.75, hot) * (0.85 + 0.45 * tongues)) col = W_GOLD;
+      else if (q < 0.66 * smooth(0.02, 0.55, hot) * (0.8 + 0.6 * tongues)) col = W_FLAME;
+      else if (q < (0.4 + 0.42 * smooth(0, 0.4, hot)) * (0.75 - low + 0.8 * tongues)) col = W_ORANGE;
+      else if (q < (0.6 + 0.4 * smooth(0, 0.3, hot)) * (0.7 - low + 0.9 * tongues)) col = W_RED;
+      if (!col) continue;
+      if (gaps && gaps(lean) < (cool - 0.3) * (0.7 - 0.5 * s) * (0.6 + q)) continue;
+      const under = (unders[Math.min(n, Math.round(t * n))] as boolean) || ((px + 0.5 - head[0]) / 23) ** 2 + ((py + 6.5 - head[1]) / 30) ** 2 < 1;
+      c.glow(px, py, col, 1, under);
+    }
   }
-  // Sparks thrown off its head, ahead of the claws.
-  const head = P[n] as Vec;
-  const hn = inn[n] as Vec;
-  const under = deep[n] as boolean;
-  for (let i = 0; i < 9; i++) {
-    const d = 3 + hash(i, 97 + seed) * 14;
-    const th = (hash(i, 98 + seed) - 0.5) * 2.6;
-    const dx = -hn[0] * Math.cos(th) - hn[1] * Math.sin(th);
-    const dy = -hn[1] * Math.cos(th) + hn[0] * Math.sin(th);
-    const px = head[0] + dx * d;
-    const py = head[1] + dy * d + d * d * 0.02;
-    if (o.skip?.(Math.floor(px), Math.floor(py))) continue;
-    c.glow(px, py, i % 3 ? W_GOLD : W_HOT, o.k * 0.95, under);
-    c.glow(px - dx, py - dy, W_ORANGE, o.k * 0.8, under);
-  }
+  shed(x, centre, ring, o.reach, 1 - cool * 0.5, seed, 12);
+  if (cool < 0.3) thrown(x, centre, ring, o.reach * 0.95, seed, 0.22);
 }
 
 // ── Cracks ───────────────────────────────────────────────────────────────────────────────────

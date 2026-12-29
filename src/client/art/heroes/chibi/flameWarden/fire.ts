@@ -94,7 +94,7 @@ function fill(c: Canvas, q: readonly Vec[], col: RGB, a: number, under = false, 
  * grip at full reach the way the swing turns as seen (or, through the grip, over the top or
  * under it as the blade really goes), its depth running from the start's to the end's.
  */
-function faceCamera(x: FxContext, dirs: V3[]): V3[] {
+export function faceCamera(x: FxContext, dirs: V3[]): V3[] {
   const cam = x.cam;
   const end = dirs[dirs.length - 1] as V3;
   const start = dirs[0] as V3;
@@ -146,7 +146,7 @@ function faceCamera(x: FxContext, dirs: V3[]): V3[] {
 }
 
 /** 0 below `a`, 1 above `b`, easing between. */
-const smooth = (a: number, b: number, v: number): number => {
+export const smooth = (a: number, b: number, v: number): number => {
   const k = clamp((v - a) / (b - a), 0, 1);
   return k * k * (3 - 2 * k);
 };
@@ -156,7 +156,7 @@ const smooth = (a: number, b: number, v: number): number => {
  * two of them, up to 1 at the tip of a tall one. Each is about `step` pixels wide, some broad and
  * some slim, with a height of its own.
  */
-function teeth(hash: FxContext['hash'], u: number, step: number, salt: number, seed: number): number {
+export function teeth(hash: FxContext['hash'], u: number, step: number, salt: number, seed: number): number {
   const v = u / step + 0.42 * Math.sin((u / step) * 1.9 + salt + seed);
   const k = Math.floor(v);
   const f = v - k;
@@ -181,10 +181,63 @@ interface Moon {
   lick?: number;
 }
 
-/** Steps round a turn in the table `blazeMoon` looks a pixel's angle up in. */
+/** Steps round a turn in the tables a pixel's angle is looked up in. */
 const TURN_STEPS = 2048;
 const MOON_T = new Float32Array(TURN_STEPS);
 const MOON_R = new Float32Array(TURN_STEPS);
+
+/** Where a pixel lies on a sweep (`sweptOut`): how far along it (0 its tail, 1 its head) and how far out from its centre its edge runs there on screen. */
+export const sweptAt = { t: 0, r: 0 };
+
+/** Looks up the pixel `dx`, `dy` from the centre of the last sweep laid out, into `sweptAt`; false where the sweep does not pass. */
+export function onSweep(dx: number, dy: number): boolean {
+  const bin = Math.floor((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * TURN_STEPS) % TURN_STEPS;
+  sweptAt.t = MOON_T[bin] as number;
+  sweptAt.r = MOON_R[bin] as number;
+  return sweptAt.t >= 0;
+}
+
+/**
+ * Lays a sweep out as the camera sees it, for `onSweep`: round `centre` through the directions
+ * `dirs` (tail first), its edge `out(t)` pixels out. Returns its centre on screen, how far out it
+ * gets there, and how far it turns (radians, in the plane it is swept in).
+ */
+export function sweptOut(x: FxContext, centre: V3, dirs: readonly V3[], out: (t: number) => number): { C: Vec; far: number; round: number } {
+  const n = dirs.length - 1;
+  const C = x.proj(centre);
+  MOON_T.fill(-9);
+  let far = 0;
+  let round = 0;
+  let prev: Vec | null = null;
+  for (let i = 0; i <= n; i++) {
+    const p = x.proj(add3(centre, dirs[i] as V3, out(i / n)));
+    const v: Vec = [p[0] - C[0], p[1] - C[1]];
+    if (prev) {
+      const a0 = Math.atan2(prev[1], prev[0]);
+      const da = Math.atan2(prev[0] * v[1] - prev[1] * v[0], prev[0] * v[0] + prev[1] * v[1]);
+      const r0 = Math.hypot(prev[0], prev[1]);
+      const r1 = Math.hypot(v[0], v[1]);
+      round += len3(add3(dirs[i] as V3, dirs[i - 1] as V3, -1));
+      const m = Math.max(1, Math.ceil((Math.abs(da) / (Math.PI * 2)) * TURN_STEPS * 1.5));
+      for (let j = 0; j <= m; j++) {
+        const k = j / m;
+        const bin = (((Math.floor(((a0 + da * k) / (Math.PI * 2)) * TURN_STEPS) % TURN_STEPS) + TURN_STEPS) % TURN_STEPS) | 0;
+        MOON_T[bin] = (i - 1 + k) / n;
+        MOON_R[bin] = lerp(r0, r1, k);
+      }
+      far = Math.max(far, r0, r1);
+    }
+    prev = v;
+  }
+  return { C, far, round };
+}
+
+/** A row of tongues (`teeth`) tabulated every half pixel from `from` to `to`, for painters that ask for it at every pixel. */
+export function toothRow(hash: FxContext['hash'], from: number, to: number, step: number, salt: number, seed: number): (u: number) => number {
+  const n = Math.max(1, Math.ceil((to - from) * 2));
+  const at = Float32Array.from({ length: n }, (_, i) => teeth(hash, i / 2 + from, step, salt, seed));
+  return (u) => at[Math.max(0, Math.min(n - 1, ((u - from) * 2 + 0.5) | 0))] as number;
+}
 
 /**
  * Paints a great crescent of living fire swept round `centre` through the directions `dirs` (tail
@@ -203,36 +256,8 @@ function blazeMoon(x: FxContext, centre: V3, dirs: readonly V3[], o: Moon, behin
   const cool = o.cool ?? 0;
   const seed = o.seed ?? 0;
   const out = (t: number): number => o.rOut * (o.whole || o.twin ? 1 : 0.88 + 0.12 * Math.sqrt(t));
-  // Where its edge runs on screen: for every angle round the centre, how far along the sweep that
-  // is (`MOON_T`, under -1 where the sweep does not pass) and how far out the edge lies there.
-  const C = x.proj(centre);
-  MOON_T.fill(-9);
-  let far = 0;
-  let round = 0;
-  let prev: Vec | null = null;
-  const unders: boolean[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const p = x.proj(add3(centre, dirs[i] as V3, out(t)));
-    const v: Vec = [p[0] - C[0], p[1] - C[1]];
-    unders.push(behind(add3(centre, dirs[i] as V3, out(t) * 0.8)));
-    if (prev) {
-      const a0 = Math.atan2(prev[1], prev[0]);
-      const da = Math.atan2(prev[0] * v[1] - prev[1] * v[0], prev[0] * v[0] + prev[1] * v[1]);
-      const r0 = Math.hypot(prev[0], prev[1]);
-      const r1 = Math.hypot(v[0], v[1]);
-      round += len3(add3(dirs[i] as V3, dirs[i - 1] as V3, -1));
-      const m = Math.max(1, Math.ceil((Math.abs(da) / (Math.PI * 2)) * TURN_STEPS * 1.5));
-      for (let j = 0; j <= m; j++) {
-        const k = j / m;
-        const bin = (((Math.floor(((a0 + da * k) / (Math.PI * 2)) * TURN_STEPS) % TURN_STEPS) + TURN_STEPS) % TURN_STEPS) | 0;
-        MOON_T[bin] = (i - 1 + k) / n;
-        MOON_R[bin] = lerp(r0, r1, k);
-      }
-      far = Math.max(far, r0, r1);
-    }
-    prev = v;
-  }
+  const { C, far, round } = sweptOut(x, centre, dirs, out);
+  const unders = dirs.map((d, i) => behind(add3(centre, d, out(i / n) * 0.8)));
   const L = round * o.rOut;
   // A short sweep is a slim one: never deeper than about half its length.
   const thick = Math.min(o.thick, L * 0.42) * (1 - cool * 0.35);
@@ -241,13 +266,7 @@ function blazeMoon(x: FxContext, centre: V3, dirs: readonly V3[], o: Moon, behin
   // slim) with a height of its own, and a finer row over it. 0 between two tongues, up to 1 at the
   // tip of a tall one.
   const STEP = o.whole ? 22 : Math.max(11, Math.min(23, thick * 0.52));
-  const back = 60 + thick;
-  const ROWS = Math.ceil((L + back + thick * 2.8 + 60) * 2);
-  /** A row looked up from a table of it, every half pixel along the sweep. */
-  const row = (step: number, salt: number): ((u: number) => number) => {
-    const at = Float32Array.from({ length: ROWS }, (_, i) => teeth(hash, i / 2 - back, step, salt, seed));
-    return (u) => at[Math.max(0, Math.min(ROWS - 1, ((u + back) * 2 + 0.5) | 0))] as number;
-  };
+  const row = (step: number, salt: number): ((u: number) => number) => toothRow(hash, -60 - thick, L + thick * 2.8 + 60, step, salt, seed);
   const outer = row(STEP * 1.15, 21);
   const broad = row(STEP, 31);
   const fine = row(STEP * 0.43, 41);
@@ -270,11 +289,10 @@ function blazeMoon(x: FxContext, centre: V3, dirs: readonly V3[], o: Moon, behin
       const dy = py + 0.5 - C[1];
       const r = Math.sqrt(dx * dx + dy * dy);
       if (r > reach || r < 2) continue;
-      const bin = Math.floor((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * TURN_STEPS) % TURN_STEPS;
-      const t = MOON_T[bin] as number;
-      if (t < 0) continue;
+      if (!onSweep(dx, dy)) continue;
+      const t = sweptAt.t;
       const edge = out(t);
-      const at = (r / (MOON_R[bin] as number)) * edge;
+      const at = (r / sweptAt.r) * edge;
       if (at < deepest * (edge / o.rOut)) continue;
       const d = edge - at;
       const w = depth[Math.round(t * 256)] as number;
@@ -312,7 +330,7 @@ function blazeMoon(x: FxContext, centre: V3, dirs: readonly V3[], o: Moon, behin
 }
 
 /** Embers and curls of smoke shed off a crescent's outer edge: `rOut` out along `dirs` (tail first), as many as `n`. */
-function shed(x: FxContext, centre: V3, dirs: readonly V3[], rOut: number, k: number, seed: number, n: number): void {
+export function shed(x: FxContext, centre: V3, dirs: readonly V3[], rOut: number, k: number, seed: number, n: number): void {
   const { c, hash } = x;
   for (let i = 0; i < n; i++) {
     const t = hash(i, 131 + seed);
@@ -329,7 +347,7 @@ function shed(x: FxContext, centre: V3, dirs: readonly V3[], rOut: number, k: nu
 }
 
 /** Streaks of fire thrown on off a crescent's head, the way it was going: `rOut` out along `dirs` (tail first), `far` how far on (default 1). */
-function thrown(x: FxContext, centre: V3, dirs: readonly V3[], rOut: number, seed: number, far = 1): void {
+export function thrown(x: FxContext, centre: V3, dirs: readonly V3[], rOut: number, seed: number, far = 1): void {
   const { c, hash } = x;
   const m = dirs.length - 1;
   const head = dirs[m] as V3;
