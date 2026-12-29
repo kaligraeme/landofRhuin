@@ -9,8 +9,9 @@ import { T_FLOOR, T_GATE, tileAt } from '../../shared/map.js';
 import type { TelegraphSnap } from '../../shared/protocol.js';
 import { formSprite, spriteFor, type ChibiAnim, type ChibiFrame, type Facing, type Sprite, type SpriteAnim } from '../art/sprites.js';
 import type { Clip } from '../art/animation.js';
-import { formShow, shownClip, type ChibiPick, type FormShow } from './chibiState.js';
+import { actClip, formShow, shownClip, type ChibiPick, type FormShow } from './chibiState.js';
 import type { Effects, Fx } from './fx.js';
+import { swingTurn } from './swing.js';
 import type { ClientEntity, World } from './world.js';
 
 export interface View {
@@ -1809,6 +1810,7 @@ export class Renderer {
         break;
       }
       case 'arc':
+        f.turn ??= this.sweepTurn(view, f);
         this.drawSweep(g, f, x, y, k, col, f.follow === view.world.meId ? 1 : 0.62);
         break;
       case 'thrust':
@@ -1928,10 +1930,24 @@ export class Renderer {
     }
   }
 
+  /** Which way the swing a sweep goes with turns on screen, as its hero is seen when it starts. */
+  private sweepTurn(view: View, f: Fx): 1 | -1 {
+    const { world } = view;
+    const e = f.follow !== null ? world.ents.get(f.follow) : undefined;
+    const act = e && world.acts.get(e.id);
+    if (!e || !act) return 1;
+    const form = world.forms.get(e.id);
+    const chibi = (form && form.endedAt === null ? formSprite(form.id)?.chibi : undefined) ?? spriteFor(e.spawn, world.theme.id)?.chibi;
+    if (!chibi) return 1;
+    const facing = this.motion.get(e.id)?.facing ?? 'side';
+    return swingTurn(chibi.hero, actClip(act), facing, facing === 'side' && Math.cos(e.f) < -0.05);
+  }
+
   /**
    * A swing's sweep over all it strikes: a crescent moon, `f.r` out and `f.a` round (a full turn for a
    * spin), whipped round to its full reach before its tail catches up. Its bright edge runs just
-   * inside the server's sector, so however big it looks it never promises more than it hits.
+   * inside the server's sector, so however big it looks it never promises more than it hits. It
+   * goes round the way the painted blade does (`f.turn`).
    */
   private drawSweep(g: CanvasRenderingContext2D, f: Fx, x: number, y: number, k: number, col: (l: number, a: number) => string, strength: number): void {
     const sweep = f.a ?? 1.5;
@@ -1968,6 +1984,7 @@ export class Renderer {
     g.save();
     g.translate(x, y);
     g.rotate(f.d ?? 0);
+    if (f.turn === -1) g.scale(1, -1);
     g.globalAlpha = (1 - k ** 2) * strength;
     const body = g.createRadialGradient(0, 0, r * 0.4, 0, 0, r);
     body.addColorStop(0, col(48, 0.05));

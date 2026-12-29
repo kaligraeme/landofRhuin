@@ -19,6 +19,8 @@ export interface Fx {
   a?: number;
   /** Direction. */
   d?: number;
+  /** Which way a sweep goes round on screen: 1 clockwise, -1 anticlockwise (the renderer finds it from the swing it goes with). */
+  turn?: 1 | -1;
   born: number;
   life: number;
   seed: number;

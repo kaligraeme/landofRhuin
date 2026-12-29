@@ -432,6 +432,7 @@ rings bursting round it (`pierce`). A swing that would be seen edge on is opened
 it reads as well facing up or down as from the side. On top of that the game draws each blow in the
 world (`renderer.ts`): a moon for a sweep, one that goes all the way round for a spin (every
 all-around combo hit, and skills marked `spin`), a lance of light for a thrust or a cutting dash.
+A sweep goes round the way the painted blade does, worked out from the poses (`swing.ts`).
 Those use the server's own attack dimensions, and the painted arcs stay within them, so however
 big a swing looks it never promises more than it hits. Other players' are fainter than yours.
 Editing the art leaves hit detection and skill timing unchanged.
