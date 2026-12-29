@@ -14,19 +14,21 @@
  *              the hip, its point trailing back, the left arm pumping, the cape and ponytail
  *              streaming
  *
- * It also holds what the other clips share. Thrusts drive a drill of violet energy out of the point
- * (`drill` below: a white-hot core beam wrapped in two violet ribbons) and leave violet streaks along
- * the thrust line (`streak`), with a white-hot flash at the point as they land (`flash`); each has an
- * anticipation, a strike, a held extension and a recovery into the battle stance (`settle`), with the
- * cape and ponytail streaming hardest a frame after the strike. Every effect is painted in the
- * design's aura: violet, a pale lilac edge and a white-hot core. The combo, skill and state clips
- * (moves-combo.ts, moves-skills.ts, moves-states.ts) start from the stance (`fromReady`) and those
- * that hand back to it end in it (`settle`).
+ * It also holds what the other clips share: the great effects of the lance's blows. A thrust drives
+ * a spearhead of light out along its line (`spearhead`, with rings of force round it, `forceRings`),
+ * a level sweep leaves a deep crescent sheet round him (`sweepSheet`), a blow into the floor breaks
+ * shards of violet crystal out of it (`shard`) and a fast turn kicks a gust off it (`gust`). Every one
+ * says how far the blow strikes, just short of its range. Each attack has an anticipation, a strike,
+ * a held extension and a recovery into the battle stance (`settle`), the lance swelling as it swings
+ * (`big`), with the cape and ponytail streaming hardest a frame after the strike. Every effect is
+ * painted in the design's aura: violet, a pale lilac edge and a white-hot core. The combo, skill
+ * and state clips (moves-combo.ts, moves-skills.ts, moves-states.ts) start from the stance
+ * (`fromReady`) and those that hand back to it end in it (`settle`).
  */
 import type { RGB, Vec } from '../../paint.js';
-import { glowLine, pierce, puff, starburst } from '../fx.js';
+import { glowLine, pierce, puff } from '../fx.js';
 import { mixc, scanPoly } from '../raster.js';
-import { add3, type ChibiPose, clamp, cross3, type FxContext, mix, norm3, pose, solveRig, type V3, wave } from '../rig.js';
+import { add3, type ChibiPose, clamp, type FxContext, mix, norm3, pose, solveRig, type V3, wave } from '../rig.js';
 import { DRAGOON } from './design.js';
 
 const BUILD = DRAGOON.build;
@@ -94,194 +96,11 @@ export const AT_EASE: ChibiPose = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
 
-/** Where a pose's point is, in hero space (turned by the pose's `turn` into the turn-0 frame). */
-export function tipOf(p: ChibiPose): V3 {
-  const rig = solveRig(BUILD, p, W.grip2, W.haft);
-  const t = add3(rig.weapon.o, rig.weapon.u, TIP);
-  const a = ((p.turn ?? 0) * Math.PI) / 180;
-  return [t[0] * Math.cos(a) - t[2] * Math.sin(a), t[1], t[0] * Math.sin(a) + t[2] * Math.cos(a)];
-}
-
-/**
- * A drill of violet energy driven out of the point (strength k), from a little behind the point
- * to `len` past it, `radius` round at its widest and tapering to its far end: a white-hot core
- * beam two pixels thick along the thrust line, two broad violet ribbons with pale lilac rims
- * spiralling round it, and a violet glow filling the space between them, everything fading
- * toward the far end. `spin` turns the ribbons (advance it frame by frame). Toward the viewer a
- * thrust's point runs down the screen, so the drill stops short where it would run on under his
- * feet: it ends no lower on screen than a few pixels under the ground he stands on, and never
- * below the floor itself.
- */
-export function drill(p: ChibiPose, k: number, spin: number, len = 34, radius = 9): ChibiPose {
-  const paint = (x: FxContext): void => {
-    const w = x.rig.weapon;
-    const from = add3(w.o, w.u, TIP - 6);
-    const foot = x.proj([x.rig.pelvis.o[0], 0, x.rig.pelvis.o[2]])[1] + 4;
-    let L = len + 6;
-    for (let i = 0; i < 40 && L > 8; i++) {
-      const end = add3(from, w.u, L);
-      if (end[1] > radius * 0.5 + 1 && x.proj(end)[1] <= foot) break;
-      L *= 0.92;
-    }
-    spiral(x, from, w.u, L, k, radius, spin);
-  };
-  return withExtra(p, paint);
-}
-
-/**
- * The drill's spiral (see `drill`): from `from` along the unit direction `dir` for `L`, hero space.
- * Parts of it behind the line it wraps (or behind the figure) go under the figure, dimmer.
- */
-export function spiral(x: FxContext, from: V3, dir: V3, L: number, k: number, radius: number, spin: number): void {
-  const { c, aura } = x;
-  k = clamp(k, 0, 1.6);
-  if (k <= 0 || L < 2) return;
-  const ref: V3 = Math.abs(dir[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-  const e1 = norm3(cross3(dir, ref));
-  const e2 = cross3(dir, e1);
-  const A = x.proj(from);
-  const B = x.proj(add3(from, dir, L));
-  const seen = Math.hypot(B[0] - A[0], B[1] - A[1]);
-  const steps = Math.max(8, Math.ceil(Math.max(seen, L * 0.5) * 1.6));
-  // Across the line on screen (or, seen end on, up the screen).
-  const nx = seen > 0.5 ? -(B[1] - A[1]) / seen : 1;
-  const ny = seen > 0.5 ? (B[0] - A[0]) / seen : 0;
-  const r = (t: number): number => radius * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.7))) * (1 - 0.6 * t);
-  const turns = 0.6 + L / 40;
-  const fade = (t: number): number => Math.min(1, k) * Math.pow(1 - t, 0.8);
-  const behindLine = (p3: V3, ctr: V3): boolean => x.depth(p3) < x.depth(ctr) - 0.3;
-  // The glow filling it.
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const ctr = add3(from, dir, L * t);
-    const C = x.proj(ctr);
-    const edge = x.proj(add3(ctr, e1, r(t)));
-    const edge2 = x.proj(add3(ctr, e2, r(t)));
-    const rs = Math.max(1, Math.max(Math.hypot(edge[0] - C[0], edge[1] - C[1]), Math.hypot(edge2[0] - C[0], edge2[1] - C[1])) * 0.85);
-    for (let o = -Math.ceil(rs); o <= Math.ceil(rs); o++) {
-      const q = Math.abs(o) / rs;
-      if (q > 1) continue;
-      c.glow(C[0] + nx * o, C[1] + ny * o, aura.core, fade(t) * 0.3 * (1 - q * 0.6), x.behind(ctr));
-    }
-  }
-  // The two ribbons, each a band `bw` broad along the line wound round it: broad where it faces
-  // the viewer, thin where it turns edge on, its leading edge pale lilac. The halves behind the
-  // line first, then the core, then the halves in front.
-  const bw = Math.max(2, radius * 0.4);
-  const ribbon = (front: boolean): void => {
-    for (let s = 0; s < 2; s++) {
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const th = Math.PI * 2 * (turns * t + spin + s / 2);
-        const ctr = add3(from, dir, L * t);
-        const p3 = add3(add3(ctr, e1, Math.cos(th) * r(t)), e2, Math.sin(th) * r(t));
-        const back = behindLine(p3, ctr);
-        if (back === front) continue;
-        const lead = add3(p3, dir, bw * (1 - 0.5 * t));
-        const P = x.proj(p3);
-        const Q = x.proj(lead);
-        const a = fade(t) * (back ? 0.4 : 0.9);
-        const under = back || x.behind(p3);
-        glowLine(c, P, Q, aura.core, a, under);
-        c.glow(P[0], P[1] + 1, aura.core, a * 0.7, under);
-        c.glow(Q[0], Q[1], aura.edge, a * (back ? 0.5 : 0.95), under);
-      }
-    }
-  };
-  ribbon(false);
-  // The white-hot core beam, two pixels thick, violet toward its far end.
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    if (t > 0.85) break;
-    const ctr = add3(from, dir, L * t);
-    const C = x.proj(ctr);
-    const col: RGB = t < 0.45 ? aura.hot : mixc(aura.hot, aura.core, (t - 0.45) / 0.4);
-    for (const o of [-0.5, 0.5]) c.glow(C[0] + nx * o, C[1] + ny * o, col, Math.min(1, fade(t) * 1.1), x.behind(ctr));
-  }
-  ribbon(true);
-}
-
-/**
- * A white-hot flash at the point as a thrust lands (strength k): a starburst, white at its heart,
- * violet at its fringe, with a small ring of violet light round it.
- */
-export const flash =
-  (k: number) =>
-  (x: FxContext): void => {
-    const p = x.proj(x.tip);
-    starburst(x.c, p, 0.75 * k, x.aura.hot, x.aura.core, Math.min(1, k));
-    const r = 6 + 3 * k;
-    for (let i = 0; i < 24; i++) {
-      const th = (i / 24) * Math.PI * 2;
-      x.c.glow(p[0] + Math.cos(th) * r, p[1] + Math.sin(th) * r * 0.8, i % 3 ? x.aura.core : x.aura.edge, 0.55 * k);
-    }
-  };
-
 /** Adds a painter to a pose's own `fx.extra` (after whatever it paints already). */
 export const withExtra = (p: ChibiPose, f: (x: FxContext) => void): ChibiPose => {
   const prev = p.fx?.extra;
   return { ...p, fx: { ...p.fx, extra: prev ? both(prev, f) : f } };
 };
-
-/** A point of the turn-0 frame (as `tipOf` gives it) back in the pose's own, which painters work in. */
-export function ownFrame(x: FxContext, q: V3): V3 {
-  const a = -(((x.rig.pose.turn ?? 0) * Math.PI) / 180);
-  return [q[0] * Math.cos(a) - q[2] * Math.sin(a), q[1], q[0] * Math.sin(a) + q[2] * Math.cos(a)];
-}
-
-/**
- * Violet streaks along the path of the point (`from` to `to`, hero space at turn 0, as `tipOf`
- * gives them), `k` their strength: three thin lines running parallel to the path, one either side
- * of it and one down it, violet with pale lilac heads toward the point, fading toward where the
- * point started (each starts at its own seeded place), with a faint violet wash between them. A thrust's smear: a swoosh is an
- * arc, a thrust is a line. A thrust straight at the viewer or away would shrink to a dot, so its
- * streaks open out on screen to at least half their length, downward for one coming at the viewer
- * (nearer is lower on screen) and upward for one going away.
- */
-export const streak =
-  (from: V3, to: V3, k = 1, width = 3) =>
-  (x: FxContext): void => {
-    const a3 = ownFrame(x, from);
-    const b3 = ownFrame(x, to);
-    const B = x.proj(b3);
-    let A = x.proj(a3);
-    const full = Math.hypot(b3[0] - a3[0], b3[1] - a3[1], b3[2] - a3[2]);
-    const seen = Math.hypot(B[0] - A[0], B[1] - A[1]);
-    if (seen < full * 0.5 && full > 1) {
-      // Opened out behind the point: up the screen behind a point coming at the viewer.
-      const toward = x.depth(b3) > x.depth(a3);
-      const want: Vec = [0, toward ? 1 : -1];
-      const s = seen > 0.5 ? clamp(seen / (full * 0.5), 0, 1) : 0;
-      const d: Vec = seen > 0.5 ? [((B[0] - A[0]) / seen) * s + want[0] * (1 - s), ((B[1] - A[1]) / seen) * s + want[1] * (1 - s)] : want;
-      const dl = Math.hypot(d[0], d[1]) || 1;
-      A = [B[0] - (d[0] / dl) * full * 0.5, B[1] - (d[1] / dl) * full * 0.5];
-    }
-    const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
-    if (len < 2) return;
-    const ux = (B[0] - A[0]) / len;
-    const uy = (B[1] - A[1]) / len;
-    const behind = x.behind(b3) && x.behind(a3);
-    const at = (t: number, s: number): Vec => [A[0] + ux * len * t - uy * s, A[1] + uy * len * t + ux * s];
-    // The wash between the lines.
-    for (let t = 0; t <= 1; t += 1 / Math.ceil(len)) {
-      for (let s = -width; s <= width; s += 1) x.c.glow(at(t, s)[0], at(t, s)[1], x.aura.core, k * 0.22 * t * (1 - Math.abs(s) / (width + 1)), behind);
-    }
-    // The lines: one each side and one down the middle, of seeded lengths, stopping a little
-    // short of the point: violet, with a pale lilac head.
-    const lines = [-width, 0, width];
-    lines.forEach((s, i) => {
-      const t0 = 0.05 + x.hash(i, 151) * 0.35;
-      const t1 = 0.9 - x.hash(i, 152) * 0.12;
-      const n = Math.ceil(len * (t1 - t0));
-      for (let j = 0; j <= n; j++) {
-        const t = t0 + ((t1 - t0) * j) / Math.max(1, n);
-        const f = (t - t0) / (t1 - t0);
-        const col: RGB = f > 0.75 ? x.aura.edge : x.aura.core;
-        const p = at(t, s);
-        x.c.glow(p[0], p[1], col, k * (0.3 + 0.7 * f) * (s === 0 ? 0.7 : 1), behind);
-      }
-    });
-  };
 
 /**
  * A gust of violet energy kicked up round him (k from 0, just kicked up, to 1, blown out and fading):
@@ -356,7 +175,8 @@ const SHARD_SHADE: RGB = [106, 62, 196];
 /**
  * A shard of violet crystal breaking out of the floor at `at` (hero space), `h` tall and `w` to
  * either side at its foot, curving over the way of `lean` (sideways at its tip, a share of its
- * height) to a sharp point: a white-hot face, a violet one and one in shade. k is its strength.
+ * height) to a sharp point, its foot rounded off where it leaves the floor, slimmer while it is
+ * short: a white-hot face, a violet one and one in shade. k is its strength.
  */
 export function shard(x: FxContext, at: V3, lean: V3, h: number, w: number, k: number, under: boolean): void {
   const path = Array.from({ length: 11 }, (_, j): Vec => {
@@ -368,7 +188,8 @@ export function shard(x: FxContext, at: V3, lean: V3, h: number, w: number, k: n
     [-0.35, 0.35, RING_VIOLET, 1],
     [0.35, 1, SHARD_SHADE, 1],
   ];
-  sliver(x, path, (q) => w * Math.pow(1 - q, 0.75), bands, () => k, () => under);
+  const wide = Math.min(w, 1 + h * 0.2);
+  sliver(x, path, (q) => wide * Math.pow(1 - q, 0.75) * Math.sqrt(clamp((q * h + 0.6) / (wide * 0.8), 0, 1)), bands, () => k, () => under);
 }
 
 /**
@@ -641,16 +462,13 @@ export const settle = (p: ChibiPose, k: number, over: Partial<ChibiPose> = {}): 
  */
 export const fromReady = (p: ChibiPose, k: number, over: Partial<ChibiPose> = {}): ChibiPose => pose(mix(STANCE0, p, k), over);
 
-/** A point on the lance `back` short of its tip in a pose, in hero space (turned into the turn-0 frame, as `tipOf`). */
+/** A point on the lance `back` short of its tip in a pose, in hero space (turned into the turn-0 frame). */
 export function alongOf(p: ChibiPose, back: number): V3 {
   const rig = solveRig(BUILD, p, W.grip2, W.haft);
   const t = add3(rig.weapon.o, rig.weapon.u, TIP - back);
   const a = ((p.turn ?? 0) * Math.PI) / 180;
   return [t[0] * Math.cos(a) - t[2] * Math.sin(a), t[1], t[0] * Math.sin(a) + t[2] * Math.cos(a)];
 }
-
-/** Adds streaks along the thrust line to pose `b`'s effects: from `reach` back along the lance from its point to the point. */
-export const thrust = (b: ChibiPose, k = 1, width = 3, reach = 30): ChibiPose => withExtra(b, streak(alongOf(b, reach), tipOf(b), k, width));
 
 /**
  * The head's own tip for a pose leaning `lean`, so that the head pitches `pitch` in all (the rig

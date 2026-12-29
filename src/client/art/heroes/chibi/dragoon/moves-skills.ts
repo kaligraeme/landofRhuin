@@ -4,28 +4,32 @@
  * server wind-up, so they take 0.06 s each and the rest share the clip's seconds. A weapon skill's
  * clip is named after its hotbar slot.
  *
- *   special   7  (1 wind-up) Sweeping Strike: wound up to his right with the haft held low and
- *                level, then swung round low and wide through 200 degrees in front of him, a level
- *                violet arc trailing the point and a gust of violet energy kicked up off the floor
- *   q         8  (2 wind-up) Piercing Thrust: drawn far back and low while the point gathers its
- *                glow, then a deep lunge, the front hand sliding up the haft, a long spiral of
- *                violet energy off the point well past it
+ *   special   7  (1 wind-up) Sweeping Strike: wound right round to his right with the haft held low
+ *                and level, then swung round low and wide through 200 degrees in front of him, a
+ *                huge crescent of violet light trailing the point out to the sweep's full reach and
+ *                a gust of violet energy kicked up off the floor
+ *   q         8  (2 wind-up) Piercing Thrust, the longest thrust of all: drawn far back and low
+ *                while the point gathers its glow, then the deepest lunge, the hands sliding back
+ *                to the butt end, a great spearhead of light far out past the point with five rings
+ *                of force opening round it
  *   e        11  (1 wind-up) Vault Strike, the dragoon's jump: a deep crouch with violet light
  *                gathering at his feet, a launch straight up with a ring on the floor and a beam
  *                rising under him, out of the top of the frame for two frames (only the beam he
  *                left and a glint where he turns over high above), then a dive back in point first,
- *                a violet beam trailing down out of the sky behind him and energy spiralling round
- *                the point, the cape spread like wings; the point driven into the floor as he
- *                lands, a burst of rays and a ring, dust. The server moves him to his aim at once,
- *                so it plays in place.
+ *                riding down in a spearhead of light with a violet beam trailing down out of the
+ *                sky behind him, the cape spread like wings; the point driven into the floor as he
+ *                lands, blades of light and a ring rolling out over the floor and a crown of violet
+ *                shards breaking out of it round him, dust. The server moves him to his aim at
+ *                once, so it plays in place.
  *   r        10  (1 wind-up) Whirling Lance: two fast turns with the haft held level at its
- *                middle in both hands, a violet ring round him that trails the point, the cape and
- *                ponytail flung out
- *   ult      12  (2 wind-up) Skewer: the lance couched low under his arm, a crouch while the
- *                energy gathers, then a charge in long bounding strides, crisp violet echoes of
- *                his silhouette a stride apart behind him and a spearhead of light sheathing the
- *                point, a great burst and a bright ring at the point, and a skidding stop. The
- *                server moves him, so it plays in place.
+ *                middle in both hands, a very broad band of violet light round him trailing the
+ *                point, out nearly to all it strikes, and a slimmer one trailing the butt inside
+ *                it, half a turn behind, the cape and ponytail flung out
+ *   ult      12  (2 wind-up) Skewer: the lance couched low under his arm, a deep crouch while the
+ *                energy gathers, then a charge in long bounding strides inside a giant spearhead of
+ *                light, its flanks sweeping back past him on both sides, crisp violet echoes of his
+ *                silhouette a stride apart behind him, a great burst and a bright ring at the
+ *                point, and a skidding stop. The server moves him, so it plays in place.
  *   cast      8  (2 wind-up) role skills (Bloodrush, Second Wind) and the Elixir: the lance
  *                lifted upright beside his shoulder, spun once level round his hips and planted
  *                upright beside him, a flare of violet rays behind him and a burst round him
@@ -34,11 +38,11 @@
  * (`fromReady`) and its last frames ease back into it (`settle`), so the loop takes over smoothly.
  */
 import type { RGB, Vec } from '../../paint.js';
-import { DUST, DUST_DARK, glowLine, puff } from '../fx.js';
+import { DUST, DUST_DARK, glowLine, puff, starburst } from '../fx.js';
 import { scanPoly } from '../raster.js';
-import { add3, type ChibiPose, clamp, cross3, DEPTH, type FxContext, lerp, norm3, pose, solveRig, type V3 } from '../rig.js';
+import { add3, type ChibiPose, clamp, DEPTH, type FxContext, lerp, norm3, pose, solveRig, type V3 } from '../rig.js';
 import { DRAGOON } from './design.js';
-import { alongOf, both, drill, flash, forceRings, fromReady, gust, headUp, READY, RING_VIOLET, settle, shard, type SheetBand, sliver, spearhead, sweepSheet, withExtra } from './moves-core.js';
+import { both, forceRings, fromReady, gust, headUp, READY, RING_VIOLET, settle, shard, type SheetBand, sliver, spearhead, sweepSheet, thrustLine, withExtra } from './moves-core.js';
 
 const S = READY;
 const BUILD = DRAGOON.build;
@@ -75,19 +79,6 @@ const skid =
         x.c.glow(p[0], p[1], col, 0.95 * k);
         x.c.glow(p[0] + 1, p[1], col, 0.7 * k);
       }
-    }
-  };
-
-/** A burst of violet energy at the point: white streaks thrown out round it (strength k). */
-const burstAt =
-  (at: 'tip' | V3, k: number) =>
-  (x: FxContext): void => {
-    const p = x.proj(at === 'tip' ? x.tip : at);
-    for (let i = 0; i < 10; i++) {
-      const th = (i / 10) * Math.PI * 2 + x.hash(i, 131) * 0.4;
-      const r0 = 6 + 4 * k;
-      const r1 = r0 + (6 + x.hash(i, 132) * 8) * k;
-      glowLine(x.c, [p[0] + Math.cos(th) * r0, p[1] + Math.sin(th) * r0 * 0.7], [p[0] + Math.cos(th) * r1, p[1] + Math.sin(th) * r1 * 0.7], i % 2 ? x.aura.core : x.aura.hot, 0.85 * k);
     }
   };
 
@@ -526,137 +517,71 @@ const r: ChibiPose[] = [
  * turned a little across toward his left so that toward the viewer the lance still shows its
  * length down the screen.
  */
-const COUCH: ChibiPose = pose(S, { x: 10, y: 6, lean: 30, twist: 14, head: headUp(30, 1), look: -4, handF: [0, 17, 6], weapon: 94, roll: 0, yaw: -30, grip: -20, grip2: 16, face: 'shout', wind: 1.2, lift: 0.1 });
-
-/** A screen polygon's convex hull (Andrew's monotone chain), counter-clockwise on screen. */
-function hull(pts: readonly Vec[]): Vec[] {
-  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (p.length < 3) return p;
-  const turn = (o: Vec, a: Vec, b: Vec): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: Vec[] = [];
-  for (const q of p) {
-    while (lower.length >= 2 && turn(lower[lower.length - 2] as Vec, lower[lower.length - 1] as Vec, q) <= 0) lower.pop();
-    lower.push(q);
-  }
-  const upper: Vec[] = [];
-  for (let i = p.length - 1; i >= 0; i--) {
-    const q = p[i] as Vec;
-    while (upper.length >= 2 && turn(upper[upper.length - 2] as Vec, upper[upper.length - 1] as Vec, q) <= 0) upper.pop();
-    upper.push(q);
-  }
-  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
-}
-
-/** How far the cone runs past the point, back from it along the lance, and how wide its mouth is. */
-const CONE_AHEAD = 13;
-const CONE_BACK = 16;
-const CONE_R = 7.5;
+const COUCH: ChibiPose = pose(S, { x: 10, y: 6, lean: 31, twist: 14, head: headUp(31, 1), look: -4, handF: [0, 17, 6], weapon: 91, roll: 0, yaw: -10, grip: -20, grip2: 16, face: 'shout', wind: 1.2, lift: 0.1 });
 
 /**
- * The cone of energy he drives before him (strength k; `spin` turns its streaks, advance it frame
- * by frame): a spearhead of violet light sheathing the lance's point, its apex well ahead of the
- * point and its mouth, fourteen pixels across, back round the vamplate: violet within, rimmed in
- * the pale lilac edge, a white-hot core along the lance's line to the apex and two streaks winding
- * round it. Seen end on (charging at the viewer or away) it would close up into a flat disc, so it
- * turns into a starburst of spikes round the point instead, in proportion.
+ * The prow of light he drives before him, the lance held as in pose `p` (strength k; `spin` winds
+ * its streaks along, advance it frame by frame): a giant spearhead with its apex `ahead` pixels out
+ * from his middle, `wide` to either side at its shoulders, its flanks sweeping back past him on
+ * both sides and drawing out to points, so he rides in the hollow of it as behind the bow wave of a
+ * ship. White-hot along its leading edges, violet within, a dart of white light down its middle from
+ * the lance's point to the apex, streaks of light streaming back along its faces. It lies under
+ * him, so he and the lance stay clear; coming at the viewer or going away it is drawn nearly as
+ * long (`thrustLine`), as far as the frame holds it.
  */
-const cone =
-  (k: number, spin: number) =>
-  (x: FxContext): void => {
+const prow = (p: ChibiPose, k: number, spin: number, ahead = 214, wide = 50): ((x: FxContext) => void) => {
+  const line = thrustLine(p, 4, ahead);
+  return (x) => {
     const { c, aura } = x;
-    const u = x.rig.weapon.u;
-    const tip = x.tip;
-    const ref: V3 = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-    const e1 = norm3(cross3(u, ref));
-    const e2 = cross3(u, e1);
-    const apex = add3(tip, u, CONE_AHEAD);
-    const mouth = add3(tip, u, -CONE_BACK);
-    const L = CONE_AHEAD + CONE_BACK;
-    const on = (d: number, th: number): V3 => {
-      const r = CONE_R * (1 - (d + CONE_BACK) / L);
-      return add3(add3(add3(tip, u, d), e1, Math.cos(th) * r), e2, Math.sin(th) * r);
-    };
-    const A = x.proj(apex);
-    const M = x.proj(mouth);
-    const P = x.proj(tip);
-    const under = x.behind(tip);
-    // How far along the screen the cone runs, as a share of its length: 1 side on, 0 end on.
-    const seen = clamp(Math.hypot(A[0] - M[0], A[1] - M[1]) / L, 0, 1);
-    const side = clamp((seen - 0.18) / 0.37, 0, 1);
-    const ring: Vec[] = [];
-    for (let j = 0; j < 24; j++) ring.push(x.proj(on(-CONE_BACK, (j / 24) * Math.PI * 2)));
-    if (side > 0) {
-      // The fill: the whole cone in violet, an inner cone brighter, fading toward the mouth.
-      const outer = hull([A, ...ring]);
-      scanPoly(outer, c.w, c.h, (px, py) => {
-        const t = clamp(((px + 0.5 - A[0]) * (M[0] - A[0]) + (py + 0.5 - A[1]) * (M[1] - A[1])) / ((M[0] - A[0]) ** 2 + (M[1] - A[1]) ** 2 || 1), 0, 1);
-        c.glow(px, py, aura.core, k * side * (0.6 - 0.25 * t), under);
-      });
-      const inner = hull([A, ...ring.map((q): Vec => [M[0] + (q[0] - M[0]) * 0.45, M[1] + (q[1] - M[1]) * 0.45])]);
-      scanPoly(inner, c.w, c.h, (px, py) => c.glow(px, py, RING_VIOLET, k * side * 0.6, under));
-      // The rims: the cone's two edges from the apex and the near half of its mouth, pale lilac.
-      const i = outer.findIndex((q) => q === A);
-      if (i >= 0) {
-        for (const j of [i - 1, i + 1]) {
-          const q = outer[(j + outer.length) % outer.length] as Vec;
-          glowLine(c, A, q, aura.edge, k * side * 0.95, under);
-        }
-      }
-      ring.forEach((q, j) => {
-        const back = x.depth(on(-CONE_BACK, (j / 24) * Math.PI * 2)) < x.depth(mouth);
-        glowLine(c, q, ring[(j + 1) % ring.length] as Vec, back ? aura.core : aura.edge, k * side * (back ? 0.4 : 0.8), under);
-      });
-      // Two streaks winding round it from the mouth to the apex.
-      for (let s2 = 0; s2 < 2; s2++) {
-        let prev: Vec | null = null;
-        for (let n = 0; n <= 16; n++) {
-          const t = n / 16;
-          const q3 = on(-CONE_BACK + L * t, Math.PI * 2 * (t * 1.2 + spin + s2 / 2));
-          const q = x.proj(q3);
-          if (prev && x.depth(q3) >= x.depth(add3(tip, u, -CONE_BACK + L * t))) glowLine(c, prev, q, aura.edge, k * side * 0.7 * (0.4 + 0.6 * t), under);
-          prev = q;
-        }
+    const { s, d, L: full, seen } = line(x);
+    const w = wide * clamp(0.7 + 0.3 * seen, 0.8, 1);
+    const room = d[1] > 0 ? (c.h - 6 - s[1]) / d[1] : (6 - s[1]) / Math.min(-1e-3, d[1]);
+    const L = Math.min(full, room);
+    const A: Vec = [s[0] + d[0] * L, s[1] + d[1] * L];
+    // All of it by how far behind the apex: its shoulders, the notch he rides in, the tails' ends.
+    const shoulder = L * 0.74;
+    const notch = L * 0.68;
+    const end = L + 74;
+    const outer = (t: number): number => (t < shoulder ? w * (1 - Math.pow(1 - t / shoulder, 1.4)) : w * (1 + 0.2 * Math.pow((t - shoulder) / (end - shoulder), 1.6)));
+    const inner = (t: number): number => (t < notch ? 0 : outer(t) * Math.pow((t - notch) / (end - notch), 0.5));
+    const m = w * 1.25 + 2;
+    // White-hot at full strength, violet as it gathers or fades.
+    const hot = k > 0.8 ? aura.hot : RING_VIOLET;
+    const B: Vec = [A[0] - d[0] * end, A[1] - d[1] * end];
+    for (let py = Math.floor(Math.min(A[1], B[1]) - m); py <= Math.max(A[1], B[1]) + m; py++) {
+      for (let px = Math.floor(Math.min(A[0], B[0]) - m); px <= Math.max(A[0], B[0]) + m; px++) {
+        const rx = A[0] - px - 0.5;
+        const ry = A[1] - py - 0.5;
+        const t = rx * d[0] + ry * d[1];
+        if (t < 0 || t > end) continue;
+        const r = Math.abs(rx * d[1] - ry * d[0]);
+        const o = outer(t);
+        const i = inner(t);
+        if (r > o || r < i) continue;
+        // How far in from the leading edge, in pixels and as a share of what there is of it here.
+        const e = o - r;
+        const q = (o - r) / Math.max(1, o - i);
+        const fade = k * (1 - 0.6 * Math.pow(t / end, 2));
+        // The dart down the middle.
+        const g = r / Math.max(0.5, 9 * Math.pow(Math.min(1, t / (L * 0.3)), 0.8) * Math.pow(clamp(1 - t / notch, 0, 1), 0.5));
+        const [col, al]: [RGB, number] = g < 0.5 ? [hot, 1] : g < 1 ? [aura.edge, 0.95] : e < 2.4 ? [hot, 1] : e < 5 ? [aura.edge, 0.95] : q < 0.42 ? [RING_VIOLET, 0.9] : q < 0.74 ? [aura.core, 0.85] : [aura.core, 0.62];
+        c.glow(px, py, col, al * fade, true);
       }
     }
-    if (side < 1) {
-      // End on: a starburst of spikes round the point, white-hot at their roots, violet outward.
-      const n = 10;
-      for (let j = 0; j < n; j++) {
-        const th = (j / n) * Math.PI * 2 + spin * 0.8;
-        const len = (j % 2 ? 10 : 17) * (0.8 + 0.4 * x.hash(j, 191));
-        const ex = P[0] + Math.cos(th) * len;
-        const ey = P[1] + Math.sin(th) * len * 0.85;
-        const steps = Math.ceil(len);
-        for (let q = 0; q <= steps; q++) {
-          const t = q / steps;
-          const w = (1 - t) * 1.6;
-          const px = P[0] + (ex - P[0]) * t;
-          const py = P[1] + (ey - P[1]) * t;
-          const col: RGB = t < 0.3 ? aura.hot : t < 0.7 ? RING_VIOLET : aura.edge;
-          c.glow(px, py, col, k * (1 - side) * (1 - t * 0.6), under);
-          if (w > 0.8) {
-            c.glow(px - Math.sin(th), py + Math.cos(th), aura.core, k * (1 - side) * 0.6 * (1 - t), under);
-            c.glow(px + Math.sin(th), py - Math.cos(th), aura.core, k * (1 - side) * 0.6 * (1 - t), under);
-          }
-        }
-      }
-      for (let dy = -4; dy <= 4; dy++) {
-        for (let dx = -4; dx <= 4; dx++) {
-          const d = Math.hypot(dx, dy);
-          if (d <= 4.2) c.glow(P[0] + dx, P[1] + dy, d < 2 ? aura.hot : RING_VIOLET, k * (1 - side) * (d < 2 ? 1 : 0.55), under);
-        }
-      }
-    }
-    // The white-hot core along the lance's line, from just behind the point to the apex.
-    const B = x.proj(add3(tip, u, -4));
-    const n = Math.max(1, Math.ceil(Math.hypot(A[0] - B[0], A[1] - B[1])));
-    const nx = -(A[1] - B[1]) / n;
-    const ny = (A[0] - B[0]) / n;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      for (const o of [-0.5, 0.5]) c.glow(B[0] + (A[0] - B[0]) * t + nx * o, B[1] + (A[1] - B[1]) * t + ny * o, t < 0.75 ? aura.hot : aura.edge, k * (1 - 0.3 * t), under);
+    // Streaks streaming back along its faces, each a sliver keeping its share of the way out.
+    for (let i = 0; i < 8; i++) {
+      const way = i % 2 ? 1 : -1;
+      const share = 0.3 + 0.5 * x.hash(i, 271);
+      const from = lerp(0.12, 0.95, (x.hash(i, 272) + spin) % 1) * end;
+      const path = Array.from({ length: 9 }, (_, j): Vec => {
+        const t = Math.min(end, from + (j / 8) * 46);
+        const r = way * lerp(inner(t), outer(t), share);
+        return [A[0] - d[0] * t - d[1] * r, A[1] - d[1] * t + d[0] * r];
+      });
+      sliver(x, path, (t) => 1.7 * Math.pow(Math.min(1, t * 5), 0.7) * (1 - t), [[-1, 1, aura.hot, 0.9]], (t) => k * (1 - 0.6 * t), () => true);
     }
   };
+};
 
 /**
  * Crisp afterimages of his whole silhouette as painted (strength k): `n` copies trailing a stride
@@ -702,37 +627,70 @@ const echoes =
     }
   };
 
-/** A ring of violet energy thrown out round the point (radius r on screen, strength k): two pixels thick, pale lilac at its rim. */
-const shockAt =
-  (r: number, k: number) =>
+/** The blow at the end of the charge: the stride he strikes home in. */
+const HOME = pose(COUCH, { x: 14, y: 5, lean: 34, head: headUp(34, 1), big: 1.35, footF: [-16, -8, 5], footB: [27, -2, 5], phase: 0.7 });
+/** Where it lands: on the spearhead's middle line, just ahead of the lance's point. */
+const struck = thrustLine(HOME, 4, 138);
+
+/**
+ * The burst as the charge strikes home (strength k), hanging where it landed: a ring of violet
+ * energy thrown out to `r`, white at its front with violet fading in behind it, and slivers of
+ * white light flung out through it, longer and shorter by turns; with a `star` it is still white
+ * hot at its heart. It goes behind him, so it never crosses his face.
+ */
+const blow =
+  (r: number, k: number, star = 0) =>
   (x: FxContext): void => {
-    const p = x.proj(x.tip);
-    const n = Math.ceil(r * 8);
-    for (let j = 0; j < n; j++) {
-      const th = (j / n) * Math.PI * 2;
-      for (const [dr, col, a] of [[0.5, x.aura.edge, 1], [-0.5, RING_VIOLET, 0.9], [-1.5, x.aura.core, 0.4], [1.5, x.aura.core, 0.25]] as const) {
-        x.c.glow(p[0] + Math.cos(th) * (r + dr), p[1] + Math.sin(th) * (r + dr) * 0.8, col, a * k);
+    const { c, aura, hash } = x;
+    const { s, d, L } = struck(x);
+    // Nearer him coming at the viewer, where the frame would cut it off.
+    const at = d[1] > 0 ? Math.min(L, (c.h - 74 - s[1]) / d[1]) : L;
+    const p: Vec = [s[0] + d[0] * at, s[1] + d[1] * at];
+    const band = 5 + r * 0.18;
+    for (let dy = -Math.ceil(r) - 1; dy <= r + 1; dy++) {
+      for (let dx = -Math.ceil(r) - 1; dx <= r + 1; dx++) {
+        const f = r - Math.hypot(dx, dy / 0.9);
+        if (f < 0 || f > band) continue;
+        c.glow(p[0] + dx, p[1] + dy, f < 1.8 ? aura.hot : f < 4 ? aura.edge : f < band * 0.6 ? RING_VIOLET : aura.core, k * (f < 4 ? 0.95 : 0.8 * (1 - f / band)), true);
       }
     }
+    for (let i = 0; i < 12; i++) {
+      const th = ((i + 0.5 * hash(i, 281)) / 12) * Math.PI * 2;
+      const r0 = r * 0.42;
+      const r1 = r * (i % 2 ? 1.1 : 1.36) * (0.92 + 0.14 * hash(i, 282));
+      const path = Array.from({ length: 8 }, (_, j): Vec => {
+        const q = lerp(r0, r1, j / 7);
+        return [p[0] + Math.cos(th) * q, p[1] + Math.sin(th) * q * 0.9];
+      });
+      sliver(x, path, (t) => 2.6 * Math.pow(Math.min(1, t * 3), 0.7) * (1 - t), [[-1, 0.2, aura.hot, 1], [0.2, 1, RING_VIOLET, 0.9]], () => k, () => true);
+    }
+    if (star > 0) starburst(c, p, star, aura.hot, aura.core, 1, x.behind(add3(x.tip, x.rig.weapon.u, 10)));
   };
 
+/** One frame of the charge: a bounding stride (`over`), the prow of light before him with its streaks wound on to `spin`, his echoes behind. */
+const charge = (over: Partial<ChibiPose>, spin: number, dust = 0): ChibiPose => {
+  const p = pose(COUCH, { big: 1.3, ...over });
+  return { ...p, fx: { rune: 1, aura: 0.45, speed: 0.6, dust, extra: both(prow(p, 1, spin), echoes(1)) } };
+};
+
 const ult: ChibiPose[] = [
-  // Couched and crouching, the energy gathering round the point.
-  fromReady(pose(COUCH, { x: -3, y: 11, lean: 22, twist: 22, head: headUp(22, 2), footF: [-15, 0, 5.2], footB: [10, 0, 5.6], handF: [-4, 17, 7], face: 'grit', wind: 0.3, lift: 0.2, fx: { rune: 0.8, aura: 0.6, dust: 0.4 } }), 0.85),
-  pose(COUCH, { x: -4, y: 13, lean: 24, twist: 24, head: headUp(24, 2), footF: [-16, 0, 5.2], footB: [10, 0, 5.6], handF: [-4, 17.5, 7], face: 'grit', wind: 0.4, lift: 0.5, phase: 0.1, fx: { rune: 1, aura: 1, dust: 0.6, extra: cone(0.45, 0) } }),
-  // Launch: the back leg drives off, the front knee comes through.
-  pose(COUCH, { x: 6, y: 6, footF: [-18, 0, 5], footB: [14, -7, 5], phase: 0.2, fx: { rune: 1, aura: 0.5, dust: 1, speed: 0.5, extra: both(echoes(0.7, 2), cone(0.8, 0.1)) } }),
+  // Couched and crouching, drawn right back over his heels, the energy gathering round the point.
+  fromReady(pose(COUCH, { x: -6, y: 13, lean: 20, twist: 26, head: headUp(20, 2), footF: [-18, 0, 5.2], footB: [11, 0, 5.6], handF: [-7, 17, 7], big: 1.08, face: 'grit', wind: 0.3, lift: 0.2, fx: { rune: 0.8, aura: 0.6, dust: 0.5 } }), 0.88),
+  withExtra(pose(COUCH, { x: -9, y: 16, lean: 23, twist: 30, head: headUp(23, 2), footF: [-20, 0, 5.2], footB: [11, 0, 5.6], handF: [-8, 17.5, 7], big: 1.15, face: 'grit', wind: 0.4, lift: 0.4, phase: 0.1, fx: { rune: 1, aura: 1, dust: 0.8, wisps: 0.7 } }), prow(pose(COUCH, { x: -9, y: 16, lean: 23, twist: 30, handF: [-8, 17.5, 7], big: 1.15 }), 0.5, 0, 120, 24)),
+  // Launch: the back leg drives off, the front knee comes through, the prow of light bursting open.
+  ((p: ChibiPose): ChibiPose => ({ ...p, fx: { rune: 1, aura: 0.5, dust: 1, speed: 0.5, extra: both(prow(p, 0.9, 0.12, 180, 42), echoes(0.7, 2)) } }))(pose(COUCH, { x: 8, y: 7, lean: 33, head: headUp(33, 1), big: 1.25, footF: [-20, 0, 5], footB: [16, -7, 5], phase: 0.2 })),
   // The charge: long bounding strides, barely touching the floor, his echoes a stride apart behind him.
-  pose(COUCH, { y: 1, footF: [-16, -10, 5], footB: [24, -4, 5], phase: 0.3, fx: { rune: 1, aura: 0.45, speed: 0.6, extra: both(echoes(1), cone(1.1, 0.25)) } }),
-  pose(COUCH, { y: 6, footF: [12, -12, 5], footB: [8, 0, 5], lift: 0.15, phase: 0.4, fx: { rune: 1, aura: 0.45, speed: 0.6, dust: 0.7, extra: both(echoes(1), cone(1.1, 0.4)) } }),
-  pose(COUCH, { y: 1, footF: [24, -4, 5], footB: [-16, -10, 5], phase: 0.5, fx: { rune: 1, aura: 0.45, speed: 0.6, extra: both(echoes(1), cone(1.1, 0.55)) } }),
-  pose(COUCH, { y: 6, footF: [8, 0, 5], footB: [12, -12, 5], phase: 0.6, fx: { rune: 1, aura: 0.45, speed: 0.6, dust: 0.7, extra: both(echoes(1), cone(1.1, 0.7)) } }),
+  charge({ y: 1, footF: [-18, -10, 5], footB: [26, -4, 5], phase: 0.3 }, 0.25),
+  charge({ y: 6, footF: [12, -12, 5], footB: [8, 0, 5], lift: 0.15, phase: 0.4 }, 0.4, 0.7),
+  charge({ y: 1, footF: [26, -4, 5], footB: [-18, -10, 5], phase: 0.5 }, 0.55),
+  charge({ y: 6, footF: [8, 0, 5], footB: [12, -12, 5], phase: 0.6 }, 0.7, 0.7),
   // Skewered: a great burst of energy at the point, a white flash and a bright ring thrown out round it.
-  pose(COUCH, { y: 2, footF: [-14, -8, 5], footB: [22, -3, 5], phase: 0.7, fx: { rune: 1, aura: 0.6, speed: 0.5, impact: 2, extra: both(echoes(0.8), cone(0.6, 0.85), flash(2.2), burstAt('tip', 1.8), shockAt(20, 1)) } }),
-  // The braced, skidding stop: the lead leg thrust out, the body thrown back, the point still up.
-  pose(S, { x: 12, y: 12, lean: -4, twist: 10, head: -2, look: -4, footF: [2, 0, 5.6], footB: [26, 0, 6], handF: [-2, 15, 8], weapon: 78, roll: 0, yaw: -30, grip: -16, grip2: 18, face: 'grit', wind: -0.2, lift: 0.5, sway: 0.4, phase: 0.85, fx: { aura: 0.5, dust: 1, speed: 0.3, extra: both(skid(1), burstAt('tip', 0.6), shockAt(30, 0.8)) } }),
-  pose(S, { x: 10, y: 9, lean: 6, twist: 14, head: 1, footF: [-4, 0, 5.6], footB: [20, 0, 6], handF: [-3, 16, 7.5], weapon: 64, yaw: -38, grip: -10, grip2: 16, face: 'stern', wind: 0.3, lift: 0.3, phase: 1, fx: { aura: 0.2, dust: 0.5, extra: skid(0.45) } }),
-  settle(pose(S, { x: 6, y: 7, lean: 8, footF: [-8, 0, 5.4], footB: [16, 0, 5.8] }), 0.6, { phase: 1.1, fx: { extra: skid(0.15) } }),
+  { ...HOME, fx: { rune: 1, aura: 0.6, speed: 0.5, dust: 1, extra: both(prow(HOME, 0.85, 0.85), echoes(0.8), blow(38, 1, 3)) } },
+  // The braced, skidding stop: the lead leg thrust far out, the body thrown back, the point still
+  // up, the prow of light running on out ahead of him as it fades.
+  withExtra(pose(S, { x: 12, y: 14, lean: -8, twist: 8, head: -1, look: -4, footF: [0, 0, 5.6], footB: [30, 0, 6], handF: [-3, 15, 8], weapon: 80, roll: 0, yaw: -22, big: 1.2, grip: -16, grip2: 18, face: 'grit', wind: -0.2, lift: 0.5, sway: 0.4, phase: 0.85, fx: { aura: 0.5, dust: 1, speed: 0.3 } }), both(skid(1.3), prow(HOME, 0.4, 0.95), blow(56, 0.75))),
+  pose(S, { x: 10, y: 10, lean: 4, twist: 14, head: 1, footF: [-4, 0, 5.6], footB: [22, 0, 6], handF: [-3, 16, 7.5], weapon: 64, yaw: -38, big: 1.08, grip: -10, grip2: 16, face: 'stern', wind: 0.3, lift: 0.3, phase: 1, fx: { aura: 0.2, dust: 0.6, extra: skid(0.6) } }),
+  settle(pose(S, { x: 6, y: 7, lean: 8, footF: [-8, 0, 5.4], footB: [16, 0, 5.8] }), 0.6, { phase: 1.1, fx: { extra: skid(0.2) } }),
   settle(pose(S, { x: 6, y: 7, lean: 8, footF: [-8, 0, 5.4], footB: [16, 0, 5.8] }), 0.92, { phase: 1.2 }),
 ];
 

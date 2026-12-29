@@ -2,29 +2,34 @@
  * The Dragoon's basic attack: a combo of five named hits, each a clip of its own in the chibi pose
  * format (rig.ts, ChibiPose). The server lands the blow as the swing starts, so every clip strikes
  * on the first frame after its wind-up. Each hit goes its own way, so it can be told from the
- * figure alone, and the five grow heavier toward the last.
+ * figure alone, and the five grow heavier toward the last. All are drawn large: a deep wind-up, the
+ * lance swelling as it swings (`big`), and an effect that reaches nearly as far as the blow does.
  *
- *   atk1   7  (1 wind-up) Lance Thrust: a quick low jab, the hands slid back and the point dropped
- *             to the hip, then snapped out at hip height with a stamp of the lead foot, a short drill
- *   atk2   8  (1 wind-up) Rising Talon: crouched, the head low by the right foot, then swept up
- *             across the front to high on the left as the body rises and leans back, a claw of violet
- *             light behind it whose tip curls over past the point
- *   atk3   8  (1 wind-up) Haft Sweep: wound round to the left, the haft held long and level at the
- *             waist, then swept through 200 degrees to the right, the body turning with it, a thin
- *             flat fan ruled with lines of light under the whole haft. It runs the other way from
- *             Sweeping Strike, and higher off the floor
- *   atk4  10  (1 wind-up) Fang Flurry: three quick thrusts, high, low and between, each leaving a
- *             fang of light hanging, so that all three show at the last and longest
- *   atk5  10  (2 wind-up) Wyrmfall: a low leap, the lance drawn back overhead, then driven down
- *             into the floor ahead in a deep lunge, a ridge of violet shards breaking out of the
- *             floor along the line beyond it
+ *   atk1   7  (1 wind-up) Lance Thrust: coiled over the back foot, the hands slid back and the point
+ *             drawn in to the hip, then driven out at hip height in a deep lunge, a spearhead of
+ *             light with two rings of force running on well past the point
+ *   atk2   8  (1 wind-up) Rising Talon: crouched and wound round to the right, the head low by the
+ *             right foot, then raked up across the front to high on the left as the body rises and is
+ *             thrown back, three claws of violet light behind it, taller than the figure, their tips
+ *             curling over past the point
+ *   atk3   8  (1 wind-up) Haft Sweep: wound far round to the left, the haft held long and level at
+ *             the waist, then swept through more than 200 degrees to the right, the body turning with
+ *             it, under it a vast flat fan ruled with ribs of light, out to the sweep's full reach.
+ *             It runs the other way from Sweeping Strike, and higher off the floor
+ *   atk4  10  (1 wind-up) Fang Flurry: three thrusts, high, low and between, each farther and
+ *             heavier than the last and each leaving a great fang of light hanging, so that all
+ *             three show at the last, which has rings of force round it as well
+ *   atk5  10  (2 wind-up) Wyrmfall: a towering leap, the lance laid back overhead, then driven down
+ *             into the floor ahead in a deep lunge, a broad claw of light down the path it fell by, a
+ *             star where it strikes and a ridge of tall violet shards breaking out of the floor along
+ *             the line beyond it
  *
- * The trails are painted in the design's aura, as the thrusts' streaks and drill in moves-core.ts.
+ * The trails are painted in the design's aura, as are the shared effects in moves-core.ts.
  */
-import type { RGB, Vec } from '../../paint.js';
+import type { Vec } from '../../paint.js';
 import { DUST, DUST_DARK, glowLine, puff, starburst } from '../fx.js';
 import { mixc } from '../raster.js';
-import { add3, type ChibiPose, clamp, type FxContext, lerp, lerp3, mix, norm3, pose, type V3 } from '../rig.js';
+import { add3, type ChibiPose, clamp, type FxContext, lerp3, mix, norm3, pose, type V3 } from '../rig.js';
 import { alongOf, type Band, both, fromReady, headUp, heat, READY, RING_VIOLET, settle, shard, type SheetBand, sliver, spearhead, sweepSheet, thrustLine, withExtra } from './moves-core.js';
 
 // ── Trails of the combo's own ────────────────────────────────────────────────────────────────
@@ -100,8 +105,8 @@ function claw(x: FxContext, along: readonly Vec[], from: number, to: number, k: 
 
 // The hands slide back past the rear hip, the body coiled over the back foot and the point drawn in
 // level with the hip; then it snaps out at hip height in a deep lunge, the lead foot stamping far
-// forward, the lead hand sliding up the haft: a white-hot flash at the point, a spearhead of light
-// sheathing the lance's head and running on past it, a short drill off it.
+// forward, the lead hand sliding up the haft, a spearhead of light sheathing the lance's head and
+// running on past it.
 const A1_DRAW = pose(READY, { x: -11, y: 10, lean: -8, twist: 40, big: 1.1, head: headUp(-8, 4), look: -6, footF: [-16, 0, 5], footB: [8, -2, 5.4], handF: [-14, 20, 8], weapon: 86, yaw: -32, grip: -6, grip2: 14, wind: 0.3, lift: 0.1, sway: 0.2, phase: 0.1, face: 'grit', fx: { rune: 0.6 } });
 const A1_HIT = pose(READY, { x: 13, y: 12, lean: 28, twist: 4, head: headUp(28), look: -2, footF: [-15, 0, 5], footB: [27, 0, 5.8], handF: [10, 17, 5], weapon: 91, yaw: -26, big: 1.28, grip: -10, grip2: 26, wind: 1.2, phase: 0.3, face: 'shout', fx: { rune: 1, dust: 1 } });
 const A1_HOLD = pose(A1_HIT, { x: 14, y: 13, lean: 30, head: headUp(30), big: 1.2, wind: 1.3, lift: 0.15, phase: 0.45, face: 'grit' });
@@ -150,7 +155,7 @@ const talons =
     const belly = path[Math.round(path.length * 0.55)] as Vec;
     const wide = Math.hypot(belly[0] - hub[0], belly[1] - hub[1]);
     for (const [inside, width, late, curl] of [...RAKE].reverse()) {
-      if (inside && wide < 100) continue;
+      if (inside && wide < 118) continue;
       const out = 1 - inside / wide;
       const own = path.map((p): Vec => [hub[0] + (p[0] - hub[0]) * out, hub[1] + (p[1] - hub[1]) * out]);
       claw(x, own, Math.min(to - 0.1, from + late), to - late * 0.4, k * (1 - late), width, hook * curl, (t) => x.behind(TALON[Math.round(t * (TALON.length - 1))] as V3));
@@ -309,7 +314,7 @@ const A5_STRIKE = pose(READY, { x: 15, y: 15, lean: 34, twist: 0, head: headUp(3
 
 /** Where the line of Wyrmfall's burst starts on the floor, the point the lance strikes, and where it ends, straight on, just short of all it hits. */
 const LINE_FROM: V3 = ((p: V3): V3 => [p[0], 0, p[2]])(alongOf(A5_STRIKE, 3));
-const LINE_TO: V3 = ((r: number): V3 => [LINE_FROM[0] * r, 0, LINE_FROM[2] * r])(172 / Math.hypot(LINE_FROM[0], LINE_FROM[2]));
+const LINE_TO: V3 = ((r: number): V3 => [LINE_FROM[0] * r, 0, LINE_FROM[2] * r])(168 / Math.hypot(LINE_FROM[0], LINE_FROM[2]));
 
 /** The path of the point as it comes down: from the top of the leap over to the floor ahead, bowed out to the left so it opens toward the viewer. */
 const FALL = curve([-10, 172, 4], [82, 122, -42], LINE_FROM, 0.5);
