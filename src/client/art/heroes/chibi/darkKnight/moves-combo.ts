@@ -415,7 +415,7 @@ const atk4: ChibiPose[] = [
 ];
 
 /** The guillotine's shockwave, `k` spent, rolling out from under the fallen blade (it stays put as he turns back, to `turn`, out of the blow). */
-const A5_TURN = -32;
+const A5_TURN = -23;
 const a5Quake = (k: number, turn = A5_TURN): Extra => quake(k, turnPoint([100, 0, 2], A5_TURN - turn), 72);
 
 // atk5: gathered low, hoisted towering overhead in a leap, and dropped dead straight down onto a knee.
