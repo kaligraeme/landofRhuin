@@ -11,10 +11,18 @@ import { clear, fmtNum, fmtTime, h } from '../dom.js';
 import { roleIcon, skillIcon, statusIcon } from '../icons.js';
 import { hideTooltip, skillTooltip, withTooltip } from '../ui/common.js';
 import { musicControl } from '../ui/musicControl.js';
+import './guard.css';
+import { countUp, parryHeat } from './tankFx.js';
 import type { ClientEntity, World } from './world.js';
 
 /** Seconds before a form no monster can hurt ends at which the monsters on it count as loose for a tank. */
 const FORM_TAKE_BACK = 1.5;
+
+/** Statuses that come from someone else's aura: they last as long as you stay near, so they show no seconds. */
+const FROM_AURAS = new Set(Object.values(STATUSES).flatMap((s) => (s.aura ? [s.aura.status] : [])));
+
+/** A skill's name on the bar over the hotbar while no monster can hurt you, and the bar's look. */
+const WARDS: Record<string, string> = { deathless: 'deathless', shieldsUp: 'shields-up' };
 
 /** The form no monster can hurt (the Firebeast) an entity is in, and its seconds left, if any. */
 function immuneForm(snap: EntitySnap): { name: string; left: number } | null {
@@ -67,10 +75,10 @@ interface ComboEl {
 
 function statusChips(list: EntitySnap['s'], max = 10): HTMLElement[] {
   return (list ?? [])
-    .filter(([id]) => STATUSES[id])
+    .filter(([id]) => STATUSES[id] && !STATUSES[id].hidden)
     .slice(0, max)
     .map(([id, left, stacks]) => {
-      const chip = h('div', { class: 'status-chip' }, h('img', { src: statusIcon(id), alt: '' }), left < 900 ? h('span', { class: 't' }, String(Math.ceil(left))) : null, stacks > 1 ? h('span', { class: 'n' }, String(stacks)) : null);
+      const chip = h('div', { class: 'status-chip' }, h('img', { src: statusIcon(id), alt: '' }), left < 900 && !FROM_AURAS.has(id) ? h('span', { class: 't' }, String(Math.ceil(left))) : null, stacks > 1 ? h('span', { class: 'n' }, String(stacks)) : null);
       return withTooltip(chip, () => h('div', null, h('div', { class: 'tt-name' }, STATUSES[id]?.name ?? id), h('div', null, STATUSES[id]?.description ?? '')));
     });
 }
@@ -121,7 +129,11 @@ export class Hud {
   private castName = h('span');
   private castTime = h('span');
   private castFill = h('div', { class: 'fill' });
-  /** While you have taken a form (the Firebeast): its name and the seconds it has left. */
+  /** While you hold a parry: what it has kept off you, counting up. */
+  private castKept = h('span', { class: 'kept' });
+  private kept = 0;
+  private keptAt = 0;
+  /** While you have taken a form (the Firebeast), or no monster can hurt you (Deathless, Shield's Up!): its name and the seconds it has left. */
   private formBar = h('div', { class: 'cast-bar form-bar' });
   private formName = h('span');
   private formTime = h('span');
@@ -189,7 +201,7 @@ export class Hud {
     const hpWrap = h('div', { class: 'me-bar' }, h('div', { class: 'lbl' }, this.hpLbl, this.hpVal), hpBar);
     this.mpWrap.append(h('div', { class: 'lbl' }, h('span', null, ROLES[role].mp > 0 ? 'MP' : ''), this.mpVal), h('div', { class: 'bar mp' }, this.mpFill));
 
-    this.castBar.append(h('div', { class: 'lbl' }, this.castName, this.castTime), h('div', { class: 'bar cast' }, this.castFill));
+    this.castBar.append(h('div', { class: 'lbl' }, this.castName, this.castKept, this.castTime), h('div', { class: 'bar cast' }, this.castFill));
     this.formBar.append(h('div', { class: 'lbl' }, this.formName, this.formTime), h('div', { class: 'bar form' }, this.formFill));
     const stWrap = h('div', { class: 'me-bar' }, h('div', { class: 'lbl' }, h('span', null, 'Stamina'), this.stVal), h('div', { class: 'bar stamina' }, this.stFill));
     const meBars = h('div', { class: 'me-bars' }, hpWrap, ROLES[role].mp > 0 ? this.mpWrap : null, stWrap);
@@ -363,8 +375,11 @@ export class Hud {
         this.castBar.classList.add('show');
         this.castName.textContent = c[0];
         this.castTime.textContent = `${Math.max(0, c[2] - now).toFixed(1)}s`;
-        this.castFill.style.width = `${p * 100}%`;
-      } else this.castBar.classList.remove('show');
+        this.updateGuard(world.me?.absorbed, meSnap.mh, p);
+      } else {
+        this.castBar.classList.remove('show');
+        this.kept = 0;
+      }
       this.ko.classList.toggle('show', !!meSnap.d);
     }
     this.updateTarget(targetId, now);
@@ -378,6 +393,24 @@ export class Hud {
     this.drawMinimap(me);
   }
 
+  /**
+   * How the bar over the hotbar shows a wind-up `p` (0 to 1) of the way through. A spell's fills up.
+   * A parry's is a guard: whole at first, closing on its middle as the slash comes, hotter for all
+   * it has kept off you, which counts up over it.
+   */
+  private updateGuard(absorbed: number | undefined, maxHp: number, p: number): void {
+    const guard = absorbed !== undefined;
+    this.castBar.classList.toggle('guard', guard);
+    this.castFill.style.left = guard ? `${p * 50}%` : '';
+    this.castFill.style.width = `${(guard ? 1 - p : p) * 100}%`;
+    const at = performance.now() / 1000;
+    this.kept = guard ? countUp(this.kept, absorbed, at - this.keptAt) : 0;
+    this.keptAt = at;
+    const text = guard ? `${fmtNum(Math.round(this.kept))} kept off` : '';
+    if (this.castKept.textContent !== text) this.castKept.textContent = text;
+    if (guard) this.castBar.style.setProperty('--heat', parryHeat(this.kept, maxHp).toFixed(2));
+  }
+
   private updateHotbar(now: number): void {
     const world = this.world;
     const mine = world.me;
@@ -386,14 +419,17 @@ export class Hud {
     // other skill is greyed until it ends, while a bar counts its seconds down.
     const formStatus = (meSnap?.s ?? []).find(([id]) => STATUSES[id]?.form && FORMS[id]);
     const form = formStatus ? FORMS[formStatus[0]] : undefined;
-    if (formStatus && form) {
+    // Deathless and Shield's Up! count down there too, for as long as nothing can hurt you.
+    const ward = formStatus ? undefined : (meSnap?.s ?? []).find(([id]) => WARDS[id]);
+    const lasting = formStatus ?? ward;
+    if (lasting) {
       // Snapshots come ten times a second: count down smoothly between them from the server clock.
-      const ends = (this.formEnds ??= now + Math.max(0, formStatus[1]));
-      if (Math.abs(now + formStatus[1] - ends) > 0.3) this.formEnds = now + formStatus[1];
+      const ends = (this.formEnds ??= now + Math.max(0, lasting[1]));
+      if (Math.abs(now + lasting[1] - ends) > 0.3) this.formEnds = now + lasting[1];
       const left = Math.max(0, (this.formEnds ?? ends) - now);
       this.formTotal = Math.max(this.formTotal, left);
-      this.formBar.classList.add('show');
-      this.formName.textContent = form.name;
+      this.formBar.className = `cast-bar form-bar show${ward ? ` ward ${WARDS[ward[0]]}${left < 1 ? ' ending' : ''}` : ''}`;
+      this.formName.textContent = form?.name ?? `${STATUSES[lasting[0]]?.name ?? ''} · nothing can hurt you`;
       this.formTime.textContent = `${left.toFixed(1)}s`;
       this.formFill.style.width = `${Math.min(100, (left / Math.max(0.1, this.formTotal)) * 100)}%`;
     } else {
@@ -408,6 +444,12 @@ export class Hud {
       this.combo.pips.forEach((pip, i) => (pip.className = i < step ? 'done' : i === step ? 'next' : ''));
       this.combo.hold.style.width = `${Math.min(1, Math.max(0, ((mine?.hold ?? now) - now) / COMBO_HOLD)) * 100}%`;
     }
+    // Committed to a wind-up (a parry, a great leap), you can only roll: every other skill is greyed until
+    // it is over, and none would take a Gleam now. The one in use stands out, with its Gleam's word if it
+    // took it at the press.
+    const cast = meSnap?.c;
+    const held = cast && now < cast[2] && SKILLS[cast[4]]?.commit ? cast[4] : null;
+    const lit = held !== null && !!world.acts.get(world.meId)?.g;
     // Your weapon gleams: every skill with a Gleam bonus that is ready lights up until one is used.
     const gleam = mine?.gleam && !form && !meSnap?.d ? Math.max(0, mine.gleam - now) : 0;
     for (const slot of this.slots) {
@@ -432,13 +474,16 @@ export class Hud {
         slot.cdt.textContent = String(Math.floor(mine.stamina / def.stamina));
       } else slot.cdt.textContent = remaining > 0.9 ? String(Math.ceil(remaining)) : '';
       const short = def.mp > (meSnap?.mp ?? 0) || def.stamina > mine.stamina;
-      slot.el.classList.toggle('unusable', short || locked || !!meSnap?.d);
+      const busy = held !== null && held !== slot.id && def.slot !== 'dodge';
+      slot.el.classList.toggle('held', held === slot.id);
+      slot.el.classList.toggle('unusable', short || locked || busy || !!meSnap?.d);
       if (slot.gleam) {
-        slot.el.classList.toggle('gleam', gleam > 0 && remaining <= 0);
-        slot.el.classList.toggle('gleam-soon', gleam > 0 && remaining > 0);
+        slot.el.classList.toggle('held-gleam', lit && held === slot.id);
+        slot.el.classList.toggle('gleam', gleam > 0 && remaining <= 0 && held === null);
+        slot.el.classList.toggle('gleam-soon', gleam > 0 && (remaining > 0 || held !== null) && !(lit && held === slot.id));
         slot.gleam.style.width = `${Math.min(1, gleam / GLEAM_WINDOW) * 100}%`;
       }
-      slot.el.classList.toggle('glow', def.slot === 'ult' && frac === 0 && !short && !locked && !meSnap?.d);
+      slot.el.classList.toggle('glow', def.slot === 'ult' && frac === 0 && !short && !locked && !busy && !meSnap?.d);
     }
   }
 

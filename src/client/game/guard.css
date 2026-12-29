@@ -1,0 +1,91 @@
+/* A parry held (the Dark Knight's): the cast bar as a guard of red-hot steel, closing on its middle as the slash comes. */
+.cast-bar.guard {
+  --heat: 0;
+  width: 340px;
+}
+
+.cast-bar.guard .lbl {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  color: #ffc9c0;
+}
+
+.cast-bar.guard .lbl > :last-child {
+  text-align: right;
+}
+
+.cast-bar .kept {
+  display: none;
+}
+
+.cast-bar.guard .kept {
+  display: inline;
+  font-size: calc(14px + 6px * var(--heat));
+  font-weight: 800;
+  line-height: 1;
+  color: color-mix(in srgb, #fff 45%, #ff9a5a calc(100% * var(--heat)));
+}
+
+.cast-bar.guard .bar {
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(20, 6, 10, 0.72);
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 238, 250, 0.45),
+    0 0 calc(4px + 14px * var(--heat)) rgba(255, 84, 60, calc(0.25 + 0.65 * var(--heat)));
+}
+
+/* Plates of steel, a seam between each and the next. */
+.cast-bar.guard .bar > .fill {
+  border-radius: 7px;
+  background:
+    repeating-linear-gradient(105deg, transparent 0 17px, rgba(18, 4, 8, 0.75) 17px 19px),
+    linear-gradient(180deg, #f4f7ff, #a7b2c8 22%, #c23a46 58%, #6d1220);
+  filter: brightness(calc(0.9 + 0.6 * var(--heat)));
+}
+
+.slot.held {
+  box-shadow:
+    0 0 0 2px #ffb3a6,
+    0 0 14px 3px rgba(255, 84, 66, 0.8);
+}
+
+/* It took your Gleam at the press: the word for its bonus stays up until it goes off. */
+.slot.held-gleam {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 14px 3px rgba(225, 238, 255, 0.9);
+}
+
+.slot.held-gleam .gleam-plate {
+  display: block;
+}
+
+/* Deathless and Shield's Up!: the seconds for which nothing can hurt you. */
+.form-bar.ward.deathless .lbl {
+  color: #ff9aa8;
+}
+
+.form-bar.ward.deathless .bar > .fill {
+  background: linear-gradient(180deg, #ff8a98, #c8193c 45%, #2c0410);
+}
+
+.form-bar.ward.shields-up .lbl {
+  color: #ffe6a0;
+}
+
+.form-bar.ward.shields-up .bar > .fill {
+  background: linear-gradient(180deg, #fffbe6, #ffcf5e 45%, #a8741a);
+}
+
+/* The last second: three slow blinks, as the aura round you gives. */
+.form-bar.ward.ending .bar {
+  animation: ward-ending 0.333s infinite alternate ease-in-out;
+}
+
+@keyframes ward-ending {
+  to {
+    opacity: 0.45;
+  }
+}

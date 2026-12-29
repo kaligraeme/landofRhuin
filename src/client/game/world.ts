@@ -1,10 +1,12 @@
 /** The client's copy of the dungeon: map, entities (interpolated between snapshots), telegraphs. */
+import { SKILLS } from '../../shared/content/classes.js';
 import { THEMES, type ThemeDef } from '../../shared/content/monsters.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { lerp, lerpAngle } from '../../shared/geometry.js';
 import { decodeTiles, T_FLOOR, T_GATE, type TileMap } from '../../shared/map.js';
 import type { DutyState, EntitySnap, EntitySpawn, GateInfo, InstanceStart, MeSnap, ProjectileSnap, TelegraphSnap } from '../../shared/protocol.js';
 import type { FormSeen } from './chibiState.js';
+import { flightOver, throwHeight, type Flight } from './flight.js';
 
 /** How far behind the newest snapshot other entities are drawn, for smooth motion. */
 export const INTERP_DELAY = 0.12;
@@ -35,6 +37,17 @@ export interface Act {
   s?: string;
   /** Which hit of the basic attack's combo, from 0. */
   c?: number;
+  /** It goes off with its Gleam. */
+  g?: 1;
+}
+
+/** A parry being held, as the client has seen it. */
+export interface Guard {
+  /** When it went up, and when it last caught a blow (client seconds; -Infinity for never). */
+  at: number;
+  hitAt: number;
+  /** All it has kept off so far. */
+  kept: number;
 }
 
 export class World {
@@ -70,6 +83,10 @@ export class World {
    * missed: when it began and when it ended (client seconds).
    */
   forms = new Map<number, FormSeen>();
+  /** Who is off the ground, drawn: foes thrown into the air, heroes leaping (see flight.ts). */
+  flights = new Map<number, Flight>();
+  /** Heroes holding a parry. */
+  guards = new Map<number, Guard>();
   readonly meId: number;
   readonly hotbar: string[];
   me: MeSnap | null = null;
@@ -139,6 +156,8 @@ export class World {
         if (form && (!seen || seen.endedAt !== null || seen.id !== form)) this.forms.set(e.id, { id: form, at: now - 60, endedAt: null });
         else if (!form && seen && seen.endedAt === null) seen.endedAt = now;
       }
+      // Thrown into the air (Gravebreaker): it comes down as the status runs out.
+      for (const [id, left] of s.s ?? []) if (STATUSES[id]?.airborne) this.thrown(e, left);
       e.snap = s;
       e.samples.push({ t: time, x: s.x, y: s.y, f: s.f });
       if (e.samples.length > 12) e.samples.shift();
@@ -146,6 +165,33 @@ export class World {
       if (!s.d && e.spawn.kind === 'player') e.diedAt = null;
     }
     this.telegraphs = tgs;
+  }
+
+  /** A foe is in the air for this much longer: up it goes, unless it is on its way already. */
+  private thrown(e: ClientEntity, left: number, now = performance.now() / 1000): void {
+    const f = this.flights.get(e.id);
+    if (left < 0.15 || (f?.kind === 'thrown' && now + left < f.at + f.secs + 0.25)) return;
+    this.flights.set(e.id, { kind: 'thrown', at: now, secs: left, high: throwHeight(e.spawn.radius) });
+  }
+
+  /** An attack or skill begins: one wound up in the air takes its user there, and a parry raises their guard. */
+  actBegan(id: number, act: Act): void {
+    this.acts.set(id, act);
+    this.guards.delete(id);
+    const skill = SKILLS[act.s ?? ''];
+    if (act.d <= 0 || !skill) return;
+    if (skill.aloft) this.flights.set(id, { kind: 'aloft', at: act.at, secs: act.d, high: skill.aloft });
+    if (skill.during?.some((s) => STATUSES[s.status]?.absorb)) this.guards.set(id, { at: act.at, hitAt: -Infinity, kept: 0 });
+  }
+
+  /** A wind-up came to nothing (a roll, a stun, a fall): whatever it held up comes down. Returns whether there was one. */
+  windupBroken(id: number, now = performance.now() / 1000): boolean {
+    const act = this.acts.get(id);
+    if (!act || now - act.at >= act.d) return false;
+    this.acts.delete(id);
+    this.guards.delete(id);
+    if (this.flights.get(id)?.kind === 'aloft') this.flights.delete(id);
+    return true;
   }
 
   /** A form begins or ends on an actor (a status event). Returns whether anything changed. */
@@ -171,6 +217,7 @@ export class World {
   interpolate(dt: number): void {
     const rt = this.serverNow() - INTERP_DELAY;
     const wall = performance.now() / 1000;
+    for (const [id, f] of this.flights) if (flightOver(f, wall)) this.flights.delete(id);
     for (const e of this.ents.values()) {
       if (e.removed && e.diedAt !== null && wall - e.diedAt > 1.5) {
         this.ents.delete(e.id);

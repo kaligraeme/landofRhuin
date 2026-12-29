@@ -11,18 +11,24 @@ import { findPath, moveCircle } from '../../shared/map.js';
 import type { GameEvent, InstanceStart, ServerMsg } from '../../shared/protocol.js';
 import { h } from '../dom.js';
 import type { Net } from '../net.js';
-import { preloadClan } from '../art/sprites.js';
+import { preloadClan, spriteFor } from '../art/sprites.js';
 import { music } from '../audio/music.js';
+import { actClip, WINDUP_FRAME } from './chibiState.js';
 import { Effects } from './fx.js';
 import { Hud } from './hud.js';
 import { PendingForm } from './pendingForm.js';
 import { Rooted, roots } from './rooted.js';
 import { Renderer } from './renderer.js';
+import { DREAD_LEAP_HIGH, DREAD_LEAP_SECS, LOOK_LIFE, parryHeat, tankLook, type TankLook } from './tankFx.js';
 import { World } from './world.js';
 
 /** Keyboard keys for hotbar slots 2-8 (slot 0 is the held left mouse button, 1 the right). */
 const KEY_SLOTS: Record<string, number> = { q: 2, e: 3, r: 4, f: 5, '1': 6, '2': 7, '3': 8 };
 const SLOT_DODGE = 9;
+/** The most sparks a parry throws at once, however many blows it catches together. */
+const CLASHES = 4;
+/** How far off (tiles) someone else's landing still shakes the ground under you. */
+const FELT = 12;
 
 export class Game {
   readonly el: HTMLElement;
@@ -120,7 +126,7 @@ export class Game {
       case 'skillFail':
         this.pendingForm.refused(msg.id);
         this.rooted.refused(msg.id);
-        if (msg.reason !== 'Not ready yet') this.hud.error(msg.reason);
+        if (msg.reason !== 'Not ready yet') this.hud.error(this.refusal(msg.reason));
         break;
       case 'chat':
         this.hud.chat(msg.from, msg.text);
@@ -155,6 +161,7 @@ export class Game {
       case 'death': {
         const e = w.ents.get(ev.i);
         if (e) e.diedAt = now;
+        if (e?.spawn.kind === 'player') this.windupBroken(ev.i);
         if (e?.spawn.kind === 'player' && !w.downAt.has(ev.i)) w.downAt.set(ev.i, now);
         if (e?.spawn.kind === 'boss') this.renderer.shake(1.4);
         if (e?.spawn.team === 'enemy' && this.targetId === ev.i) this.targetId = null;
@@ -175,6 +182,7 @@ export class Game {
         if (now - (w.lastHit.get(ev.t) ?? -1) > 0.28) w.lastHit.set(ev.t, now);
         const target = w.ents.get(ev.t);
         const mine = ev.s === w.meId;
+        if (ev.ab) this.parried(ev.t, ev.s, ev.ab, t, now);
         if (target?.spawn.team === 'party') {
           // A shield or barrier takes some or all of it: show what got through.
           const taken = ev.v - (ev.ab ?? 0);
@@ -203,7 +211,7 @@ export class Game {
         this.onFx(ev, pos);
         break;
       case 'act':
-        w.acts.set(ev.i, { at: performance.now() / 1000, k: ev.k, d: ev.d ?? 0, s: ev.s, c: ev.c });
+        w.actBegan(ev.i, { at: performance.now() / 1000, k: ev.k, d: ev.d ?? 0, s: ev.s, c: ev.c, ...(ev.g ? { g: ev.g } : {}) });
         if (ev.g) {
           // A skill goes off with its Gleam: a bright glint, and for yours the word for what it adds.
           const p = pos(ev.i);
@@ -261,6 +269,8 @@ export class Game {
     const hue = ev.hue ?? 40;
     const at = (x?: number, y?: number) => ({ x: x ?? s?.x ?? 0, y: y ?? s?.y ?? 0 });
     const base = { x2: 0, y2: 0, follow: null as number | null, hue, r: ev.r ?? 1, a: ev.a ?? 0, d: ev.d ?? 0 };
+    const look = ev.s !== undefined ? tankLook(ev.k, ev.r, this.world.acts.get(ev.s), performance.now() / 1000) : null;
+    if (look) return this.onTankFx(look, ev, ev.s as number, at(ev.x, ev.y));
     switch (ev.k) {
       case 'arc':
       case 'thrust': {
@@ -279,6 +289,9 @@ export class Game {
         break;
       case 'impact':
         if (ev.x !== undefined) {
+          // A Dread Leap's comet brings its own landing.
+          const now = performance.now() / 1000;
+          if (this.fx.fx.some((f) => f.kind === 'comet' && now - f.born < 0.2 && Math.hypot(f.x2 - (ev.x as number), f.y2 - (ev.y as number)) < 0.3)) break;
           this.fx.add({ ...base, kind: 'impact', x: ev.x, y: ev.y as number, life: 0.45 });
           if ((ev.r ?? 0) > 2 && dist({ x: ev.x, y: ev.y as number }, this.local) < (ev.r ?? 3) + 5) this.renderer.shake(0.5);
         }
@@ -303,8 +316,8 @@ export class Game {
         if (t) this.fx.text('Immune', t.x, t.y, '#ffb35c', ev.t === this.world.meId ? 14 : 11);
         break;
       case 'miss':
-        // A blinded monster struck wide of a hero.
-        if (t) this.fx.text('Miss', t.x, t.y, '#fff3b0', ev.t === this.world.meId ? 14 : 11);
+        // A blinded monster struck wide of a hero: said beside the head, clear of the body and of the red numbers.
+        if (t) this.fx.text('Miss', t.x + 0.85, t.y - 0.95, '#e6ebf5', ev.t === this.world.meId ? 14 : 11, true);
         break;
       case 'stagger':
         if (t) {
@@ -331,10 +344,84 @@ export class Game {
     }
   }
 
-  /** A hero's wind-up came to nothing (a roll, a stun): their sprite drops it at once. */
-  private windupBroken(id: number): void {
+  /** One of the Tanks' skills goes off: its own look in place of the plain burst, sweep or streak (tankFx.ts). */
+  private onTankFx(look: TankLook, ev: Extract<GameEvent, { e: 'fx' }>, id: number, p: { x: number; y: number }): void {
+    const w = this.world;
+    const now = performance.now() / 1000;
+    const mine = id === w.meId;
+    const act = w.acts.get(id);
+    const quake = (amount: number): void => {
+      if (dist(p, this.local) < FELT) this.renderer.shake(mine ? amount : amount * 0.5);
+    };
+    const fx = { kind: look, x: p.x, y: p.y, x2: 0, y2: 0, follow: null as number | null, hue: ev.hue ?? 40, r: ev.r ?? 1, a: ev.a ?? 0, d: ev.d ?? 0, stone: w.theme.palette.floor, life: LOOK_LIFE[look], born: now + this.strikeDelay(id), ...(mine ? {} : { faint: true }) };
+    switch (look) {
+      case 'crater':
+        this.fx.add({ ...fx, power: act?.g ?? 0 });
+        quake(0.9);
+        break;
+      case 'dawn':
+        this.fx.add(fx);
+        quake(0.6);
+        break;
+      case 'reprisal': {
+        // As hot as all the parry kept off: what the client saw land on the guard, or what the server said of yours.
+        const kept = Math.max(w.guards.get(id)?.kept ?? 0, mine ? (w.me?.absorbed ?? 0) : 0);
+        const power = parryHeat(kept, w.ents.get(id)?.snap.mh ?? 1);
+        this.fx.add({ ...fx, power, follow: id });
+        w.guards.delete(id);
+        quake(0.25 + 0.75 * power);
+        break;
+      }
+      case 'comet':
+      case 'glide': {
+        const l = ev.l ?? 0;
+        const def = SKILLS[act?.s ?? '']?.delivery;
+        this.fx.add({ ...fx, born: now, x2: p.x + Math.cos(fx.d) * l, y2: p.y + Math.sin(fx.d) * l, r: def?.kind === 'leap' ? def.radius : fx.r });
+        if (look === 'glide') break;
+        w.flights.set(id, { kind: 'leap', at: now, secs: DREAD_LEAP_SECS, high: DREAD_LEAP_HIGH });
+        // It shakes the ground when he comes down on it.
+        setTimeout(() => quake(0.6), DREAD_LEAP_SECS * 1000);
+        break;
+      }
+      default:
+        this.fx.add(fx);
+        break;
+    }
+  }
+
+  /** Seconds from the word that a skill goes off to the painted blow: at once out of a wind-up, else once the frames that cock the weapon have shown. */
+  private strikeDelay(id: number): number {
     const act = this.world.acts.get(id);
-    if (act && performance.now() / 1000 - act.at < act.d) this.world.acts.delete(id);
+    const e = this.world.ents.get(id);
+    if (!act || !e || act.d > 0) return 0;
+    const timing = spriteFor(e.spawn, this.world.theme.id)?.chibi?.hero.timing[actClip(act)];
+    return Math.min(0.15, (timing?.windup ?? 1) * WINDUP_FRAME);
+  }
+
+  /** A blow on hero `id` was kept off, some or all of it: if they are parrying, their guard burns hotter and throws a spark toward whoever struck. */
+  private parried(id: number, from: number, kept: number, at: { x: number; y: number }, now: number): void {
+    const guard = this.world.guards.get(id);
+    if (!guard) return;
+    guard.kept += kept;
+    guard.hitAt = now;
+    if (this.fx.fx.filter((f) => f.kind === 'clash' && now - f.born < 0.07).length >= CLASHES) return;
+    const foe = this.world.ents.get(from);
+    const f = id === this.world.meId ? this.local.f : (this.world.ents.get(id)?.f ?? 0);
+    // On the guard, as near to the way the blow came as the guard reaches.
+    const off = foe ? angleTo(at, foe) - f : 0;
+    const turn = f + Math.max(-1, Math.min(1, Math.atan2(Math.sin(off), Math.cos(off))));
+    this.fx.add({ kind: 'clash', x: at.x + Math.cos(turn) * 1.6, y: at.y - 0.62 + Math.sin(turn) * 1.6, x2: 0, y2: 0, follow: null, hue: 10, r: id === this.world.meId ? 0.85 : 0.6, d: turn, life: 0.3 });
+  }
+
+  /** The words for a refusal: while you are committed to a wind-up, what holds you and what would break it off. */
+  private refusal(reason: string): string {
+    const cast = this.world.meEntity()?.snap.c;
+    return reason === 'Already winding up' && cast && roots(cast[4]) ? `You are committed to ${cast[0]}: only a roll breaks it off` : reason;
+  }
+
+  /** A hero's wind-up came to nothing (a roll, a stun): their sprite drops it at once, and with it their guard or their leap. */
+  private windupBroken(id: number): void {
+    this.world.windupBroken(id);
   }
 
   // ── Input ────────────────────────────────────────────────────────────────────────────────

@@ -3,9 +3,11 @@
 export interface Fx {
   /**
    * `flame`: a burst of fire and embers (a form taking shape or collapsing). `gleam`: a white glint
-   * on a hero's weapon (their Gleam), r its size.
+   * on a hero's weapon (their Gleam), r its size. The rest are the Tanks' skills (tankFx.ts):
+   * `crater` and `dawn` the landings of Gravebreaker and Dawnbreak, `blaze` a Flash, `reprisal` the
+   * slash a parry ends in, `clash` a spark off its guard, `comet` a Dread Leap, `glide` a Dawnglide.
    */
-  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'thrust' | 'roll' | 'flame' | 'gleam';
+  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'thrust' | 'roll' | 'flame' | 'gleam' | 'crater' | 'dawn' | 'blaze' | 'reprisal' | 'clash' | 'comet' | 'glide';
   x: number;
   y: number;
   /** Destination or second point. */
@@ -21,6 +23,14 @@ export interface Fx {
   d?: number;
   /** Which way a sweep goes round on screen: 1 clockwise, -1 anticlockwise (the renderer finds it from the swing it goes with). */
   turn?: 1 | -1;
+  /** A reprisal: how hot it burns (0 to 1) for what the parry kept off. A crater: 1 if it drags foes in (GATHER). */
+  power?: number;
+  /** Someone else's skill: drawn fainter than your own. */
+  faint?: boolean;
+  /** The colour of the floor it breaks up ("#rrggbb"). */
+  stone?: string;
+  /** Its shape, worked out once when it is first drawn (cracked ground). */
+  path?: Path2D;
   born: number;
   life: number;
   seed: number;
@@ -35,6 +45,8 @@ export interface FlyText {
   born: number;
   life: number;
   dx: number;
+  /** A word that should not shout (a miss): lighter, and it does not pop. */
+  quiet?: boolean;
   /** Goes with this entity, x and y then being offsets from it, rather than staying where it appeared. */
   follow?: number;
 }
@@ -53,11 +65,11 @@ export class Effects {
     this.texts.push({ text, x: 0, y: dy, color, size, born: performance.now() / 1000, life: 1.25, dx: 0, follow: id });
   }
 
-  text(text: string, x: number, y: number, color: string, size = 14): void {
+  text(text: string, x: number, y: number, color: string, size = 14, quiet = false): void {
     // Spread simultaneous numbers on the same spot so they stay readable.
     const now = performance.now() / 1000;
     const crowd = this.texts.filter((t) => now - t.born < 0.35 && Math.hypot(t.x - x, t.y - y) < 1).length;
-    this.texts.push({ text, x, y, color, size, born: now, life: 1.25, dx: (crowd % 2 ? 1 : -1) * Math.min(crowd, 4) * 0.35 });
+    this.texts.push({ text, x, y, color, size, born: now, life: 1.25, dx: (crowd % 2 ? 1 : -1) * Math.min(crowd, 4) * 0.35, ...(quiet ? { quiet } : {}) });
     if (this.texts.length > 120) this.texts.shift();
   }
 

@@ -2,16 +2,20 @@
  * Draws the dungeon on a canvas: textured floors, walls with height, braziers and darkness,
  * ground telegraphs, characters and monsters, effects and floating combat text.
  */
-import { FORMS, ROLES, type RoleId } from '../../shared/content/classes.js';
+import { FORMS, ROLES, SKILLS, type Delivery, type RoleId } from '../../shared/content/classes.js';
 import type { MobKind } from '../../shared/content/monsters.js';
+import { STATUSES } from '../../shared/content/statuses.js';
 import { clamp, type Shape } from '../../shared/geometry.js';
 import { T_FLOOR, T_GATE, tileAt } from '../../shared/map.js';
 import type { TelegraphSnap } from '../../shared/protocol.js';
 import { formSprite, spriteFor, type ChibiAnim, type ChibiFrame, type Facing, type Sprite, type SpriteAnim } from '../art/sprites.js';
 import type { Clip } from '../art/animation.js';
 import { actClip, formShow, shownClip, type ChibiPick, type FormShow } from './chibiState.js';
+import { dropping, flightPose, LANDING_DUST, shadowScale, sinceTouchdown, type FlightPose } from './flight.js';
 import type { Effects, Fx } from './fx.js';
+import { fillMoon } from './moon.js';
 import { swingTurn } from './swing.js';
+import { auraStrength, DEATHLESS_SECS, drawBlinded, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft } from './tankFx.js';
 import type { ClientEntity, World } from './world.js';
 
 export interface View {
@@ -32,6 +36,17 @@ const ROLE_EMBLEMS: Record<RoleId, Path2D> = {
   ranger: new Path2D('M3.5 10.6h10.2V7l7 5-7 5v-3.6H3.5Z'),
   melee: new Path2D('M5 3.5h2.4l9.4 10.6-1.9 1.7ZM19 3.5h-2.4L7.2 14.1l1.9 1.7ZM5.6 16.2l3.6-.1.1 1.7-3.6.1ZM14.7 16.1l3.6.1-.1 1.7-3.6-.1Z'),
 };
+
+/** How strongly someone else's version of a skill is drawn, where at full strength it would crowd yours. */
+const OTHERS = 0.62;
+/** Where the copies of a figure go that make its outline. */
+const OUTLINE = [[-1, 0], [1, 0], [0, -1], [0, 1], [-0.7, -0.7], [0.7, -0.7]] as const;
+/** Seconds of dust as a hero springs into the air. */
+const TAKEOFF_DUST = 0.4;
+/** How far Shield's Up! shelters. */
+const DOME = STATUSES.shieldsUp?.aura?.radius ?? 8;
+/** A hero whose facing has a sine below this shows us their back. */
+const AWAY = -0.35;
 
 const MOB_COLORS: Record<MobKind, string> = {
   brute: '#b9533d',
@@ -90,6 +105,10 @@ export class Renderer {
   private motion = new Map<number, { x: number; y: number; speed: number; phase: number; facing: Facing }>();
   /** Enemies currently fighting someone, this frame: heroes near them take a battle stance. */
   private engaged: { x: number; y: number }[] = [];
+  /** How each entity off the ground was last drawn, so one that loses its hold falls instead of being down at once. */
+  private aloft = new Map<number, { z: number; at: number }>();
+  /** Scratch: how the entity being drawn is off the ground. */
+  private pose: FlightPose = { z: 0, tilt: 0, stretch: 1 };
   /** Scratch canvas for flashing one animation frame white. */
   private flashCanvas: HTMLCanvasElement | null = null;
   /** Top of each sprite (world y), for nameplates and markers. */
@@ -309,6 +328,7 @@ export class Renderer {
     g.restore();
     for (const t of world.telegraphs) if (t.style !== 'aoe') this.drawTelegraph(view, t, serverNow, now);
     this.drawParticles(world, dt, x0, y0, x1, y1);
+    this.drawGround(view, now, serverNow);
     this.drawEntities(view, now, serverNow);
     this.drawProjectiles(view, serverNow, now);
     this.drawFx(view, now);
@@ -777,20 +797,10 @@ export class Renderer {
     }
     const lw = 2.2 / this.zoom;
     switch (t.style) {
-      case 'ally': {
+      case 'ally':
         // Your party's delayed blasts (meteors, volleys) land here.
-        const full = this.shapePath(shape);
-        g.fillStyle = 'rgba(120, 200, 255, 0.12)';
-        g.fill(full);
-        g.fillStyle = `rgba(160, 220, 255, ${0.1 + p * 0.15})`;
-        g.fill(this.shapePath(shape, p));
-        g.strokeStyle = 'rgba(190, 230, 255, 0.75)';
-        g.lineWidth = lw;
-        g.setLineDash([0.4, 0.25]);
-        g.stroke(full);
-        g.setLineDash([]);
+        this.drawFriendly(shape, p, 1);
         break;
-      }
       case 'aoe': {
         const full = this.shapePath(shape);
         if (t.m) {
@@ -904,7 +914,84 @@ export class Renderer {
     }
   }
 
+  // ── The ground under the Tanks' skills ───────────────────────────────────────────────────
+
+  /** What lies on the ground under everyone's feet: broken earth, where a blow being wound up will land, the edge of a shelter. */
+  private drawGround(view: View, now: number, serverNow: number): void {
+    const g = this.g;
+    const { world } = view;
+    g.save();
+    g.clip(this.floorPath);
+    for (const f of view.fx.fx) {
+      if (now < f.born) continue;
+      if (f.kind === 'reprisal') f.turn ??= this.sweepTurn(view, f);
+      drawTankFx(g, f, now - f.born, 'under', f.faint ? OTHERS : 1);
+    }
+    for (const e of world.ents.values()) {
+      if (e.spawn.kind !== 'player' || e.snap.d) continue;
+      const mine = e.id === world.meId;
+      const at = mine ? view.me : e;
+      const act = world.acts.get(e.id);
+      const skill = act && act.d > 0 && now - act.at < act.d ? SKILLS[act.s ?? ''] : undefined;
+      if (skill?.commit) this.drawLanding(skill.gleam?.delivery && act?.g ? skill.gleam.delivery : skill.delivery, at.x, at.y, at.f, e.spawn.radius, (now - (act?.at ?? now)) / (act?.d || 1), mine);
+      const left = statusLeft(e.snap, 'shieldsUp', this.snapAge(e, serverNow));
+      if (left > 0) drawDome(g, at.x, at.y, DOME, 'under', SHIELDS_UP_SECS - left, now, auraStrength(SHIELDS_UP_SECS - left, left));
+    }
+    g.restore();
+  }
+
+  /** How long ago (seconds) the latest snapshot of an entity was taken. */
+  private snapAge(e: ClientEntity, serverNow: number): number {
+    const last = e.samples[e.samples.length - 1];
+    return last ? serverNow - last.t : 0;
+  }
+
+  /** Where a skill a hero is committed to will strike, filling up to its edge as it comes. Someone else's sweep is left out: only they steer it. */
+  private drawLanding(d: Delivery, x: number, y: number, f: number, radius: number, p: number, mine: boolean): void {
+    if (d.kind === 'self') this.drawFriendly({ kind: 'circle', x, y, radius: d.radius }, p, mine ? 1 : OTHERS);
+    else if (d.kind === 'arc' && mine) this.drawFriendly({ kind: 'cone', x, y, dir: f, angle: d.angle, radius: d.radius + radius }, p, 0.75);
+  }
+
+  /** The mark of a party's own blow about to land: `p` (0 to 1) of the way there. */
+  private drawFriendly(shape: Shape, p: number, strength: number): void {
+    const g = this.g;
+    const full = this.shapePath(shape);
+    const was = g.globalAlpha;
+    g.globalAlpha = was * strength;
+    g.fillStyle = 'rgba(120, 200, 255, 0.12)';
+    g.fill(full);
+    g.fillStyle = `rgba(160, 220, 255, ${0.1 + p * 0.15})`;
+    g.fill(this.shapePath(shape, p));
+    g.strokeStyle = 'rgba(190, 230, 255, 0.75)';
+    g.lineWidth = 2.2 / this.zoom;
+    g.setLineDash([0.4, 0.25]);
+    g.stroke(full);
+    g.setLineDash([]);
+    g.globalAlpha = was;
+  }
+
   // ── Entities ─────────────────────────────────────────────────────────────────────────────
+
+  /** How an entity is off the ground now, in `this.pose`: thrown, leaping, or falling from where it was last seen. */
+  private raise(world: World, e: ClientEntity, now: number): FlightPose {
+    const p = this.pose;
+    const f = world.flights.get(e.id);
+    if (f) flightPose(f, now, p);
+    else {
+      p.z = 0;
+      p.tilt = 0;
+      p.stretch = 1;
+    }
+    const was = this.aloft.get(e.id);
+    if (was) p.z = Math.max(p.z, dropping(was.z, now - was.at));
+    if (p.z > 0) {
+      if (was) {
+        was.z = p.z;
+        was.at = now;
+      } else this.aloft.set(e.id, { z: p.z, at: now });
+    } else if (was) this.aloft.delete(e.id);
+    return p;
+  }
 
   private drawEntities(view: View, now: number, serverNow: number): void {
     const { world } = view;
@@ -928,10 +1015,13 @@ export class Renderer {
       const sp = spriteFor(e.spawn, world.theme.id);
       const sw = sp.ready ? (sp.def.height * sp.def.w) / sp.def.h : r * 3;
       const footW = Math.min(sw * 0.3, Math.max(r * 1.1, 0.45));
-      g.fillStyle = sp.def.floats ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.42)';
+      // Off the ground, its shadow stays there, smaller and paler the higher it goes.
+      const small = shadowScale(this.raise(world, e, now).z);
+      g.fillStyle = sp.def.floats ? `rgba(0,0,0,${0.25 * small})` : `rgba(0,0,0,${0.42 * small})`;
       g.beginPath();
-      g.ellipse(e.x, e.y + 0.15, footW, footW * 0.38, 0, 0, Math.PI * 2);
+      g.ellipse(e.x, e.y + 0.15, footW * small, footW * 0.38 * small, 0, 0, Math.PI * 2);
       g.fill();
+      this.drawFlightDust(world, e, footW, now);
       if (e.spawn.kind === 'player' && world.formOf(e.id) && !e.snap.d) this.drawFormGlow(e, now);
       if (e.spawn.team === 'enemy' && !e.diedAt) this.drawTargetCircle(e, view.targetId === e.id, now);
       if (e.id === world.meId) {
@@ -963,8 +1053,23 @@ export class Renderer {
       const fade = e.diedAt && e.spawn.team === 'enemy' ? clamp(1 - (now - e.diedAt) / 0.7, 0, 1) : 1;
       g.globalAlpha = fade;
       const sprite = spriteFor(e.spawn, world.theme.id);
+      const player = e.spawn.kind === 'player';
+      const age = this.snapAge(e, serverNow);
+      const { z, tilt, stretch } = this.raise(world, e, now);
+      if (player && !e.snap.d) this.drawAuras(view, e, 'back', age, now);
+      const lifted = z > 0 || stretch !== 1;
+      if (lifted) {
+        // The whole body goes up, leaning about its middle; where it stands is still the ground below.
+        const mid = (sprite.ready ? sprite.def.height : e.spawn.radius * 2) * 0.45;
+        g.save();
+        g.translate(e.x, e.y + 0.15 - z - mid);
+        g.rotate(e.id % 2 ? tilt : -tilt);
+        g.translate(0, mid);
+        g.scale(1, stretch);
+        g.translate(-e.x, -e.y - 0.15);
+      }
       if (sprite.ready) this.drawSprite(view, e, sprite, now);
-      else if (e.spawn.kind === 'player') {
+      else if (player) {
         if (e.id === world.meId && view.rolling) this.drawRolling(e, now);
         else this.drawPlayer(e, now);
       } else if (e.spawn.kind === 'boss') this.drawBoss(view, e, now);
@@ -977,8 +1082,18 @@ export class Renderer {
         g.arc(e.x, e.y, e.spawn.radius * (e.spawn.kind === 'boss' ? 0.95 : 1.05), 0, Math.PI * 2);
         g.fill();
       }
+      if (!player && !e.diedAt && statusLeft(e.snap, 'blinded', age) > 0) this.drawDazed(e, sprite, now);
+      if (lifted) {
+        g.restore();
+        // Its name and health go up with it. It can be picked where it is seen, and where it stands.
+        const top = this.tops.get(e.id);
+        if (top !== undefined) this.tops.set(e.id, top - z);
+        const box = this.hitBoxes.get(e.id);
+        if (box) box.y0 -= z;
+      }
       g.globalAlpha = 1;
-      if (e.spawn.kind === 'player' && world.formOf(e.id) && !e.snap.d) this.drawEmbers(e, now);
+      if (player && !e.snap.d) this.drawAuras(view, e, 'front', age, now);
+      if (player && world.formOf(e.id) && !e.snap.d) this.drawEmbers(e, now);
       // Tank-buster markers float above whoever they target.
       for (const t of world.telegraphs) {
         if (t.style !== 'buster' || t.follow !== e.id) continue;
@@ -997,6 +1112,56 @@ export class Renderer {
         g.fillRect(e.x - 0.05, y + 0.14, 0.1, 0.1);
       }
     }
+  }
+
+  /** Dust as a thrown foe comes down, and as a hero springs into the air. */
+  private drawFlightDust(world: World, e: ClientEntity, footW: number, now: number): void {
+    const f = world.flights.get(e.id);
+    if (!f) return;
+    if (f.kind === 'aloft') drawDust(this.g, e.x, e.y + 0.1, 1.1, now - f.at, TAKEOFF_DUST, e.id);
+    const landed = sinceTouchdown(f, now);
+    if (landed >= 0) drawDust(this.g, e.x, e.y + 0.1, Math.max(0.6, footW * 1.35), landed, LANDING_DUST, e.id);
+  }
+
+  /** Sparks before the eyes of a blinded foe. */
+  private drawDazed(e: ClientEntity, sprite: Sprite, now: number): void {
+    const H = sprite.ready ? sprite.def.height : e.spawn.radius * 2;
+    const top = sprite.ready ? (this.tops.get(e.id) ?? e.y - H) : e.y - e.spawn.radius;
+    drawBlinded(this.g, e.x + Math.cos(e.f) * e.spawn.radius * 0.3, top + H * 0.2, Math.max(0.42, e.spawn.radius * 0.8), now, e.id);
+  }
+
+  /** What stands round a hero for as long as a skill of the Tanks' lasts: a parry's guard, the flames of Deathless, the Guardian's ward and those it shelters. */
+  private drawAuras(view: View, e: ClientEntity, layer: 'back' | 'front', age: number, now: number): void {
+    const g = this.g;
+    const { world } = view;
+    const mine = e.id === world.meId;
+    // His guard is before him: hidden by his back when he faces away (else it is drawn over the foes pressing on it, drawFx).
+    if (layer === 'back' && Math.sin(e.f) < AWAY) this.drawGuardOf(world, e, e, now);
+    const deathless = statusLeft(e.snap, 'deathless', age);
+    const flight = world.flights.get(e.id);
+    if (flight?.kind === 'aloft' && layer === 'back') drawPlunge(g, e.x, e.y, this.aloft.get(e.id)?.z ?? 0, flight.high, (now - flight.at) / flight.secs, mine ? 1 : OTHERS);
+    if (deathless > 0) drawDeathless(g, e.x, e.y, layer, DEATHLESS_SECS - deathless, now, e.id, statusLeft(e.snap, 'unbound', age) > 0, auraStrength(DEATHLESS_SECS - deathless, deathless) * (mine ? 1 : 0.8));
+    if (layer === 'back') return;
+    const shield = statusLeft(e.snap, 'shieldsUp', age);
+    if (shield > 0) drawWard(g, e.x, e.y + 0.15, e.y + 0.15 - (this.tops.get(e.id) ?? e.y - 2), SHIELDS_UP_SECS - shield, now, auraStrength(SHIELDS_UP_SECS - shield, shield) * (mine ? 1 : 0.8));
+    if (statusLeft(e.snap, 'sheltered', age) >= 0) drawSheltered(g, e.x, e.y, now, e.id, mine ? 1 : 0.7);
+  }
+
+  /** The guard of a hero holding a parry, if they are. */
+  private drawGuardOf(world: World, e: ClientEntity, at: { x: number; y: number; f: number }, now: number): void {
+    const guard = world.guards.get(e.id);
+    const act = world.acts.get(e.id);
+    if (!guard || !act || now - act.at >= act.d) return;
+    drawGuard(this.g, at.x, at.y, { f: at.f, age: now - guard.at, left: act.at + act.d - now, heat: parryHeat(guard.kept, e.snap.mh), since: now - guard.hitAt, now }, e.id === world.meId ? 1 : 0.75);
+  }
+
+  /** The colour a hero nothing can hurt is outlined in, if they are one: crimson for Deathless, gold for Shield's Up!. */
+  private wardColor(e: ClientEntity, serverNow: number): { color: string; strength: number } | null {
+    const age = this.snapAge(e, serverNow);
+    const deathless = statusLeft(e.snap, 'deathless', age);
+    if (deathless > 0) return { color: '#ff2f52', strength: auraStrength(1, deathless) };
+    const shield = statusLeft(e.snap, 'shieldsUp', age);
+    return shield > 0 ? { color: '#ffd46a', strength: auraStrength(1, shield) } : null;
   }
 
   /** A pool of firelight under a hero who has taken a form (the Firebeast). */
@@ -1234,6 +1399,14 @@ export class Renderer {
         }
         g.globalAlpha = 1;
       }
+      const ward = this.wardColor(e, world.serverNow());
+      if (ward) {
+        const lit = this.tintFrame(sheet.atlas, f.sx, f.sy, f.w, f.h, 'source-in', ward.color);
+        g.globalAlpha = 0.85 * ward.strength;
+        const w = 1.6 / this.zoom;
+        for (const [dx, dy] of OUTLINE) g.drawImage(lit, 0, 0, f.w, f.h, ox + dx * w, oy + dy * w, f.w * k, f.h * k);
+        g.globalAlpha = 1;
+      }
       g.drawImage(sheet.atlas, f.sx, f.sy, f.w, f.h, ox, oy, f.w * k, f.h * k);
       if (flash > 0) {
         g.globalAlpha *= flash;
@@ -1257,6 +1430,9 @@ export class Renderer {
   private animState(view: View, e: ClientEntity, anim: SpriteAnim, phase: number, now: number, moving: boolean): { clip: Clip; frame: number } {
     const len = anim.lengths;
     if (e.diedAt) return { clip: 'idle', frame: 0 };
+    // In the air it runs on nothing.
+    const flight = view.world.flights.get(e.id);
+    if (flight?.kind === 'thrown' && now - flight.at < flight.secs) return { clip: 'move', frame: Math.floor(now * 2.2 * len.move) % len.move };
     const act = view.world.acts.get(e.id);
     if (act) {
       const t = now - act.at;
@@ -1712,6 +1888,18 @@ export class Renderer {
 
   private drawFx(view: View, now: number): void {
     const g = this.g;
+    const { world } = view;
+    for (const e of world.ents.values()) {
+      if (e.spawn.kind !== 'player' || e.snap.d) continue;
+      const at = e.id === world.meId ? view.me : e;
+      if (Math.sin(at.f) >= AWAY) this.drawGuardOf(world, e, at, now);
+      const left = statusLeft(e.snap, 'shieldsUp', this.snapAge(e, world.serverNow()));
+      if (left <= 0) continue;
+      g.save();
+      g.clip(this.floorPath);
+      drawDome(g, at.x, at.y, DOME, 'over', SHIELDS_UP_SECS - left, now, auraStrength(SHIELDS_UP_SECS - left, left));
+      g.restore();
+    }
     for (const f of view.fx.fx) {
       if (now < f.born) continue; // A swing's sweep waits for the weapon to come round.
       const k = clamp((now - f.born) / f.life, 0, 1);
@@ -1725,6 +1913,7 @@ export class Renderer {
     const at = f.follow != null ? this.entityPos(view, f.follow) : null;
     const x = at?.x ?? f.x;
     const y = at?.y ?? f.y;
+    if (drawTankFx(g, f, now - f.born, 'over', f.faint ? OTHERS : 1)) return;
     switch (f.kind) {
       case 'proj': {
         const px = f.x + (f.x2 - f.x) * k;
@@ -1811,13 +2000,13 @@ export class Renderer {
       }
       case 'arc':
         f.turn ??= this.sweepTurn(view, f);
-        this.drawSweep(g, f, x, y, k, col, f.follow === view.world.meId ? 1 : 0.62);
+        this.drawSweep(g, f, x, y, k, col, f.follow === view.world.meId ? 1 : OTHERS);
         break;
       case 'thrust':
         g.save();
         g.translate(x, y);
         g.rotate(f.d ?? 0);
-        this.drawLance(g, 0.2, f.r, Math.max(0.4, f.a ?? 1), k, col, f.follow === view.world.meId ? 1 : 0.62);
+        this.drawLance(g, 0.2, f.r, Math.max(0.4, f.a ?? 1), k, col, f.follow === view.world.meId ? 1 : OTHERS);
         g.restore();
         break;
       case 'gleam': {
@@ -1959,28 +2148,8 @@ export class Renderer {
     if (lead - tail < 0.02) return;
     const r = f.r;
     const belly = Math.min(r * (spin ? 0.5 : 0.56), r * (lead - tail) * 0.45);
-    const n = Math.max(8, Math.ceil((lead - tail) * 14));
-    // From its tail (0) to its head (1): how far out its edge runs, and how wide it is.
-    const edge = (t: number): number => r * (0.9 + 0.09 * Math.sqrt(t));
-    const wide = (t: number): number => belly * Math.pow(Math.sin(Math.PI * (0.01 + 0.97 * Math.pow(t, 1.3))), 0.8);
     /** The moon between two depths into its width (0 its edge, 1 its inner curve). */
-    const moon = (from: number, to: number): void => {
-      g.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const t = i / n;
-        const a = tail + (lead - tail) * t;
-        const d = edge(t) - wide(t) * from;
-        g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
-      }
-      for (let i = n; i >= 0; i--) {
-        const t = i / n;
-        const a = tail + (lead - tail) * t;
-        const d = edge(t) - wide(t) * to;
-        g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
-      }
-      g.closePath();
-      g.fill();
-    };
+    const moon = (from: number, to: number): void => fillMoon(g, tail, lead, r, belly, from, to);
     g.save();
     g.translate(x, y);
     g.rotate(f.d ?? 0);
@@ -2149,11 +2318,11 @@ export class Renderer {
       const at = t.follow != null ? this.entityPos(view, t.follow) : { x: 0, y: 0 };
       if (!at) continue;
       const s = this.worldToScreen(at.x + t.x + t.dx, at.y + t.y);
-      const rise = 18 + k * 34;
-      const pop = k < 0.12 ? 1 + (0.12 - k) * 4 : 1;
+      const rise = 18 + k * (t.quiet ? 26 : 34);
+      const pop = k < 0.12 && !t.quiet ? 1 + (0.12 - k) * 4 : 1;
       g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-      g.font = `800 ${Math.round(t.size * pop)}px Inter, system-ui, sans-serif`;
-      g.lineWidth = 3.5;
+      g.font = `${t.quiet ? 600 : 800} ${Math.round(t.size * pop)}px Inter, system-ui, sans-serif`;
+      g.lineWidth = t.quiet ? 2.5 : 3.5;
       g.strokeStyle = 'rgba(0,0,0,0.85)';
       g.strokeText(t.text, s.x, s.y - rise);
       g.fillStyle = t.color;
