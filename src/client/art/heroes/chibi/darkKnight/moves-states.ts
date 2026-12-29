@@ -21,8 +21,6 @@ import { type ChibiPose, type FxContext, lerp3, pose, wave } from '../rig.js';
 
 const S = GUARD_STANCE;
 const WHITE: RGB = [255, 255, 255];
-const SPARK: RGB = [255, 176, 84];
-const SPARK_HOT: RGB = [255, 240, 190];
 
 // ── Hurt ─────────────────────────────────────────────────────────────────────────────────────
 

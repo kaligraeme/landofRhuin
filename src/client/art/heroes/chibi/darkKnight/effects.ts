@@ -12,12 +12,14 @@
  *              rolling out, cracks, and black shards thrown up as it passes
  *   sheathe    the fire on the blade, and the light filling it from guard to tip
  *   gather     slivers of light drawn in from all around to a point
+ *   ringing    the flash and the force thrown off his guard as it snaps up
+ *   strain     the floor cracking and stones lifting under all he holds
  *
  * They are drawn flat on the screen, view by view, as a sprite artist would, and what lies behind
  * him goes on the layer under the figure.
  */
 import type { Canvas, RGB, Vec } from '../../paint.js';
-import { DUST, DUST_DARK, glowLine, puff, starburst } from '../fx.js';
+import { DUST_DARK, glowLine, puff, starburst } from '../fx.js';
 import { hash } from '../pieces.js';
 import { mixc } from '../raster.js';
 import { add3, clamp, type FxContext, lerp, rad, type V3 } from '../rig.js';
