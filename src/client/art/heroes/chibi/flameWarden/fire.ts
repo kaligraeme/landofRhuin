@@ -476,10 +476,12 @@ function blaze(x: FxContext, p: Vec, dir: Vec, len: number, w: (t: number) => nu
 
 /**
  * Flare Thrust's jet (`k` how far it has run out, 1 its full length; `cool` 0 to 1 how far it has
- * burnt out): a great spearhead of fire roaring out along the blade from its guard to far past its
- * point, broader than he is at its shoulders: a white-hot heart in gold, flame and orange, its whole
- * edge tongues of fire raked back the way it came, a ring of fire bursting round it side on (`ring`
- * 0 to 1, how far it has opened) and sparks flying on ahead. Burning out (`cool` over 0.4), what is
+ * burnt out): a great spearhead of fire roaring out along the blade to a long point as far out as the
+ * thrust strikes, broad at its shoulders: a white-hot heart in gold, flame and orange, its whole
+ * edge tongues of fire raked back the way it came. The blade shows through its root, dark in the
+ * fire, before the heart closes over it. Side on a backwash of long tongues streams from the guard
+ * back past him, and a ring of fire bursts round it (`ring` 0 to 1, how far it has opened); sparks
+ * fly on ahead. Burning out (`cool` over 0.4), what is
  * left of it hangs along the line in separate tongues, embers and smoke, its root gone first. Side
  * on it runs straight ahead. Toward the viewer it comes down the screen past the feet, broadest near
  * its end; away from them it runs up past the head, under the figure.
@@ -496,14 +498,22 @@ export const jet =
     const l = Math.hypot(d[0], d[1]) || 1;
     const dir: Vec = [d[0] / l, d[1] / l];
     const m: Vec = [-dir[1], dir[0]];
-    const len = (side ? 85 : 88) * k;
+    const len = (side ? 93 : 92) * k;
     const P = x.proj(add3(rig.weapon.o, x.dir, side ? 2 : 6));
-    const fat = side ? 24 : away ? 21 : 24;
-    const peak = side ? 0.56 : 0.6;
+    const fat = side ? 24 : away ? 21 : 23;
+    const peak = side ? 0.48 : 0.56;
     // Half its width along it, 0 at its root to 1 at its point.
-    const w = (t: number): number => fat * (t < peak ? 0.2 + 0.8 * Math.pow(t / peak, 1.1) : Math.pow((1 - t) / (1 - peak), 0.62));
+    const w = (t: number): number => fat * (t < peak ? 0.24 + 0.76 * Math.pow(t / peak, 1.2) : Math.pow((1 - t) / (1 - peak), 0.85));
+    // The steel shows through its root: only past here does the fire close over the blade.
+    const bare = Math.hypot(v[0], v[1]) * (len3(add3(x.tip, rig.weapon.o, -1)) - 6) * 0.66;
     const on = (t: number, s: number): Vec => [P[0] + dir[0] * t * len + m[0] * s, P[1] + dir[1] * t * len + m[1] * s];
     if (cool <= 0.4) {
+      // Side on, its backwash: long tongues streaming from the guard back past him, under the figure.
+      if (side) {
+        for (const [i, s, far] of [[0, -9, 62], [1, 1, 84], [2, 9, 70]] as const) {
+          blaze(x, on(0.04, s), [-dir[0], -dir[1]], far * (1 - cool), (t) => 6.5 * (t < 0.3 ? Math.pow(t / 0.3, 0.7) : Math.pow((1 - t) / 0.7, 0.85)), { cool: 0.3 + cool, bend: s * 0.5, seed: seed + i, under: true });
+        }
+      }
       const wide = fat * 1.6;
       const E = on(1, 0);
       for (let py = Math.floor(Math.min(P[1], E[1]) - wide); py <= Math.max(P[1], E[1]) + wide; py++) {
@@ -529,7 +539,7 @@ export const jet =
           else if (q < 0.72 * smooth(0, 0.5, hot) * (0.75 + 0.7 * tongues)) col = FLAME;
           else if (q < (0.35 + 0.53 * smooth(0, 0.4, hot)) * (0.72 + 0.8 * tongues)) col = ORANGE;
           else if (q < (0.6 + 0.42 * smooth(0, 0.3, hot)) * (0.66 + 0.95 * tongues)) col = RED;
-          if (col) c.glow(px, py, col, 1, away);
+          if (col) c.glow(px, py, col, 1, away || u < bare - e * 0.8);
         }
       }
     } else {

@@ -14,8 +14,9 @@
  *              held ahead in her left, the hair streaming and swinging from side to side a frame
  *              behind her shoulders
  *   atk1    7  (1 wind-up) up on her toes, the sword flung back behind her right shoulder, then a
- *              long fencer's lunge and a diagonal cut from there to low in front: a great violet
- *              crescent over the top, as far out as the cut reaches
+ *              long fencer's lunge and a diagonal cut from there to low in front: one great violet
+ *              cut over the top, as far out as it reaches, all of it trailing off the blade, which
+ *              runs on past its point as a blade of light
  *   atk2    7  (1 wind-up) coiled with her chest turned well away and the blade drawn back high
  *              over her left shoulder, then a flat backhand sweep from behind her on her left right
  *              round to her right, arms flung wide: a broad level arc of light nearly all the way
@@ -27,62 +28,19 @@
  *
  * Each blow has an anticipation, a smear frame, a hit frame and a recovery into the battle stance,
  * the hair and coat streaming hardest a frame after the blow and floating up as she stops. The
- * sword swells as it swings (`big`) and settles again after. A cut leaves a swoosh that starts where
- * the sword was (`trail`): the frame before on the smear frame, the start of the swing on the hit
- * frame, so the whole stroke shows as one arc that then fades. A flat sweep (atk2, atk3) leaves a
- * level arc round her instead (`sweep`), which would otherwise fold up edge on, with the blade
- * gleaming over it. Both deepen to violet within (`deepen`). Raised sword hands go beside her head,
+ * sword swells as it swings (`big`) and settles again after. The cut of atk1 is one piece with the
+ * blade (`greatCut`): it starts where the sword was flung back to and ends on the steel, so the whole
+ * stroke shows as one arc that then wastes away. A flat sweep (atk2, atk3) leaves a level arc round
+ * her instead (`sweep`), which would otherwise fold up edge on, with the blade gleaming over it. Both
+ * deepen to violet within (`deepen`). Raised sword hands go beside her head,
  * out to her right (`handF` about `[-10, -8, 13]`), clear of her face side on and from the front.
  */
 import type { RGB, Vec } from '../../paint.js';
-import { glowLine } from '../fx.js';
+import { glowLine, starburst } from '../fx.js';
 import { mixc } from '../raster.js';
-import { add3, type ChibiPose, clamp, type FxContext, lerp, mix, norm3, pose, rad, solveRig, sub3, type V3, wave } from '../rig.js';
-import { SPELLBLADE } from './design.js';
+import { add3, type ChibiPose, clamp, type FxContext, lerp, mix, pose, rad, type V3, wave } from '../rig.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
-
-const BUILD = SPELLBLADE.build;
-const GRIP2 = SPELLBLADE.weapon.grip2;
-const REACH = SPELLBLADE.weapon.reach[1];
-
-/** Turns a hero-space point about the vertical by `deg` (as a change of `turn` does). */
-function turnPoint(p: V3, deg: number): V3 {
-  const c = Math.cos(rad(deg));
-  const s = Math.sin(rad(deg));
-  return [p[0] * c - p[2] * s, p[1], p[0] * s + p[2] * c];
-}
-
-/**
- * Where a smear starts for a blow swung from pose `a` to pose `b`: the sword angle, roll and yaw
- * that point from b's grip (the smear's centre) at a's tip, so the swoosh begins where the sword
- * was in pose a even when the hand has travelled. The angle comes out on the side of a's own
- * angle, so the arc sweeps the way the sword went.
- */
-export function trail(a: ChibiPose, b: ChibiPose): { from: number; roll: number; yaw: number } {
-  const ra = solveRig(BUILD, a, GRIP2);
-  const rb = solveRig(BUILD, b, GRIP2);
-  const tip = turnPoint(add3(ra.weapon.o, ra.weapon.u, REACH), (a.turn ?? 0) - (b.turn ?? 0));
-  const d = norm3(sub3(tip, rb.weapon.o));
-  // weaponAxes gives u = (sinθ·cosψ, cosθ·cosρ − sinθ·sinψ·sinρ, cosθ·sinρ + sinθ·sinψ·cosρ):
-  // for each yaw ψ that can reach d there are two (θ, ρ); keep the one nearest a's own.
-  const wrap = (x: number, near: number): number => x + 360 * Math.round((near - x) / 360);
-  const a0 = { from: a.weapon, roll: a.roll ?? 0, yaw: a.yaw ?? 0 };
-  let best = { ...a0, cost: Infinity };
-  for (let yaw = -88; yaw <= 88; yaw += 2) {
-    const cy = Math.cos(rad(yaw));
-    if (Math.abs(d[0]) > cy) continue;
-    const st = d[0] / cy;
-    for (const sign of [1, -1]) {
-      const ct = sign * Math.sqrt(1 - st * st);
-      const from = wrap((Math.atan2(st, ct) * 180) / Math.PI, a0.from);
-      const roll = wrap(((Math.atan2(d[2], d[1]) - Math.atan2(st * Math.sin(rad(yaw)), ct)) * 180) / Math.PI, a0.roll);
-      const cost = Math.abs(from - a0.from) + Math.abs(roll - a0.roll) + Math.abs(yaw - a0.yaw);
-      if (cost < best.cost) best = { from, roll, yaw, cost };
-    }
-  }
-  return { from: best.from, roll: best.roll, yaw: best.yaw };
-}
 
 type Extra = (x: FxContext) => void;
 
@@ -119,14 +77,6 @@ export const deepen: Extra = ({ c, aura }) => {
 
 /** Adds an effect painter to a pose's own, before (`first`) any it has. */
 const withExtra = (p: ChibiPose, first: Extra): Extra => (p.fx?.extra ? both(first, p.fx.extra) : first);
-
-/**
- * Adds a smear to a pose's effects, starting where the sword was in pose `start`: the frame
- * before for a smear frame, or the start of the swing so the hit and follow-through frames show
- * the whole stroke as one arc, fading as it goes. `width` is how broad the arc is and `reach` how
- * far it is flung, in lengths of the sword: hers is light and short, so the light flies far past it.
- */
-export const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, reach = 2): ChibiPose => ({ ...p, fx: { ...p.fx, smear: { ...trail(start, p), width, alpha, reach }, extra: withExtra(p, deepen) } });
 
 // ── Stances ──────────────────────────────────────────────────────────────────────────────────
 
@@ -290,14 +240,110 @@ const move = Array.from({ length: 8 }, (_, i): ChibiPose => {
 // lunge as it comes down across to low in front on her left; the wand swings back for balance.
 const A1_COCK = pose(READY, { x: -5, y: 1, lean: -14, twist: -42, head: 0, look: 14, footF: [11, -5, 4.8], footB: [-9, 0, 4.4], handF: [-10, -8, 13], weapon: -62, roll: 44, yaw: -8, big: 1.1, handB: [11, 6, 7], weaponB: 66, rollB: 0, yawB: 30, wind: 0.2, lift: 0.4, sway: 0.4, phase: 0.1, face: 'grit', fx: { rune: 0.8, runeB: 0.3 } });
 const A1_SWING = pose(READY, { x: 5, y: 3, lean: 12, twist: -2, head: 2, look: -2, footF: [19, -1, 5], footB: [-12, 0, 4.4], handF: [13, 1, 6], weapon: 80, roll: 26, yaw: -14, big: 1.25, handB: [2, 11, 10], weaponB: 150, rollB: 0, yawB: 20, wind: 0.8, phase: 0.25, face: 'shout', fx: { rune: 1 } });
-const A1_HIT = pose(READY, { x: 11, y: 9, lean: 28, twist: 24, head: -4, look: -8, footF: [22, 0, 5.2], footB: [-15, 0, 4.4], handF: [17, 12, -3], weapon: 120, roll: 40, yaw: 0, big: 1.25, handB: [-6, 7, 13], weaponB: 220, rollB: 14, yawB: 0, wind: 1.1, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 1.1, dust: 0.8, rune: 1 } });
+const A1_HIT = pose(READY, { x: 11, y: 9, lean: 28, twist: 24, head: -4, look: -8, footF: [22, 0, 5.2], footB: [-15, 0, 4.4], handF: [17, 12, -3], weapon: 120, roll: 40, yaw: 0, big: 1.25, handB: [-6, 7, 13], weaponB: 220, rollB: 14, yawB: 0, wind: 1.1, lift: -0.1, phase: 0.4, face: 'shout', fx: { dust: 0.8, rune: 1 } });
 const A1_FOLLOW = pose(A1_HIT, { y: 10, lean: 31, twist: 30, head: -4, handF: [15, 15, -5], weapon: 136, big: 1.14, wind: 1.15, lift: 0.35, phase: 0.55, face: 'grit', fx: { dust: 0.4, rune: 0.7 } });
+
+/**
+ * Where her first cut starts, by view, in degrees on screen (0 right, 90 up): where the sword was
+ * flung back to, behind her side on, up beside her head toward the viewer, out to her right away
+ * from him. `turn` is the way it then goes round to where the blade is now: over the top and down
+ * ahead of her side on (-1, clockwise), the other way round away from the viewer.
+ */
+const CUTTING = {
+  side: { from: 170, turn: -1 },
+  front: { from: 142, turn: -1 },
+  back: { from: -8, turn: 1 },
+} as const;
+
+/**
+ * The great cut of her first blow, all one piece with the sword: the blade runs on past its point
+ * as a blade of light, out to `reach` pixels from her hand, and the whole of what it has swept
+ * trails off it, from the hilt outward where the blade is now, narrowing back round the way it
+ * came to a point where it began (`CUTTING`). White-hot along its outer edge and up the blade, the
+ * aura's violet within, deepening to twilight; its inner side is brushed out in streaks that lag
+ * behind the blade. `spent` (0 to 1) wastes it away from its tail and its inner side, never from
+ * the blade. Drawn on screen, so it opens out as broad in every view, and under the figure, so it
+ * never crosses her; only the blade of light lies over the steel.
+ */
+const greatCut =
+  (reach: number, spent = 0, star = 0): Extra =>
+  (x) => {
+    const { c, rig, aura, cam, hash } = x;
+    const { from, turn } = CUTTING[cam.view];
+    const G = x.proj(rig.weapon.o);
+    const B = x.proj(x.tip);
+    const now = (Math.atan2(G[1] - B[1], B[0] - G[0]) * 180) / Math.PI;
+    // How far round it has come, the way it goes.
+    const round = (((now - from) * turn) % 360 + 360) % 360;
+    const steel = Math.hypot(B[0] - G[0], B[1] - G[1]);
+    // The blade of light grows out of the steel from here, and the sweep trails off it from there on out.
+    const root = Math.min(28, steel * 0.6);
+    const hilt = Math.max(16, root + 2);
+    const tones: readonly (readonly [number, RGB, number])[] = [
+      [0.1, aura.hot, 1],
+      [0.2, mixc(aura.hot, aura.core, 0.5), 1],
+      [0.46, aura.core, 0.95],
+      [0.74, mixc(aura.core, DUSK, 0.6), 0.88],
+      [1, DUSK, 0.72],
+    ];
+    const R = Math.ceil(reach + 6);
+    for (let py = Math.floor(G[1] - R); py <= G[1] + R; py++) {
+      for (let px = Math.floor(G[0] - R); px <= G[0] + R; px++) {
+        const dx = px + 0.5 - G[0];
+        const dy = G[1] - py - 0.5;
+        const r = Math.hypot(dx, dy);
+        if (r > R || r < hilt) continue;
+        // How far behind the blade this is, in degrees, and along the sweep: 0 its tail, 1 the blade.
+        const behind = ((now - (Math.atan2(dy, dx) * 180) / Math.PI) * turn % 360 + 360) % 360;
+        const t = 1 - behind / round;
+        if (t < 0) continue;
+        const out = reach * (0.88 + 0.12 * Math.sqrt(t));
+        // Its inner side is brushed out in streaks, each starting a little later than the next one out.
+        const lag = (t - spent * 0.45) / (1 - spent * 0.45) - 0.22 * hash(Math.floor(r / 3), 611) * (1 - t);
+        if (lag <= 0) continue;
+        const deep = (out - hilt) * Math.pow(lag, 1.7 + spent) * (1 - 0.6 * spent) + 1;
+        const v = out - r;
+        if (v < 0) {
+          // A loose thread of light outside it.
+          if (v < -0.045 * reach && v > -0.045 * reach - 1.4 && t > 0.12 && t < 0.93 && spent < 0.3) c.glow(px, py, aura.core, 0.85, true);
+          continue;
+        }
+        if (v > deep) continue;
+        // As hot up along the blade as along its outer edge.
+        const q = Math.min(v / deep, 0.06 + (rad(behind) * r) / (reach * 0.34));
+        const [, col, a] = tones.find(([to]) => q <= to) ?? (tones[tones.length - 1] as (typeof tones)[number]);
+        c.glow(px, py, col, a * (1 - 0.3 * spent), true);
+      }
+    }
+    // The blade of light, from halfway up the steel out to the end of the sweep.
+    const d: Vec = [Math.cos(rad(now)), -Math.sin(rad(now))];
+    const on = (r: number, w: number): Vec => [G[0] + d[0] * r - d[1] * w, G[1] + d[1] * r + d[0] * w];
+    const under = cam.view === 'back';
+    const edge = (s: number): Vec[] => [on(root, 0), on(lerp(root, reach, 0.35), s), on(reach, 0), on(lerp(root, reach, 0.35), -s)];
+    const slim = 1 - 0.6 * spent;
+    fillQuad(c, edge(7 * slim), aura.core, 1, under);
+    fillQuad(c, edge(5 * slim), mixc(aura.core, aura.hot, 0.6), 1, under);
+    fillQuad(c, edge(2.6 * slim), aura.hot, 1, under);
+    glowLine(c, on(root, 0), on(reach, 0), aura.hot, 1, under);
+    if (star) starburst(c, on(reach * 0.84, 0), star, aura.hot, aura.edge, 1, under);
+    if (spent) return;
+    // Sparks thrown on off the blade the way it was going, no further out than the sweep.
+    for (let i = 0; i < 6; i++) {
+      const r = reach * (0.7 + 0.28 * hash(i, 613));
+      const ahead = (4 + 13 * hash(i, 614)) * turn;
+      const at = (deg: number): Vec => [G[0] + Math.cos(rad(now + deg)) * r, G[1] - Math.sin(rad(now + deg)) * r];
+      glowLine(c, at(ahead), at(ahead + (4 + 6 * hash(i, 615)) * turn), i % 3 ? aura.hot : aura.core, 0.9, under);
+    }
+  };
+
+/** Her first cut on a pose (`greatCut`). */
+const cut = (p: ChibiPose, reach: number, spent = 0, star = 0): ChibiPose => ({ ...p, fx: { ...p.fx, extra: withExtra(p, greatCut(reach, spent, star)) } });
 
 const atk1: ChibiPose[] = [
   A1_COCK,
-  smear(A1_COCK, A1_SWING, 0.8),
-  smear(A1_COCK, A1_HIT, 0.85, 1, 1.82),
-  smear(A1_COCK, A1_FOLLOW, 0.7, 0.45),
+  cut(A1_SWING, 100),
+  cut(A1_HIT, 92, 0, 1.2),
+  cut(A1_FOLLOW, 92, 0.6),
   pose(A1_FOLLOW, { y: 9, lean: 26, twist: 20, head: -1, handF: [14, 14, -2], weapon: 126, big: 1.05, wind: 0.7, lift: 0.5, phase: 0.7, face: 'stern', fx: { rune: 0.4 } }),
   settle(A1_FOLLOW, 0.55, { big: 1, wind: 0.4, lift: 0.3, phase: 0.85, face: 'stern', fx: { runeB: 0.25 } }),
   settle(A1_FOLLOW, 0.88, { big: 1, wind: 0.26, lift: 0.08, phase: 1, fx: { runeB: 0.3 } }),

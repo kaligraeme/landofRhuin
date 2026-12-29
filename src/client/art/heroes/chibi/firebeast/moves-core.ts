@@ -249,12 +249,20 @@ interface Rake {
   /** How far out from its middle they reach, in pixels, and how many there are. */
   reach: number;
   gashes?: 3 | 4;
+  /** How far apart they lie at their heads, in pixels (default 21). */
+  pitch?: number;
   /**
    * Seen from ahead or behind, where the claws' own path is foreshortened to a stub: the degrees
    * round it they sweep, from and to, 0 straight up and + round toward its right hand. So the two
    * views mirror each other and every frame of a swing turns the same way.
    */
   round?: readonly [number, number];
+  /**
+   * Both hands' at once, seen from ahead or behind (`swipeBoth`): how far over on its other side of
+   * the body each hand's rake turns, in pixels, and how many times `reach` it runs out from there
+   * (default 44 and 1.36). Turned nearer the middle, the two stand further apart.
+   */
+  apart?: readonly [number, number];
   /** How far they have burnt out (0 to 1). */
   cool?: number;
   seed?: number;
@@ -325,14 +333,15 @@ export const swipeBoth =
       rake(x, centre, faceCamera(x, sweep(path, centre, 'both')), o);
       return;
     }
+    const [over, out] = o.apart ?? [44, 1.36];
     for (const s of [1, -1]) {
-      // Round a point well over on its other side, so the two rakes are broad and shallow and never close up into a ring.
-      const far = add3(centre, x.cam.local([-s, 0, 0]), 44);
+      // Round a point over on its other side, so the two rakes are broad and shallow and never close up into a ring.
+      const far = add3(centre, x.cam.local([-s, 0, 0]), over);
       const dirs = Array.from({ length: 25 }, (_, i): V3 => {
         const a = rad(-56 + 108 * down * (i / 24));
         return x.cam.local([Math.cos(a) * s, -Math.sin(a), 0]);
       });
-      rake(x, far, dirs, { ...o, reach: o.reach * 1.36, gashes: 3, under: toward < 0, seed: (o.seed ?? 0) + (s > 0 ? 0 : 5) });
+      rake(x, far, dirs, { ...o, reach: o.reach * out, gashes: 3, under: toward < 0, seed: (o.seed ?? 0) + (s > 0 ? 0 : 5) });
     }
   };
 
@@ -474,10 +483,10 @@ const A3_DIVE = beast(READY, { x: 6, y: 3, lean: 28, twist: 0, head: -24, footF:
 const A3_SLAM = beast(READY, { x: 15, y: 17, lean: 54, twist: 0, head: -40, footF: [29, 0, 8.6], footB: [-13, 0, 7.4], handF: [24, 24, 9], handB: [24, 24, 9], weapon: 150, roll: 10, yaw: 0, weaponB: 150, rollB: 10, yawB: 0, big: 1.38, bigB: 1.38, wind: 1.2, lift: 0.5, phase: 0.45, face: 'shout', fire: 1.8, fx: { impact: 1.8, shock: 0.05, dust: 1.6 } });
 const A3_HOLD = beast(A3_SLAM, { y: 19, lean: 57, handF: [24, 27, 9], handB: [24, 27, 9], weapon: 156, weaponB: 156, big: 1.22, bigB: 1.22, wind: 0.8, lift: 0.3, phase: 0.6, face: 'grit', fire: 1.5, fx: { shock: 0.45, dust: 1 } });
 
-/** Both hands' gashes at once (`down` how far they have come), and (`burst`, 0 to 1 as it flies out) fire bursting up where they strike the floor. */
+/** Both hands' gashes at once, well out to either side (`down` how far they have come), and (`burst`, 0 to 1 as it flies out) fire bursting up where they strike the floor. */
 const maul = (path: readonly BeastPose[], p: BeastPose, o: Rake, down: number, burst = 0): BeastPose => ({
   ...p,
-  fx: { ...p.fx, rune: 1, runeB: 1, extra: both(swipeBoth([...path, p], o, down), struck(burst)) },
+  fx: { ...p.fx, rune: 1, runeB: 1, extra: both(swipeBoth([...path, p], { apart: [26, 1.24], ...o }, down), struck(burst)) },
 });
 
 /** Fire bursting up from the floor between its claws as they strike it (fire.ts `flare`), `k` 0 to 1 as it flies out. */
@@ -493,9 +502,9 @@ const struck =
 const atk3: BeastPose[] = [
   A3_REAR,
   A3_TOP,
-  maul([A3_TOP], A3_DIVE, { reach: 94, seed: 21 }, 0.55),
-  maul([A3_TOP, A3_DIVE], A3_SLAM, { reach: 98, seed: 22 }, 1, 0.12),
-  maul([A3_TOP, A3_DIVE, A3_SLAM], A3_HOLD, { reach: 100, cool: 0.6, seed: 23 }, 1, 0.42),
+  maul([A3_TOP], A3_DIVE, { reach: 106, pitch: 24, seed: 21 }, 0.55),
+  maul([A3_TOP, A3_DIVE], A3_SLAM, { reach: 113, pitch: 26, seed: 22 }, 1, 0.12),
+  maul([A3_TOP, A3_DIVE, A3_SLAM], A3_HOLD, { reach: 115, pitch: 26, cool: 0.6, seed: 23 }, 1, 0.42),
   beast(A3_HOLD, { x: 13, y: 16, lean: 50, big: 1.1, bigB: 1.1, phase: 0.75, face: 'grit', fire: 1.35, fx: { shock: 0.85, dust: 0.4, extra: struck(0.75) } }),
   settle(A3_HOLD, 0.45, { big: 1, bigB: 1, phase: 0.85, wind: 0.35, lift: 0.2, fx: undefined }),
   settle(A3_HOLD, 0.75, { big: 1, bigB: 1, phase: 0.95, wind: 0.28, lift: 0.1, fx: undefined }),
