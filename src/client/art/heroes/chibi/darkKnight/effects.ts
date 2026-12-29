@@ -4,6 +4,8 @@
  * light, a breath of violet round it.
  *
  *   blackFire  tongues of that fire, melted into one flame with a single bright outline
+ *   comet      that fire streaming off him as he flies
+ *   crown      that fire bursting up out of the floor
  *   moon       a colossal crescent of it, swept by the blade
  *   upheaval   the floor breaking open in a circle (or a wedge of one) round him: a front of force
  *              rolling out, cracks, and black shards thrown up as it passes
@@ -88,6 +90,54 @@ export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, u
       c.glow(px, py, col, k * a, under);
     }
   }
+}
+
+/**
+ * His fire streaming off him like a comet's tail as he flies: a black flame round the whole of him,
+ * pointed `lead` px ahead of `at` (hero space, his middle) and trailing off in long uneven tongues
+ * the way `dir` points on the screen (degrees, 0 to the right, 90 down), up to `len` long, `wide`
+ * across half its body, with lines of speed beside it. `seed` changes the flames from frame to frame.
+ */
+export function comet(x: FxContext, at: V3, dir: number, o: { len: number; wide: number; lead: number; seed: number; a?: number; n?: number }): void {
+  const { c, aura } = x;
+  const p = x.proj(at);
+  const n = o.n ?? 5;
+  const ux = Math.cos(rad(dir));
+  const uy = Math.sin(rad(dir));
+  const a = o.a ?? 1;
+  const tongues: Tongue[] = [{ at: [p[0] + ux * o.wide * 0.4, p[1] + uy * o.wide * 0.4], dir: dir + 180, len: o.lead + o.wide * 0.4, w: o.wide }];
+  for (let i = 0; i < n; i++) {
+    const s = (i / (n - 1)) * 2 - 1;
+    // The middle one is the longest.
+    const h = i === (n - 1) / 2 ? 1 : hash(i + o.seed * 17, 441) * 0.8;
+    const len = o.len * (1 - 0.36 * Math.abs(s)) * (0.72 + 0.28 * h);
+    const off = s * o.wide * 0.72;
+    tongues.push({ at: [p[0] - uy * off, p[1] + ux * off], dir: dir - s * 3, len, w: o.wide * (0.52 - 0.14 * Math.abs(s)), bend: (hash(i + o.seed * 17, 442) - 0.5) * 16 });
+  }
+  blackFire(x, tongues, a);
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 ? 1 : -1;
+    const off = side * o.wide * (1.05 + 0.75 * hash(i + o.seed * 17, 443));
+    const from = o.len * (-0.25 + 0.6 * hash(i + o.seed * 17, 444));
+    const to = from + o.len * (0.2 + 0.25 * hash(i + o.seed * 17, 445));
+    const q = (r: number): Vec => [p[0] + ux * r - uy * off, p[1] + uy * r + ux * off];
+    glowLine(c, q(from), q(to), i % 3 ? aura.core : aura.hot, 0.8 * a, true);
+  }
+}
+
+/** A crown of his fire bursting up out of the floor at `at` (hero space): tongues fanning out from upright, up to `height` tall, `k` how far they have sprung up. */
+export function crown(x: FxContext, at: V3, k: number, o: { height: number; fan?: number; n?: number; seed?: number; a?: number; w?: number }): void {
+  const p = x.proj(at);
+  const n = o.n ?? 9;
+  const fan = o.fan ?? 66;
+  const seed = o.seed ?? 0;
+  const tongues: Tongue[] = [];
+  for (let i = 0; i < n; i++) {
+    const s = (i / (n - 1)) * 2 - 1;
+    const len = o.height * k * (0.55 + 0.45 * hash(i + seed * 11, 451)) * (1 - 0.25 * Math.abs(s)) * (i % 2 ? 0.72 : 1);
+    tongues.push({ at: [p[0] + s * 16, p[1] - 1 - Math.abs(s) * 2], dir: -90 + s * fan, len, w: (o.w ?? 14) * (0.75 + 0.4 * hash(i, 452)), bend: -s * len * 0.12 });
+  }
+  blackFire(x, tongues, o.a ?? 1);
 }
 
 // ── The great crescent ───────────────────────────────────────────────────────────────────────
@@ -313,7 +363,7 @@ export function upheaval(x: FxContext, o: Upheaval): void {
       const near = Math.sin(rad(th) + cam.yaw);
       let h = o.height * tall * (0.5 + 0.5 * hash(key, 343)) * up * (0.6 + 0.4 * ends(th));
       // On the viewer's side, right before him, they stay below his knees.
-      if (near > 0 && Math.abs(p[0] - o0[0]) < 34) h = Math.min(h, p[1] - o0[1] + 12);
+      if (near > 0 && Math.abs(p[0] - o0[0]) < 46) h = Math.min(h, (p[1] - o0[1]) * 0.8 + 5);
       if (h < 7) continue;
       const lean = Math.min(r, h * 0.55);
       const q = x.proj(on(r + lean, th, h));
@@ -398,6 +448,10 @@ export function sheathe(x: FxContext, k: number, o: { fill?: number; len?: numbe
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const nx = -(b[1] - a[1]) / d;
   const ny = (b[0] - a[0]) / d;
+  // Seen from behind, his body hides what of it is before him.
+  const hip = x.proj(x.rig.pelvis.o);
+  const head = x.proj(x.rig.head.o);
+  const hidden = (p: Vec, t: number): boolean => x.behind(add3(w.o, w.u, 9 + 55 * fill * t)) && (Math.hypot(p[0] - head[0], p[1] - head[1]) < 19 || (Math.abs(p[0] - hip[0]) < 13 && p[1] > head[1] && p[1] < hip[1] + 24));
   // Solid light, white-hot down its middle, tapering to its head.
   const half = 3.4;
   const warm = mixc(aura.hot, aura.core, 0.5);
@@ -406,7 +460,9 @@ export function sheathe(x: FxContext, k: number, o: { fill?: number; len?: numbe
     const w = half * Math.min(1, (1 - t) * d * 0.16 + 0.2);
     for (let v = -w; v <= w; v += 0.5) {
       const f = Math.abs(v) / half;
-      c.glow(lerp(a[0], b[0], t) + nx * v, lerp(a[1], b[1], t) + ny * v, f < 0.34 ? aura.hot : f < 0.62 ? warm : aura.core, f < 0.62 ? 0.95 : 0.7);
+      const p: Vec = [lerp(a[0], b[0], t) + nx * v, lerp(a[1], b[1], t) + ny * v];
+      if (hidden(p, t)) continue;
+      c.glow(p[0], p[1], f < 0.34 ? aura.hot : f < 0.62 ? warm : aura.core, f < 0.62 ? 0.95 : 0.7);
     }
   }
   if (fill < Math.min(0.98, floor)) starburst(c, b, 0.55 + 0.3 * k, aura.hot, aura.core, 1);
