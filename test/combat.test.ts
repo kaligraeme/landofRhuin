@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDamage, applyStatus, basicAttack, dodge, getStatus, statSum, useSkill } from '../src/server/sim/combat.js';
+import { applyDamage, applyStatus, basicAttack, dodge, executeSkill, getStatus, statSum, useSkill } from '../src/server/sim/combat.js';
 import { lineOfSight, T_FLOOR, T_WALL, tileAt } from '../src/shared/map.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import { startAbility } from '../src/server/sim/mechanics.js';
@@ -563,6 +563,36 @@ describe('animation events', () => {
       const [act] = acts();
       expect(act).toMatchObject({ k: 'sk', s: id });
       expect(act?.c).toBeUndefined();
+    }
+  });
+
+  it('shows each spinning skill as a sweep all the way round, as far as it strikes', () => {
+    const spins = Object.values(SKILLS).filter((s) => s.spin);
+    expect(spins.map((s) => s.id).sort()).toEqual(['cataclysmBlade', 'eclipse', 'whirlingSpear', 'whirlwind']);
+    for (const skill of spins) {
+      const { inst, melee, dummy } = setup();
+      inst.drainEvents();
+      executeSkill(inst, melee, skill, { x: dummy.x, y: dummy.y });
+      const shown = inst.drainEvents().filter((ev) => ev.e === 'fx' && ev.s === melee.id);
+      const radius = skill.delivery.kind === 'self' ? skill.delivery.radius : NaN;
+      expect(shown.filter((ev) => ev.e === 'fx' && ev.k === 'burst'), skill.name).toEqual([]);
+      expect(shown, skill.name).toContainEqual(expect.objectContaining({ k: 'arc', r: radius, a: Math.PI * 2 }));
+    }
+  });
+
+  it('tells clients where a dash ended, and how wide it cut', () => {
+    const { inst, melee } = setup();
+    const from = { x: melee.x, y: melee.y };
+    for (const [id, width] of [['skewer', 2], ['vaultStrike', 0]] as const) {
+      melee.x = from.x;
+      melee.y = from.y;
+      inst.drainEvents();
+      executeSkill(inst, melee, SKILLS[id]!, { x: from.x + 3, y: from.y + 1 });
+      const dash = inst.drainEvents().find((ev): ev is Extract<GameEvent, { e: 'fx' }> => ev.e === 'fx' && ev.k === 'dash');
+      expect(dash, id).toMatchObject({ s: melee.id, x: from.x, y: from.y, a: width });
+      expect(dash!.l, id).toBeGreaterThan(1);
+      expect(from.x + Math.cos(dash!.d!) * dash!.l!, id).toBeCloseTo(melee.x, 5);
+      expect(from.y + Math.sin(dash!.d!) * dash!.l!, id).toBeCloseTo(melee.y, 5);
     }
   });
 

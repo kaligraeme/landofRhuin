@@ -1928,8 +1928,6 @@ export class Renderer {
     }
   }
 
-  // ── Screen-space text ────────────────────────────────────────────────────────────────────
-
   /**
    * A swing's sweep over all it strikes: a crescent moon, `f.r` out and `f.a` round (a full turn for a
    * spin), whipped round to its full reach before its tail catches up. Its bright edge runs just
@@ -2051,6 +2049,8 @@ export class Renderer {
     }
     g.stroke();
   }
+
+  // ── Screen-space text ────────────────────────────────────────────────────────────────────
 
   private drawOverlayText(view: View, now: number, serverNow: number): void {
     const g = this.g;
