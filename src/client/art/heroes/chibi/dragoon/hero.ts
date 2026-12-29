@@ -41,14 +41,16 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of him for the point of his thrusts and the spiral of energy
- * off it, and behind for the lance trailing as he runs, the cape, the ponytail and the afterimages
- * of his charge; toward and away from the viewer he stands centred, with room either side for the
- * lance on his shoulder and his sweeps. All are tall enough for the dive of his jump to come back
- * in at the top (his launch takes him out of the top of every frame for two frames, leaving only
- * the beam he rose on) and deep enough below the ground point for the rings and the last blow of his
- * combo, which run out over the floor toward the viewer. The game crops every frame to what is
- * painted, so the spare room costs nothing there.
+ * Frames: side on there is room ahead of him for the spearheads of light his thrusts and his charge
+ * drive out, the longest some 235 px, and behind for the lance trailing as he runs, the cape,
+ * the ponytail, the afterimages of his charge and the far side of his spin; toward and away from
+ * the viewer he stands centred, with room either side for his sweeps and his spin, some 185 px out.
+ * All are tall enough for the dive of his jump to come back in at the top (his launch takes him out
+ * of the top of every frame for two frames, leaving only the beam he rose on), and his thrusts away
+ * from the viewer rise nearly as high; and deep enough below the ground point for his thrusts at
+ * the viewer, his sweeps and the ridge of shards of his combo's last blow, which run out over the
+ * floor toward the viewer. The game crops every frame to what is painted, so the spare room costs
+ * nothing there.
  * He stands about 91 px tall. His stride and shadow are still the Dark Knight's size.
  */
 export const DRAGOON_HERO: ChibiHero = chibiHero(
@@ -56,9 +58,9 @@ export const DRAGOON_HERO: ChibiHero = chibiHero(
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 420, h: 280, ax: 190, ay: 200 },
-    front: { w: 400, h: 280, ax: 200, ay: 193 },
-    back: { w: 400, h: 280, ax: 200, ay: 193 },
+    side: { w: 440, h: 280, ax: 190, ay: 206 },
+    front: { w: 400, h: 300, ax: 200, ay: 202 },
+    back: { w: 400, h: 300, ax: 200, ay: 215 },
   },
   2.1 / 91,
   91,
