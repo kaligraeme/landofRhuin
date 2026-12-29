@@ -24,9 +24,10 @@ export function opaqueBounds(r: Raster, margin = 1, fallback: { x: number; y: nu
   let x1 = -1;
   let y0 = r.h;
   let y1 = -1;
-  for (let y = 0; y < r.h; y++) {
+  const all = r.drawn ?? { x0: 0, y0: 0, x1: r.w - 1, y1: r.h - 1 };
+  for (let y = all.y0; y <= all.y1; y++) {
     const row = y * r.w * 4;
-    for (let x = 0; x < r.w; x++) {
+    for (let x = all.x0; x <= all.x1; x++) {
       if ((r.data[row + x * 4 + 3] as number) === 0) continue;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;

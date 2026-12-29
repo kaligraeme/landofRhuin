@@ -405,6 +405,7 @@ export class Part {
     const own = this.owner;
     const set = (i: number, col: RGB): void => {
       if (own) own.buf[i] = own.id;
+      c.mark(i % w, Math.floor(i / w));
       c.data[i * 4] = col[0];
       c.data[i * 4 + 1] = col[1];
       c.data[i * 4 + 2] = col[2];

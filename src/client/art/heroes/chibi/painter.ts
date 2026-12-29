@@ -233,8 +233,9 @@ function closePinholes(c: Canvas): void {
   let y0 = c.h;
   let x1 = -1;
   let y1 = -1;
-  for (let y = 0; y < c.h; y++) {
-    for (let x = 0; x < c.w; x++) {
+  const all = c.painted();
+  for (let y = all.y0; y <= all.y1; y++) {
+    for (let x = all.x0; x <= all.x1; x++) {
       if ((c.data[(y * c.w + x) * 4 + 3] as number) === 0) continue;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;

@@ -25,9 +25,53 @@ export interface Raster {
   w: number;
   h: number;
   data: Uint8ClampedArray;
+  /** A box nothing is painted outside of, where one is known. */
+  drawn?: Box;
 }
 
-/** The canvas one hero frame is painted on: its pixels, and soft effects layers over and under them. */
+/** A box of pixels, its last row and column included. Empty if it ends before it begins. */
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** The effects layers of a frame, and the box that was painted on them (null: not known). */
+interface Layers {
+  fx: Float32Array;
+  under: Float32Array;
+  used: Box | null;
+}
+
+/** Effects layers are big and most of a frame is empty: one pair for each frame size, used over and over. */
+const LAYERS = new Map<string, Layers>();
+
+/** Clear effects layers for a new frame, which has them until the next frame of its size begins. */
+function layersFor(w: number, h: number): Layers {
+  const key = `${w}x${h}`;
+  let l = LAYERS.get(key);
+  if (!l) {
+    l = { fx: new Float32Array(w * h * 4), under: new Float32Array(w * h * 4), used: null };
+    LAYERS.set(key, l);
+  } else if (l.used) {
+    const { x0, y0, x1, y1 } = l.used;
+    for (let y = y0; y <= y1 && x0 <= x1; y++) for (const layer of [l.fx, l.under]) layer.fill(0, (y * w + x0) * 4, (y * w + x1 + 1) * 4);
+  } else {
+    // The last frame was never finished.
+    l.fx.fill(0);
+    l.under.fill(0);
+  }
+  l.used = null;
+  return l;
+}
+
+/**
+ * The canvas one hero frame is painted on: its pixels, and soft effects layers over and under them.
+ * Frames are big enough for the widest swing, so most of one is empty; it keeps the box of what has
+ * been painted, and whatever goes over the whole picture need only go over that. Paint one at a
+ * time: canvases of the same size share their effects layers.
+ */
 export class Canvas implements Raster {
   readonly data: Uint8ClampedArray;
   /** Soft effects drawn over the figure after it is outlined, and under it (on the ground). */
@@ -38,8 +82,30 @@ export class Canvas implements Raster {
     readonly h: number,
   ) {
     this.data = new Uint8ClampedArray(w * h * 4);
-    this.fx = new Float32Array(w * h * 4);
-    this.under = new Float32Array(w * h * 4);
+    this.layers = layersFor(w, h);
+    this.fx = this.layers.fx;
+    this.under = this.layers.under;
+    this.x0 = w;
+    this.y0 = h;
+  }
+
+  private readonly layers: Layers;
+  private x0: number;
+  private y0: number;
+  private x1 = -1;
+  private y1 = -1;
+
+  /** Notes that a pixel is painted: for whoever writes to the pixels or layers directly. */
+  mark(x: number, y: number): void {
+    if (x < this.x0) this.x0 = x;
+    if (x > this.x1) this.x1 = x;
+    if (y < this.y0) this.y0 = y;
+    if (y > this.y1) this.y1 = y;
+  }
+
+  /** The box round everything painted so far. */
+  painted(): Box {
+    return { x0: this.x0, y0: this.y0, x1: this.x1, y1: this.y1 };
   }
 
   opaque(x: number, y: number): boolean {
@@ -48,6 +114,7 @@ export class Canvas implements Raster {
 
   setPx(x: number, y: number, c: RGB): void {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    this.mark(x, y);
     const i = (y * this.w + x) * 4;
     this.data[i] = c[0];
     this.data[i + 1] = c[1];
@@ -58,15 +125,18 @@ export class Canvas implements Raster {
   /** Outlines the whole figure. */
   outline(c: RGB = INK): this {
     const { w, h, data } = this;
-    // The clear pixels beside its own: found from the figure, a small part of the canvas.
+    // The clear pixels beside its own.
     const add: number[] = [];
-    for (let i = 0; i < w * h; i++) {
-      if (data[i * 4 + 3] === 0) continue;
-      const x = i % w;
-      if (x > 0 && data[(i - 1) * 4 + 3] === 0) add.push(i - 1);
-      if (x < w - 1 && data[(i + 1) * 4 + 3] === 0) add.push(i + 1);
-      if (i >= w && data[(i - w) * 4 + 3] === 0) add.push(i - w);
-      if (i < w * (h - 1) && data[(i + w) * 4 + 3] === 0) add.push(i + w);
+    const { x0, y0, x1, y1 } = this.painted();
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * w + x;
+        if (data[i * 4 + 3] === 0) continue;
+        if (x > 0 && data[(i - 1) * 4 + 3] === 0) add.push(i - 1);
+        if (x < w - 1 && data[(i + 1) * 4 + 3] === 0) add.push(i + 1);
+        if (y > 0 && data[(i - w) * 4 + 3] === 0) add.push(i - w);
+        if (y < h - 1 && data[(i + w) * 4 + 3] === 0) add.push(i + w);
+      }
     }
     for (const i of add) this.setPx(i % w, Math.floor(i / w), c);
     return this;
@@ -77,6 +147,7 @@ export class Canvas implements Raster {
     x = Math.floor(x);
     y = Math.floor(y);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h || a <= 0) return;
+    this.mark(x, y);
     const layer = under ? this.under : this.fx;
     const i = (y * this.w + x) * 4;
     const prev = layer[i + 3] as number;
@@ -89,19 +160,23 @@ export class Canvas implements Raster {
   /** Blends the ground effects under the figure and the effects layer over it. */
   flatten(): Raster {
     const { data: d, fx, under, w, h } = this;
-    for (let i = 0; i < w * h * 4; i += 4) {
-      const ua = under[i + 3] as number;
-      if (ua > 0 && d[i + 3] === 0) {
-        for (let k = 0; k < 3; k++) d[i + k] = under[i + k] as number;
-        d[i + 3] = ua * 255;
+    const drawn = this.painted();
+    for (let y = drawn.y0; y <= drawn.y1; y++) {
+      for (let i = (y * w + drawn.x0) * 4; i <= (y * w + drawn.x1) * 4; i += 4) {
+        const ua = under[i + 3] as number;
+        if (ua > 0 && d[i + 3] === 0) {
+          for (let k = 0; k < 3; k++) d[i + k] = under[i + k] as number;
+          d[i + 3] = ua * 255;
+        }
+        const a = fx[i + 3] as number;
+        if (a <= 0) continue;
+        const da = (d[i + 3] as number) / 255;
+        const oa = a + da * (1 - a);
+        for (let k = 0; k < 3; k++) d[i + k] = ((fx[i + k] as number) * a + (d[i + k] as number) * da * (1 - a)) / oa;
+        d[i + 3] = oa * 255;
       }
-      const a = fx[i + 3] as number;
-      if (a <= 0) continue;
-      const da = (d[i + 3] as number) / 255;
-      const oa = a + da * (1 - a);
-      for (let k = 0; k < 3; k++) d[i + k] = ((fx[i + k] as number) * a + (d[i + k] as number) * da * (1 - a)) / oa;
-      d[i + 3] = oa * 255;
     }
-    return { w: this.w, h: this.h, data: d };
+    this.layers.used = drawn;
+    return { w, h, data: d, drawn };
   }
 }
