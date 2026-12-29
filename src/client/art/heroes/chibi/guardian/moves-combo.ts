@@ -103,7 +103,7 @@ const smear = (start: ChibiPose, p: ChibiPose, width: number, reach: number, alp
 
 /**
  * A beam of light on screen from `P` to `Q`, `w0` wide at its start and `w1` at its end: white-hot
- * where it starts, gold and fading as it goes, soft where it crosses the figure and never on the
+ * where it starts, gold and fading to nothing as it goes, soft where it crosses the figure and never on the
  * face (`under`: behind the figure).
  */
 function ray(x: FxContext, P: Vec, Q: Vec, w0: number, w1: number, k: number, under: boolean): void {
@@ -124,7 +124,7 @@ function ray(x: FxContext, P: Vec, Q: Vec, w0: number, w1: number, k: number, un
   };
   scanPoly(pts, c.w, c.h, (px, py) => {
     const t = clamp(((px + 0.5 - P[0]) * d[0] + (py + 0.5 - P[1]) * d[1]) / (L * L), 0, 1);
-    put(px, py, t < 0.35 ? mixc(aura.hot, aura.core, t / 0.35) : aura.core, k * 0.7 * (1 - t * 0.75));
+    put(px, py, t < 0.35 ? mixc(aura.hot, aura.core, t / 0.35) : aura.core, k * 0.75 * Math.pow(1 - t, 0.85));
   });
   for (let i = 0; i <= L * 0.8; i++) put(P[0] + (d[0] * i) / L, P[1] + (d[1] * i) / L, aura.hot, k * 0.85 * (1 - i / L));
 }
@@ -193,7 +193,8 @@ const bashLight =
       const al = rad(i % 2 ? 36 : 66);
       const dir: V3 = [Math.cos(al), Math.sin(al) * Math.sin(phi), Math.sin(al) * Math.cos(phi)];
       const from = 12 + 34 * k;
-      const len = (i % 2 ? 58 : 46) * (0.85 + 0.3 * hash(i, 153)) * (1 - 0.45 * k);
+      // Longer up and down than out to the sides, to keep to the width of what the bash hits.
+      const len = (i % 2 ? 54 : 36 + 22 * Math.abs(Math.sin(phi))) * (0.85 + 0.25 * hash(i, 153)) * (1 - 0.45 * k);
       beam(x, add3(tipB, dir, from), add3(tipB, dir, from + len), 2, i % 2 ? 6 : 8, fade * (under ? 1.3 : 1));
     }
     if (k < 0.6) pierce(x, add3(tipB, [1, 0, 0], 32), [1, 0, 0], k, { len: 46, width: 50, rings: 1, skip: (px, py) => onHead(x, px, py) });
@@ -263,55 +264,109 @@ const halo =
     }
   };
 
+/** The falling moon's bands from its edge in, as shares of its width: a loose thread outside it, then white-hot through gold to nothing. */
+const MOON: readonly [number, number, RGB, number][] = [
+  [-0.11, -0.065, GUARDIAN.aura.hot, 0.9],
+  [0, 0.14, GUARDIAN.aura.hot, 1],
+  [0.14, 0.27, mixc(GUARDIAN.aura.hot, GUARDIAN.aura.core, 0.5), 0.96],
+  [0.27, 0.56, GUARDIAN.aura.core, 0.88],
+  [0.56, 0.6, mixc(GUARDIAN.aura.core, [255, 255, 255], 0.35), 0.6],
+  [0.6, 0.82, GUARDIAN.aura.core, 0.5],
+  [0.82, 1, GUARDIAN.aura.core, 0.24],
+];
+
+/** How far out Dawnfall's light runs: just short of what the blow hits (3.65 tiles, 150 px). */
+const DAWN = 134;
+
+/**
+ * Dawnfall's falling moon: a crescent far taller than she is, swept about her chest rather than her
+ * hand, from high behind her over the top and down to the floor ahead, where the dawn breaks (`k` its
+ * strength). Toward and away from the viewer, where the cut runs straight in or out of the picture,
+ * it opens out to her left, as a cut from her right shoulder falls. All of it passes behind her.
+ */
+const moonfall =
+  (k: number): Extra =>
+  (x) => {
+    const { c, cam, rig } = x;
+    const view = cam.view;
+    const o: V3 = [rig.pelvis.o[0] * 0.3, 44, 0];
+    const e: V3 = view === 'side' ? [1, 0, 0] : [0, 0, view === 'front' ? -0.88 : -0.94];
+    // It comes down to where the floor ahead is in each view: level with her, nearer, or farther off.
+    const [from, to] = view === 'side' ? [-58, 108] : view === 'front' ? [-52, 128] : [-52, 100];
+    const thick = DAWN * 0.58;
+    const n = 48;
+    const at = (t: number, f: number): Vec => {
+      const th = rad(lerp(from, to, t));
+      const wide = thick * Math.pow(Math.sin(Math.PI * (0.012 + 0.955 * Math.pow(t, 1.35))), 0.85);
+      const r = DAWN * (0.92 + 0.08 * Math.sqrt(t)) - f * wide;
+      return x.proj(add3(add3(o, e, Math.sin(th) * r), [0, 1, 0], Math.cos(th) * r));
+    };
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n;
+      const t1 = (i + 1) / n;
+      const fade = 0.3 + 0.7 * Math.pow(t1, 0.8);
+      for (const [f0, f1, col, a] of MOON) scanPoly([at(t0, f0), at(t1, f0), at(t1, f1), at(t0, f1)], c.w, c.h, (px, py) => c.glow(px, py, col, a * k * fade, true));
+    }
+  };
+
 /** Half the fan of Dawnfall, in degrees either side of straight ahead. */
 const FAN = 80;
 
 /**
- * The dawn that breaks where Dawnfall lands (`k` from 0, just struck, to 1, spent): a starburst
- * and a half sun of rays rising from the blade's point, behind the figure in every view; and along
- * the ground ahead a fan of beams 160 degrees wide, behind a bright front with a pale blue fringe,
- * spikes of light breaking up out of the floor all along it.
+ * The dawn that breaks where Dawnfall lands (`k` from 0, just struck, to 1, spent): a great
+ * starburst and a towering half sun of rays rising from the blade's point, behind the figure in
+ * every view; and along the ground ahead a fan of beams 160 degrees wide, out to the end of the
+ * blow's reach, behind a broad bright front with a pale blue fringe, tall spikes of light breaking
+ * up out of the floor all along it.
  */
 const dawn =
   (k: number): Extra =>
   (x) => {
     const { c, cam, rig, tip, aura, hash } = x;
-    const o: V3 = [rig.pelvis.o[0] - 4, 0, 0];
-    const R = 34 + 30 * Math.pow(k, 0.7);
-    const fade = 1 - Math.pow(k, 2) * 0.75;
+    const o: V3 = [Math.min(4, rig.pelvis.o[0]), 0, 0];
+    const R = 62 + (DAWN - 68) * Math.pow(k, 0.7);
+    const fade = 1 - Math.pow(k, 2) * 0.7;
     const at = (deg: number, r: number, h = 0): V3 => [o[0] + Math.cos(rad(deg)) * r, h, o[2] + Math.sin(rad(deg)) * r];
     // The rays: gone before the fan is.
     const rise = clamp(1 - k * 1.15, 0, 1);
     // Toward the viewer they rise from under the feet, not from the point ahead, to stand clear of the figure.
     const P = x.proj(Math.sin(cam.yaw) > 0.8 ? o : [tip[0], 0, tip[2]]);
-    if (k < 0.4) starburst(c, x.proj(tip), 1.7 - 1.6 * k, aura.hot, aura.core, 1, x.behind(tip));
-    for (let i = 0; i < 11 && rise > 0; i++) {
-      const th = rad(lerp(-72, 72, i / 10));
-      const L = (i % 2 ? 32 : 46) * (0.8 + 0.4 * Math.min(1, k * 3)) * (1 + 0.35 * Math.abs(Math.sin(cam.yaw))) * (0.92 + 0.16 * hash(i, 164));
-      ray(x, P, [P[0] + Math.sin(th) * L, P[1] - Math.cos(th) * L], 1.6, i % 2 ? 4.5 : 7, rise, true);
+    if (k < 0.4) starburst(c, x.proj(tip), 2.3 - 2.4 * k, aura.hot, aura.core, 1, x.behind(tip));
+    for (let i = 0; i < 13 && rise > 0; i++) {
+      const th = rad(lerp(-76, 76, i / 12));
+      const tall = (i % 2 ? 62 : 88) * (0.8 + 0.4 * Math.min(1, k * 3)) * (1 + 0.15 * Math.abs(Math.sin(cam.yaw))) * (0.92 + 0.16 * hash(i, 164));
+      // None leans out past the blow's reach.
+      const L = Math.min(tall, (DAWN * 0.86 - Math.sign(th) * (P[0] - cam.ax)) / Math.max(0.1, Math.abs(Math.sin(th))));
+      ray(x, P, [P[0] + Math.sin(th) * L, P[1] - Math.cos(th) * L], 2.4, i % 2 ? 8 : 13, rise, true);
     }
     // The light on the floor inside the front, every other pixel so the floor shows through.
-    const front = Array.from({ length: 21 }, (_, i) => x.proj(at(lerp(-FAN, FAN, i / 20), R)));
+    const front = Array.from({ length: 31 }, (_, i) => x.proj(at(lerp(-FAN, FAN, i / 30), R)));
     scanPoly([x.proj(o), ...front], c.w, c.h, (px, py) => {
       if ((px + py) % 2 === 0) c.glow(px, py, aura.core, 0.4 * fade, true);
     });
-    for (let i = 0; i < 11; i++) {
-      const deg = lerp(-FAN + 4, FAN - 4, i / 10);
-      beam(x, at(deg, 12), at(deg, R * (i % 2 ? 0.82 : 0.97)), 1.4, i % 2 ? 4 : 6, fade);
+    for (let i = 0; i < 13; i++) {
+      const deg = lerp(-FAN + 4, FAN - 4, i / 12);
+      beam(x, at(deg, 16), at(deg, R * (i % 2 ? 0.8 : 0.95)), 2, i % 2 ? 6 : 10, fade);
     }
-    for (let i = 0; i <= R * 6; i++) {
-      const deg = lerp(-FAN, FAN, i / (R * 6));
-      for (const [dr, col, a] of [[0, aura.hot, 1], [-1.4, aura.hot, 0.6], [-2.8, aura.core, 0.7], [2, SKY, 0.5]] as [number, RGB, number][]) {
-        const p3 = at(deg, R + dr);
-        const p = x.proj(p3);
-        c.glow(p[0], p[1], col, a * fade, x.behind(p3));
+    // The front: a broad band pointed at both ends, white-hot at its edge.
+    const m = 40;
+    for (let i = 0; i < m; i++) {
+      const d0 = lerp(-FAN, FAN, i / m);
+      const d1 = lerp(-FAN, FAN, (i + 1) / m);
+      const w = 0.25 + 0.75 * Math.sin((Math.PI * (i + 0.5)) / m);
+      const under = x.behind(at((d0 + d1) / 2, R));
+      for (const [r0, r1, col, a] of [[-3.5, -1.5, SKY, 0.5], [0, 4, aura.hot, 1], [4, 9, mixc(aura.hot, aura.core, 0.5), 0.9], [9, 19, aura.core, 0.7]] as [number, number, RGB, number][]) {
+        const pts = [at(d0, R - r0 * w), at(d1, R - r0 * w), at(d1, R - r1 * w), at(d0, R - r1 * w)].map((p) => x.proj(p));
+        scanPoly(pts, c.w, c.h, (px, py) => {
+          if (under || !onHead(x, px, py)) c.glow(px, py, col, a * fade, under);
+        });
       }
     }
-    for (let i = 0; i < 11; i++) {
-      const deg = lerp(-FAN + 4, FAN - 4, i / 10) + (hash(i, 161) - 0.5) * 8;
-      const r = R * (0.72 + 0.24 * hash(i, 162));
-      const tall = (18 + 12 * hash(i, 163)) * Math.sin(Math.PI * clamp(k * 0.75 + 0.2, 0, 1));
-      beam(x, at(deg, r), at(deg, r + tall * 0.3, tall), 5, 0.8, fade);
+    for (let i = 0; i < 13; i++) {
+      const deg = lerp(-FAN + 4, FAN - 4, i / 12) + (hash(i, 161) - 0.5) * 8;
+      const r = R * (0.74 + 0.22 * hash(i, 162));
+      const tall = (34 + 22 * hash(i, 163)) * Math.sin(Math.PI * clamp(k * 0.75 + 0.2, 0, 1));
+      if (tall > 14) beam(x, at(deg, r), at(deg, r + tall * 0.12, tall), 8, 0.8, fade);
     }
   };
 
@@ -392,22 +447,23 @@ const atk4: ChibiPose[] = [
   settle(A4_END, 0.9, { turn: 360, big: 1, flare: 0, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
-// atk5: the sword raised high beside the head, light gathering on its point, then brought down
-// ahead with the whole body's weight; dawn breaks over the floor ahead from where it lands.
-const A5_RAISE = pose(READY, { x: -1, y: 4, lean: -4, twist: -10, head: -4, look: 2, footF: [9, 0, 5.6], footB: [-9, 0, 5], handF: [-5, -6, 13], weapon: -16, roll: 18, yaw: -4, ...TUCK, handB: [5, 15, 13], rollB: 5, wind: 0.2, lift: 0.25, phase: 0.05, face: 'grit', fx: { rune: 0.9, aura: 0.4, extra: gather(0.6) } });
-const A5_PEAK = pose(A5_RAISE, { x: 0, y: 1, lean: -10, footF: [7, 0, 5.6], footB: [-7, 0, 5], twist: -14, head: -8, handF: [-5, -10, 12.5], weapon: -10, roll: 12, lift: 0.4, phase: 0.15, face: 'shout', fx: { rune: 1.3, aura: 0.7, extra: both(gather(1), tipRays(0.8, 0, 20)) } });
-const A5_FALL = pose(READY, { x: 9, y: 12, lean: 34, twist: 10, head: -14, look: -4, footF: [19, 0, 5.8], footB: [-10, 0, 5], handF: [16, 13, 2], weapon: 122, roll: 16, yaw: 0, ...TUCK, handB: [2, 7.5, 19], elbowB: [0, 0, 1], yawB: -20, rollB: 0, wind: 0.9, lift: 0.1, phase: 0.3, face: 'shout' });
+// atk5: heaved back and up as light gathers on the sword's point, a leap at full stretch with it
+// blazing behind her head, then brought down ahead with the whole body's weight, onto a knee; dawn
+// breaks over the floor ahead from where it lands.
+const A5_RAISE = pose(READY, { x: -5, y: 11, lean: -8, twist: 26, head: 2, look: -12, footF: [12, 0, 5.8], footB: [-14, 0, 5], handF: [-10, -3, 14], weapon: -52, roll: 22, yaw: -10, big: 1.12, ...TUCK, handB: [6, 14, 9], rollB: 5, wind: 0.15, lift: -0.2, phase: 0.05, face: 'grit', fx: { rune: 1, aura: 0.5, dust: 0.6, extra: gather(0.6) } });
+const A5_PEAK = pose(READY, { x: 1, y: -11, lean: -16, twist: 24, head: -8, look: -10, footF: [9, -16, 5.8], footB: [-9, -8, 5], handF: [-7, -12, 12.5], weapon: -26, roll: 14, yaw: -6, big: 1.22, ...TUCK, handB: [6, 13, 11], rollB: 0, wind: 0.2, lift: 0.4, phase: 0.15, face: 'shout', fx: { rune: 1.4, aura: 1, extra: both(gather(1), tipRays(1.2, 0, 36)) } });
+const A5_FALL = pose(READY, { x: 13, y: 15, lean: 38, twist: -18, head: -16, look: 8, footF: [25, 0, 5.8], footB: [-4, 0, 5], kneel: 'B', handF: [18, 15, 1], weapon: 105, roll: 14, yaw: 0, big: 1.4, ...TUCK, handB: [-1, 10, 18], elbowB: [-0.3, 0, 1], yawB: -20, rollB: 0, wind: 0.75, lift: 0.05, phase: 0.3, face: 'shout' });
 
 const atk5: ChibiPose[] = [
   A5_RAISE,
   A5_PEAK,
-  smear(A5_PEAK, pose(A5_FALL, { fx: { dust: 1, rune: 1.3, aura: 0.5, extra: dawn(0.08) } }), 0.75, 1.45),
-  smear(A5_PEAK, pose(A5_FALL, { y: 13, lean: 36, handF: [16, 14, 2], weapon: 124, wind: 0.8, phase: 0.42, fx: { dust: 0.8, rune: 1.1, aura: 0.35, extra: dawn(0.3) } }), 0.6, 1.45, 0.5),
-  smear(A5_PEAK, pose(A5_FALL, { y: 13, lean: 36, handF: [16, 14, 2], weapon: 125, wind: 0.65, phase: 0.54, face: 'grit', fx: { dust: 0.5, rune: 0.9, aura: 0.2, extra: dawn(0.55) } }), 0.5, 1.45, 0.2),
-  pose(A5_FALL, { y: 12.5, lean: 35, handF: [16, 14, 2], weapon: 124, wind: 0.5, phase: 0.66, face: 'grit', fx: { rune: 0.6, extra: dawn(0.8) } }),
-  pose(A5_FALL, { y: 11, lean: 30, handF: [15, 13, 3], weapon: 120, wind: 0.4, phase: 0.78, face: 'stern', fx: { rune: 0.4, extra: dawn(1) } }),
-  settle(A5_FALL, 0.5, { wind: 0.32, lift: 0.12, phase: 0.9, face: 'stern', fx: { rune: 0.2 } }),
-  settle(A5_FALL, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
+  pose(A5_FALL, { fx: { dust: 1, rune: 1.4, aura: 0.6, extra: both(moonfall(1), dawn(0.06)) } }),
+  pose(A5_FALL, { y: 16, lean: 41, handF: [18, 16, 1], weapon: 106, big: 1.36, wind: 0.7, lift: 0.12, phase: 0.42, fx: { dust: 1, rune: 1.2, aura: 0.4, extra: both(moonfall(0.62), dawn(0.3)) } }),
+  pose(A5_FALL, { y: 16, lean: 41, handF: [18, 16, 1], weapon: 107, big: 1.28, wind: 0.58, lift: 0.16, phase: 0.54, face: 'grit', fx: { dust: 0.6, rune: 0.9, aura: 0.2, extra: both(moonfall(0.26), dawn(0.55)) } }),
+  pose(A5_FALL, { y: 15.5, lean: 39, handF: [18, 16, 1], weapon: 108, big: 1.18, wind: 0.45, lift: 0.1, phase: 0.66, face: 'grit', fx: { rune: 0.6, extra: dawn(0.8) } }),
+  pose(A5_FALL, { y: 14, lean: 34, twist: -12, handF: [16, 14, 2], weapon: 110, big: 1.08, wind: 0.4, lift: 0, phase: 0.78, face: 'stern', fx: { rune: 0.4, extra: dawn(1) } }),
+  settle(A5_FALL, 0.5, { kneel: undefined, big: 1, wind: 0.32, lift: 0.12, phase: 0.9, face: 'stern', fx: { rune: 0.2 } }),
+  settle(A5_FALL, 0.88, { kneel: undefined, big: 1, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
 /** The combo's poses, by clip. */
