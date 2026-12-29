@@ -6,6 +6,7 @@
  *   blackFire  tongues of that fire, melted into one flame with a single bright outline
  *   comet      that fire streaming off him as he flies
  *   crown      that fire bursting up out of the floor
+ *   outburst   slivers of light bursting off him
  *   moon       a colossal crescent of it, swept by the blade
  *   upheaval   the floor breaking open in a circle (or a wedge of one) round him: a front of force
  *              rolling out, cracks, and black shards thrown up as it passes
@@ -36,6 +37,10 @@ export interface Tongue {
   len: number;
   w: number;
   bend?: number;
+  /** How sharply it draws in to its point (default 1.45, a spike; about 1, a fuller flame). */
+  taper?: number;
+  /** How far it wavers from side to side along its length, in pixels (default a little). */
+  wave?: number;
 }
 
 /**
@@ -54,7 +59,8 @@ export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, u
     const ux = Math.cos(rad(g.dir));
     const uy = Math.sin(rad(g.dir));
     const bend = g.bend ?? 0;
-    const m = g.w + Math.abs(bend) + 3;
+    const wave = g.wave ?? Math.min(3.5, g.w * 0.4);
+    const m = g.w + Math.abs(bend) + wave + 3;
     const ex = g.at[0] + ux * g.len;
     const ey = g.at[1] + uy * g.len;
     const bx0 = Math.max(0, Math.floor(Math.min(g.at[0], ex) - m));
@@ -74,8 +80,8 @@ export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, u
         const v = -rx * uy + ry * ux;
         const t = u / g.len;
         // A leaf: rounded at the root, broadest a fifth of the way along, drawn out to a point.
-        const half = u < 0 ? g.w * 0.8 * Math.sqrt(Math.max(0, 1 - (u / g.w) ** 2)) : g.w * (t < 0.2 ? 0.8 + 0.2 * Math.sin((t / 0.2) * (Math.PI / 2)) : Math.pow((1 - t) / 0.8, 1.45));
-        const d = half - Math.abs(v - bend * Math.max(0, t) ** 2 - Math.sin(t * 5.5 + g.len) * Math.min(3.5, g.w * 0.4) * Math.max(0, t));
+        const half = u < 0 ? g.w * 0.8 * Math.sqrt(Math.max(0, 1 - (u / g.w) ** 2)) : g.w * (t < 0.2 ? 0.8 + 0.2 * Math.sin((t / 0.2) * (Math.PI / 2)) : Math.pow((1 - t) / 0.8, g.taper ?? 1.45));
+        const d = half - Math.abs(v - bend * Math.max(0, t) ** 2 - Math.sin(t * 5.5 + g.len) * wave * Math.max(0, t));
         const i = py * c.w + px;
         if (d > (depth[i] as number)) depth[i] = d;
       }
@@ -138,6 +144,28 @@ export function crown(x: FxContext, at: V3, k: number, o: { height: number; fan?
     tongues.push({ at: [p[0] + s * 16, p[1] - 1 - Math.abs(s) * 2], dir: -90 + s * fan, len, w: (o.w ?? 14) * (0.75 + 0.4 * hash(i, 452)), bend: -s * len * 0.12 });
   }
   blackFire(x, tongues, o.a ?? 1);
+}
+
+/**
+ * Force bursting off him in long slivers of light round `at` (screen), flat to the viewer: `k`
+ * from 0 (just let go, close in and long) to 1 (spent, `radius` px out and thin). They fan out over
+ * the top of him, down to the floor on either side, under the figure.
+ */
+export function outburst(x: FxContext, at: Vec, k: number, radius: number, n = 19): void {
+  const { c, aura } = x;
+  for (let i = 0; i < n; i++) {
+    const th = rad(-196 + (212 * (i + 0.25 + 0.5 * hash(i, 461))) / n);
+    const big = i % 3 === 1;
+    const r1 = radius * (0.62 + 0.38 * Math.pow(k, 0.6)) * (big ? 1 : 0.7 + 0.2 * hash(i, 462));
+    const long = radius * (big ? 0.5 : 0.32) * (1 - 0.65 * k);
+    const steps = Math.ceil(long * 1.4);
+    for (let j = 0; j <= steps; j++) {
+      const f = j / steps;
+      const r = r1 - long * (1 - f);
+      const w = (big ? 3 : 2) * (1 - 0.6 * k) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.04 + f * 0.94)), 0.8);
+      for (let v = -w; v <= w; v += 0.6) c.glow(at[0] + Math.cos(th) * r - Math.sin(th) * v, at[1] + Math.sin(th) * r + Math.cos(th) * v, Math.abs(v) < w * 0.5 && f < 0.75 ? aura.hot : aura.core, 0.95 * (1 - 0.4 * k), true);
+    }
+  }
 }
 
 // ── The great crescent ───────────────────────────────────────────────────────────────────────
@@ -428,19 +456,19 @@ export function sheathe(x: FxContext, k: number, o: { fill?: number; len?: numbe
   const n = o.n ?? 5;
   const seed = o.seed ?? 0;
   const len = (o.len ?? 22) * k;
-  if (len > 3) {
+  // What has bitten into the floor is out of sight.
+  const w = x.rig.weapon;
+  const floor = w.u[1] < -0.05 ? clamp((w.o[1] / -w.u[1] - 9) / 55, 0, 1) : 1;
+  if (len > 3 && floor > 0.15) {
     const tongues: Tongue[] = [];
     for (let i = 0; i < n; i++) {
       const s = (i + 0.4) / n;
-      const p = onBlade(x, s * 0.96);
+      const p = onBlade(x, s * Math.min(0.96, floor - 0.08));
       const l = len * (0.55 + 0.75 * hash(i + seed * 13, 401)) * (0.7 + 0.5 * s);
       tongues.push({ at: p, dir: (o.dir ?? -90) + (hash(i + seed * 13, 402) - 0.5) * 30, len: l, w: 4.5 + 5 * k * (0.7 + 0.5 * hash(i, 403)), bend: (hash(i + seed * 13, 404) - 0.5) * l * 0.5 });
     }
     blackFire(x, tongues, clamp(0.5 + k * 0.5, 0, 1));
   }
-  // What has bitten into the floor is out of sight.
-  const w = x.rig.weapon;
-  const floor = w.u[1] < -0.05 ? (w.o[1] / -w.u[1] - 9) / 55 : 1;
   const fill = clamp(Math.min(o.fill ?? 0, floor), 0, 1);
   if (fill <= 0) return;
   const a = onBlade(x, 0);
@@ -479,11 +507,12 @@ export function gather(x: FxContext, to: Vec, o: { n: number; reach: number; run
   for (let i = 0; i < o.n; i++) {
     const th0 = ((i + hash(i, 411) * 0.6) / o.n) * Math.PI * 2;
     const t = (hash(i, 412) + o.run) % 1;
+    if (t < 0.07) continue;
     // How far out its head is, and its tail beyond it.
     const s0 = 1 - Math.pow(t, 0.8);
     const s1 = Math.min(1.12, s0 + 0.3 + 0.22 * t);
     const steps = Math.ceil(o.reach * (s1 - s0) * 1.7);
-    const k = (o.a ?? 1) * clamp(t * 5, 0, 1);
+    const k = (o.a ?? 1) * clamp(t * 4, 0, 1);
     for (const layer of [0, 1]) {
       for (let j = steps; j >= 0; j--) {
         const f = j / steps;

@@ -34,7 +34,7 @@
  */
 import type { RGB, Vec } from '../../paint.js';
 import { starburst } from '../fx.js';
-import { comet, crown, type Extra, gather, moon, onBlade, ringing, sheathe, strain, upheaval } from './effects.js';
+import { blackFire, comet, crown, type Extra, gather, moon, onBlade, outburst, ringing, sheathe, strain, type Tongue, upheaval } from './effects.js';
 import { both, quake, turnPoint } from './moves-combo.js';
 import { fromReady, GUARD_STANCE, settle } from './moves-core.js';
 import { add3, at3, type ChibiPose, clamp, type FxContext, lerp, mix, type P2, pose, rad, rotate, SIDE_LOOK, type V3 } from '../rig.js';
@@ -242,7 +242,7 @@ const gravebreaker: ChibiPose[] = [
   // Tips over...
   pose(ALOFT, { y: -24, lean: 12, head: 2, footF: [2, -42, 6], footB: [-9, -37, 6], handF: [15, 3, 7], weapon: 176, big: 1.08, lift: 0.9, phase: 0.7, fx: { rune: 1, aura: 1, extra: both((x) => comet(x, [2, 60, 0], -90, { len: 118, wide: 33, lead: 66, seed: 4 }), (x) => sheathe(x, 0.8, { fill: 1, len: 40, seed: 4 })) } }),
   // ...and plunges, a black comet with the blade at its head.
-  pose(ALOFT, { y: -31, lean: 28, head: -8, footF: [-10, -51, 6], footB: [-19, -57, 6], handF: [17, 5, 6], weapon: 176, big: 1.18, lift: 1, phase: 0.9, fx: { rune: 1, aura: 1, extra: both((x) => comet(x, [3, 64, 0], -90, { len: 140, wide: 40, lead: 74, seed: 5 }), (x) => sheathe(x, 1, { fill: 1, len: 60, seed: 5 })) } }),
+  pose(ALOFT, { y: -31, lean: 28, head: -8, footF: [-10, -51, 6], footB: [-19, -57, 6], handF: [17, 5, 6], weapon: 176, big: 1.18, lift: 1, phase: 0.9, fx: { rune: 1, aura: 1, extra: both((x) => comet(x, [3, 64, 0], -90, { len: 128, wide: 40, lead: 74, seed: 5 }), (x) => sheathe(x, 1, { fill: 1, len: 60, seed: 5 })) } }),
   // The blow: the blade driven into the floor, which breaks open all round him.
   pose(DRIVEN, { phase: 0.1, fx: { rune: 1, aura: 1, dust: 1, extra: both((x) => crown(x, [18, 0, 0], 1, { height: 164, seed: 1, n: 9, w: 18 }), struck([18, 2, 4], 2.4), burst(0.16)) } }),
   pose(DRIVEN, { y: 16, lean: 37, phase: 0.25, fx: { rune: 1, aura: 1, dust: 1, extra: both((x) => crown(x, [18, 0, 0], 0.72, { height: 150, seed: 2, n: 9, w: 13 }), burst(0.36)) } }),
@@ -255,8 +255,118 @@ const gravebreaker: ChibiPose[] = [
   settle(DRIVEN, 0.9, { kneel: undefined, big: 1, wind: 0.24, lift: 0.05, flare: 0, phase: 1, face: 'stern', fx: undefined }),
 ];
 
-const dreadLeap: ChibiPose[] = Array.from({ length: 9 }, (_, i) => pose(S, { phase: i / 9 }));
-const deathless: ChibiPose[] = Array.from({ length: 10 }, (_, i) => pose(S, { phase: i / 10 }));
+// ── Dread Leap ───────────────────────────────────────────────────────────────────────────────
+
+/** The way behind him points on the screen (degrees), and how long a trail along it looks there. */
+const WAKE = { side: { dir: 190, long: 1 }, front: { dir: -90, long: 0.66 }, back: { dir: 90, long: 0.52 } } as const;
+
+/** His fire streaming out behind him as he flies, `len` long side on, and more of it off the blade he drags. */
+const wake =
+  (len: number, wide: number, seed: number): Extra =>
+  (x) => {
+    const w = WAKE[x.cam.view];
+    comet(x, at3(x.rig.chest, 0, 6, 0), w.dir, { len: len * w.long, wide, lead: x.cam.view === 'side' ? 52 : 44, seed });
+    sheathe(x, 1, { fill: 1, len: len * 0.5 * w.long, dir: w.dir, seed });
+  };
+
+/** The leap: stretched out low over the floor, chest first, one knee driven through and the blade dragged behind. */
+const POUNCE: ChibiPose = pose(S, { x: 8, y: -5, lean: 58, twist: 26, head: -34, look: -4, footF: [20, -14, 5], footB: [-34, -14, 5], handF: [-10, 11, 12], handB: [13, 8, 9], weapon: -98, roll: 4, yaw: -18, big: 1.2, face: 'shout', wind: 1.3, lift: 0.2 });
+
+/** The chop as he lands: a deep lunge, both hands on the blade. */
+const CHOP: ChibiPose = pose(S, { x: 4, y: 14, lean: 40, twist: 6, head: -8, look: -4, footF: [21, 0, 6.6], footB: [-19, 0, 6], handF: [16, 14, 3], weapon: 116, roll: 22, yaw: -4, big: 1.32, face: 'shout', wind: 1.1, lift: 0.5 });
+
+/** Where the chop's crescent runs in each view: tall and narrow, straight over the top. */
+const HEWN = {
+  side: { dx: 14, up: 44, rx: 102, ry: 128, from: -158, to: 44 },
+  front: { dx: 4, up: 52, rx: 96, ry: 118, from: -142, to: 72 },
+  back: { dx: -6, up: 50, rx: 92, ry: 124, from: -42, to: -214 },
+} as const;
+
+const hewn =
+  (thick: number, a = 1, shed = 0): Extra =>
+  (x) => {
+    const g = HEWN[x.cam.view];
+    const o = x.proj([0, 0, 0]);
+    moon(x, { at: [o[0] + g.dx, o[1] - g.up], rx: g.rx, ry: g.ry, from: g.from, to: g.to, thick, a, shed });
+  };
+
+/** The floor torn up ahead of him where he comes down. */
+const torn = (k: number, a = 1): Extra => (x) => upheaval(x, { k, radius: 116, height: 50, arc: [-78, 78], n: 22, a });
+
+const dreadLeap: ChibiPose[] = [
+  // Coiled right down over his front foot, the blade dragged back.
+  pose(S, { x: -6, y: 15, lean: 46, twist: 34, head: -26, look: -6, footF: [12, 0, 6], footB: [-20, 0, 5.4], handF: [-9, 12, 12], handB: [11, 14, 8], weapon: -104, roll: 0, yaw: -26, big: 1.1, face: 'grit', wind: 0.2, lift: 0.4, fx: { rune: 0.9, aura: 0.8, dust: 1, extra: (x) => sheathe(x, 0.9, { fill: 0.7, len: 40, dir: WAKE[x.cam.view].dir, seed: 1 }) } }),
+  // Off, flat out over the floor...
+  pose(POUNCE, { x: 4, y: 3, footF: [16, -12, 5], footB: [-32, -2, 5], phase: 0.1, fx: { rune: 1, aura: 1, dust: 1, extra: wake(120, 24, 2) } }),
+  pose(POUNCE, { y: -6, phase: 0.3, fx: { rune: 1, aura: 1, extra: wake(188, 28, 3) } }),
+  // ...the blade coming up behind him...
+  pose(POUNCE, { x: 9, y: -9, lean: 40, twist: 6, head: -24, footF: [24, -16, 5], footB: [-24, -20, 5], handF: [-9, -4, 15], handB: [11, 4, 10], weapon: -74, roll: 20, yaw: -14, big: 1.24, phase: 0.5, fx: { rune: 1, aura: 1, extra: wake(180, 28, 4) } }),
+  // ...and high over his head, his heels swinging forward to land.
+  pose(POUNCE, { x: 6, y: -7, lean: 4, twist: -10, head: -6, look: 4, footF: [24, -9, 6], footB: [-8, -18, 5.5], handF: [-8, -9, 15], handB: undefined, weapon: -30, roll: 20, yaw: -8, big: 1.28, wind: 1, lift: 0.6, phase: 0.65, fx: { rune: 1, aura: 1, extra: wake(120, 26, 5) } }),
+  // The chop: straight down before him, all his weight behind it.
+  pose(CHOP, { phase: 0.8, fx: { rune: 1, aura: 1, dust: 1, extra: both(hewn(58), (x) => sheathe(x, 1, { fill: 1 }), struck([88, 2, 2], 2), torn(0.24)) } }),
+  pose(CHOP, { y: 15, lean: 43, weapon: 120, big: 1.22, wind: 0.8, lift: 0.7, phase: 0.9, fx: { rune: 0.9, aura: 0.7, dust: 0.7, extra: both(hewn(54, 0.9, 0.45), torn(0.62)) } }),
+  settle(pose(CHOP, { y: 13, lean: 34, weapon: 120, big: 1.1 }), 0.42, { big: 1.04, wind: 0.5, lift: 0.3, phase: 0.95, face: 'grit', fx: { rune: 0.5, aura: 0.3, extra: both(hewn(46, 0.55, 0.85), torn(0.9, 0.7)) } }),
+  settle(CHOP, 0.88, { big: 1, wind: 0.26, lift: 0.05, phase: 1, face: 'stern', fx: { extra: torn(1, 0.25) } }),
+];
+
+// ── Deathless ────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The darkness that bursts up round him (`k` how far it has sprung up, `seed` its flames): a great
+ * mantle of black fire standing behind him out of a pool of the same, its middle tongue the
+ * tallest, its sides curling out like a crown.
+ */
+const mantle =
+  (k: number, seed: number, a = 1): Extra =>
+  (x) => {
+    const p = x.proj([-2, 0, 0]);
+    const r = (i: number, j: number): number => x.hash(i + seed * 19, j);
+    const pool = 62 + 26 * k;
+    const tongues: Tongue[] = [
+      { at: [p[0], p[1] + 1], dir: 0, len: pool, w: 10 },
+      { at: [p[0], p[1] + 1], dir: 180, len: pool, w: 10 },
+    ];
+    for (let i = 0; i < 9; i++) {
+      const s = i / 4 - 1;
+      const tall = 182 * k * (1 - 0.6 * Math.abs(s) ** 1.1) * (i === 4 ? 1 : 0.7 + 0.3 * r(i, 1)) * (i % 2 ? 0.8 : 1);
+      tongues.push({ at: [p[0] + s * 46, p[1] - 6], dir: -90 + s * 12, len: tall, w: (21 - 8 * Math.abs(s)) * (0.5 + 0.5 * Math.min(1, k * 1.4)), bend: s * 30 + (r(i, 2) - 0.5) * 22, taper: 1, wave: 5 + 5 * k });
+    }
+    // Scraps of it torn off and carried up.
+    if (k > 0.5) {
+      for (let i = 0; i < 7; i++) {
+        const s = r(i, 5) * 2 - 1;
+        tongues.push({ at: [p[0] + s * 74, p[1] - (70 + 95 * r(i, 6) * (1 - 0.6 * Math.abs(s))) * k], dir: -90 + s * 24, len: 13 + 12 * r(i, 7), w: 3.4 + 1.6 * r(i, 8), bend: s * 6 });
+      }
+    }
+    blackFire(x, tongues, a);
+  };
+
+/** The burst itself, round the middle of him, `k` spent. */
+const loosed = (k: number): Extra => (x) => outburst(x, x.proj(at3(x.rig.chest, 0, 10, 0)), k, 138);
+
+/** The floor cracked round him by it. */
+const cowed = (k: number, a = 1): Extra => (x) => upheaval(x, { k, radius: 120, height: 0, a });
+
+/** Undying: planted wide, the blade thrown up high to his right, his other fist flung out, his head back in a roar. */
+const UNDYING: ChibiPose = pose(ROAR, { x: -2, y: 4, lean: -10, twist: -6, head: -14, footF: [14, 0, 10], footB: [-13, 0, 9.5], handF: [-8, -9, 16], handB: [4, 4, 18], weapon: -4, roll: 20, big: 1.22, lift: 1, wind: 0.3, flare: 0.5 });
+
+const deathless: ChibiPose[] = [
+  // He sinks, and the dark is dragged in to him.
+  fromReady(pose(S, { y: 10, lean: 22, twist: 6, head: 10, ...PLANT, handF: [3, 14, 10], handB: [7, 12, 5], weapon: 196, roll: 6, yaw: -40, big: 1.06, face: 'grit', wind: 0.2, fx: { rune: 0.6, aura: 0.6, extra: both((x) => strain(x, 0.6, 0.1), (x) => gather(x, x.proj(at3(x.rig.chest, 0, 12, 0)), { n: 12, reach: 100, run: 0.35, wide: 2.4 })) } }), 0.7),
+  pose(S, { y: 14, lean: 28, twist: 12, head: 14, footF: [13, 0, 9.5], footB: [-12, 0, 9], handF: [-3, 15, 11], handB: [5, 13, 5], weapon: 232, roll: 6, yaw: -44, big: 1.1, face: 'closed', wind: 0.1, lift: 0.3, fx: { rune: 1, aura: 1, extra: both((x) => strain(x, 1, 0.4), (x) => gather(x, x.proj(at3(x.rig.chest, 0, 12, 0)), { n: 12, reach: 84, run: 0.72, wide: 2.8 })) } }),
+  // It bursts out of him: the blade flung up, a roar.
+  pose(UNDYING, { y: 1, lean: -8, phase: 0.1, big: 1.3, fx: { rune: 1, aura: 1, dust: 1, extra: both(mantle(0.74, 1), cowed(0.22), (x) => sheathe(x, 1, { fill: 1, len: 30, seed: 1 }), loosed(0.12)) } }),
+  pose(UNDYING, { lean: -12, head: -17, phase: 0.25, fx: { rune: 1, aura: 1, extra: both(mantle(1, 2), cowed(0.5), (x) => sheathe(x, 1, { fill: 1, len: 34, seed: 2 }), loosed(0.5)) } }),
+  pose(UNDYING, { y: 5, lean: -12, head: -16, phase: 0.4, fx: { rune: 1, aura: 1, extra: both(mantle(1.03, 3), cowed(0.78), (x) => sheathe(x, 1, { fill: 1, len: 34, seed: 3 }), loosed(0.95)) } }),
+  pose(UNDYING, { y: 4, lean: -11, head: -15, phase: 0.55, fx: { rune: 1, aura: 1, extra: both(mantle(0.97, 4), cowed(0.97, 0.7), (x) => sheathe(x, 1, { fill: 1, len: 32, seed: 4 })) } }),
+  // It draws in close about him as he brings the blade down.
+  pose(UNDYING, { y: 4, lean: -8, head: -10, big: 1.14, phase: 0.7, fx: { rune: 1, aura: 1, extra: both(mantle(0.8, 5), (x) => sheathe(x, 0.9, { fill: 1, len: 28, seed: 5 })) } }),
+  pose(S, { y: 5, lean: 2, twist: -4, head: -4, ...PLANT, handF: [4, 5, 13], handB: [7, 10, 7], weapon: 40, roll: 28, big: 1.08, face: 'grit', lift: 0.7, wind: 0.3, phase: 0.8, fx: { rune: 0.9, aura: 1, extra: both(mantle(0.55, 6), (x) => sheathe(x, 0.6, { fill: 0.8, len: 24, seed: 6 })) } }),
+  settle(pose(S, { y: 5, lean: 10, twist: -10, ...PLANT, handF: [7, 7, 10], weapon: 44, roll: 26 }), 0.5, { weapon: 78, grip: -4, wind: 0.25, lift: 0.4, phase: 0.9, fx: { rune: 0.7, aura: 0.9, extra: mantle(0.32, 7, 0.9) } }),
+  settle(S, 0.92, { grip: -9, lift: 0.15, phase: 1, fx: { rune: 0.5, aura: 0.7, extra: mantle(0.16, 8, 0.8) } }),
+];
+
 
 // ── Ruination ────────────────────────────────────────────────────────────────────────────────
 
