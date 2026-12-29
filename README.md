@@ -91,8 +91,8 @@ hero chooses your weapon. A role starts on its first hero until you pick another
 
 | Weapon | Hero | Special (RMB) · Q · E · R · Ultimate (F) |
 | --- | --- | --- |
-| Greatsword (Tank) | Dark Knight | Parry · Stalwart Charge (dash through foes: a 0.5s stun, a great deal of aggro, and 35% less damage taken for 5s) · Eclipse (a full circle swing that slows) · Drain (damage all around; heals you for 60% of it) · Ruination (costs 50% of your maximum health: four massive strikes rain on your aim) |
-| Sword & Shield (Tank) | Guardian | Aegis (shield up: 60% less damage) · Flash (dash through foes: a 0.5s stun, a great deal of aggro, and 35% less damage taken for 5s) · Mend (heals you for 18% and draws every foe nearby) · Shield's Up! (blocks all damage for 3s, then bursts for 30% of what it absorbed) · Luminaire (massive damage to every enemy in sight) |
+| Greatsword (Tank) | Dark Knight | Parry (3s guard, then a great slash that gives back all it absorbed) · Gravebreaker (leaps high and comes down on the crowd, throwing it into the air) · Dread Leap (leaps in, up to 8 tiles) · Deathless (5s: no monster can hurt you, 50% more damage) · Ruination (costs 50% of your maximum health: four massive strikes rain on your aim) |
+| Sword & Shield (Tank) | Guardian | Flash (blinding light: foes are slowed and miss) · Dawnbreak (light bursts out around you and stuns) · Dawnglide (glides in, 8 tiles through foes) · Shield's Up! (5s: no monster can hurt you, and allies near you take half damage) · Luminaire (massive damage to every enemy in sight) |
 | Staff | Sage (healer) | Mending Light (heal circle) · Arcane Orb · Sanctuary (healing ground) · Meteor · Resurrection |
 | Mystic Sword & Wand | Spellblade | Runic Ward (barriers) · Spellblade Rush · Arc Lightning · Lifebinding Sigil (damage and heal) · Astral Cleave |
 | Crossbow | Arbalest | Piercing Bolt · Explosive Bolt · Tumble Shot · Scattershot · Siege Barrage |
@@ -111,6 +111,37 @@ AI companions play any of their role's heroes. A party without a Staff gets the 
 
 In AI-only test runs, Duelists deal about 1,600 damage per second (the Flame Warden nearly 2,000),
 Rangers about 1,100, Mages about 700 and Tanks 550 (Guardian) to 750 (Dark Knight).
+
+### The Tanks' skills
+
+Both Tanks are built the same way, so what you learn on one you can use on the other. Each key has
+its job, and each Tank does it differently:
+
+| Key | Its job | Dark Knight | Guardian |
+| --- | --- | --- | --- |
+| **Q** | Attack and crowd control | **Gravebreaker**: 0.6s high in the air, where nothing can touch you, then potency 300 to every foe within 4.5 tiles, thrown into the air and helpless for 1s | **Dawnbreak**: potency 280 to every foe within 4.5 tiles and a 1s stun, at once |
+| **Right mouse** | Blunt the monsters' attack | **Parry**: for 3s you stand your ground and take only 10% of all damage. Then a slash over your shoulder, in a half circle 4.5 tiles ahead, deals everything the parry absorbed to each foe it strikes | **Flash**: for 6s every foe in sight within 8 tiles is slowed and misses 40% of the blows and shots it aims (a boss 20%) |
+| **E** | Close the gap | **Dread Leap**: up to 8 tiles to your aim, potency 240 to every foe within 3 tiles of where you land | **Dawnglide**: 8 tiles straight through your foes, potency 230 to each |
+| **R** | Five seconds nothing can hurt you | **Deathless**: and your attacks deal 50% more damage | **Shield's Up!**: and every ally within 8 tiles takes 50% less damage |
+
+- **A parry is a promise.** You are rooted until it ends, and every other skill waits. A dodge roll
+  breaks it off, but then the slash is lost. The slash goes where you aim *when it falls*, not when
+  you raised your guard, and what it absorbed does not wear off or get shared out: five foes in the
+  arc each take all of it. The guard burns hotter and the bar over your hotbar counts up as it
+  absorbs. Raise it for a tank-buster or a whole pack; a parry nobody strikes gives back nothing.
+- **Bosses are not thrown or stunned.** A knock-up builds their stagger instead, as a stun does.
+- **A blinded monster misses only what it aims at someone**: swings, cleaves, shots, bolts and
+  tank-busters. The markers on the ground, raid-wide damage and the party's shared marks never miss.
+- **Shield's Up! moves with the Guardian.** Allies are covered while they stand within the dome, and
+  not a moment after they leave it. It does not cover those who are out of reach when it goes up
+  until they come in.
+- **Deathless and Shield's Up! stop monsters from hurting you, not from moving you**: a knockback
+  still throws you. Both dim and flicker in their last second.
+- **Neither Tank heals themselves** any more, beyond the Elixir. In a long fight they need the healer.
+
+The rules for them are in `content/classes.ts` (`commit`, `during`, `liveAim`, `aloft`), `content/statuses.ts`
+(`absorb`, `miss`, `aura`, `airborne`) and `sim/combat.ts`; how they look is in `client/game/tankFx.ts`
+and `client/game/flight.ts`.
 
 ### Five-hit combos
 
@@ -151,8 +182,8 @@ where it goes. Every one of the four does something different with it:
 
 | Hero | Special (RMB) | Q | E | R |
 | --- | --- | --- | --- | --- |
-| Dark Knight | Parry · **BREAK**: stuns every foe within 4 tiles for 1s and builds a boss's stagger | Stalwart Charge · **STUN**: 1.5s instead of 0.5s | Eclipse · **GATHER**: reaches 7 tiles instead of 4.8 and drags foes in | Drain · **LIFE**: heals for 120% of the damage instead of 60% |
-| Guardian | Aegis · **SHIELD**: a barrier of 6% of their health for the rest of the party | Flash · **DAZZLE**: foes struck, bosses too, deal 10% less damage for 5s | Mend · **HEAL**: heals the rest of the party for 10% too | Shield's Up! · **GATHER**: drags foes within 7 tiles into the burst and builds a boss's stagger |
+| Dark Knight | Parry · **BREAK**: the slash also stuns for 1.5s and builds a boss's stagger | Gravebreaker · **GATHER**: reaches 7 tiles instead of 4.5 and drags in the foes it lifts | Dread Leap · **STUN**: 1.5s where you land | Deathless · **POWER**: 75% more damage instead of 50% |
+| Guardian | Flash · **DAZZLE**: foes in the light, bosses too, also deal 10% less damage | Dawnbreak · **STUN**: 2s instead of 1s | Dawnglide · **SHIELD**: a barrier of 6% of their health for the rest of the party | Shield's Up! · **HEAL**: heals the rest of the party for 10% as it goes up |
 | Dragoon | Sweeping Strike · **SHIELD**: a barrier of 12% of your health | Piercing Thrust · **POWER**: potency 500 instead of 320 | Vault Strike · **STUN**: 1.5s where you land | Whirling Lance · **GATHER**: reaches 6 tiles instead of 3.8 and draws foes in |
 | Blademaster | Rising Slash · **STUN**: 2s instead of 0.8s | Whirlwind · **LIFE**: heals for 20% of the damage | Blademaster's Lunge · **COMBO**: the combo goes on from its third hit | Executioner · **POWER**: potency 650 instead of 460, with no wind-up |
 | Flame Warden | Blazing Crescent · **WIDE**: twice as wide, and every foe it cuts burns for 9s | Flashfire · **SLIP**: sheds 40% of your aggro on the foes you dash through | Inferno Burst · **POWER**: potency 430 instead of 290 | Kindle · **SHARE**: the rest of the party gets it too, for 3s |
@@ -165,8 +196,9 @@ where it goes. Every one of the four does something different with it:
 - **An attack that would strike nobody keeps it**, just as a miss keeps your place in the combo, so
   dashing or vaulting out of trouble never wastes a Gleam. (Blazing Crescent flies off to find its
   foes, so it takes the Gleam as it is flung.)
-- **It never pays to wait before you defend yourself.** Parry, Aegis, Mend and Shield's Up! protect
-  you by exactly as much with a Gleam as without: what it adds goes to your party, or against the foes.
+- **It never pays to wait before you defend yourself.** Parry, Deathless and Shield's Up!
+  protect you by exactly as much with a Gleam as without: what it adds goes to your party, or against
+  the foes. A Gleam is spent when you press the skill, so it is safe through the 3s of a Parry.
 - **Another fifth hit** while your weapon gleams only starts the 4 seconds again. Ultimates, role
   skills, the Elixir and the dodge roll neither use it nor lose it; a fall or the Firebeast ends it.
 
@@ -274,8 +306,9 @@ Every monster keeps its own aggro table: how much each hero has drawn its attent
 whoever tops that table.
 
 - **Damage builds aggro**, one point per point of damage. The Tank builds three times as much.
-  Stalwart Charge and Flash build three times as much again, plus a flat 3,000. Eclipse, Drain,
-  Ruination and Luminaire build half as much again.
+  Gravebreaker and Dawnbreak build three times as much again. Dread Leap and Dawnglide build half as
+  much again, plus a flat 3,000, Flash a flat 2,500, and the slash of a Parry, Ruination and
+  Luminaire half as much again.
 - **Healing builds aggro** on every monster in the fight within 30 tiles of the healer: 0.6 per
   point actually healed. Overhealing does not count.
 - **First contact** adds a flat 1,500 the first time a hero strikes a monster, twice that for the
@@ -477,10 +510,10 @@ burn crimson with a violet edge (`heroes/chibi/darkKnight/`):
 | `atk3` | 9 | Kick-Slash: the boot driven out high and straight, a pale spearhead and a ring bursting off it, then a wide rising crescent out of the kick's turn |
 | `atk4` | 8 | Cross Slash: two diagonal cuts, one each way, that leave an X of light taller than he is hanging in front |
 | `atk5` | 8 | Guillotine: the sword towering overhead in a leap, then dropped dead straight down in a slab of light twice his height, with a shockwave and a crown of shards |
-| `special` | 5 | Parry: the blade up across his body, a clang, sparks, a braced skid |
-| `q` | 8 | Stalwart Charge: a shoulder-first dash with crimson afterimages and a skidding stop |
-| `e` | 10 | Eclipse: a full turn with the blade held out level inside a ring of steel |
-| `r` | 10 | Drain: the blade plunged into the ground, wisps of stolen life drawn into him |
+| `special` | 17 | Parry: the guard snaps up in a flash and holds, drawing slivers of light into the blade until it burns from guard to tip and the floor cracks; then it is coiled back over his shoulder and brought down in the biggest crescent he has, black at heart, crimson and white |
+| `q` | 13 | Gravebreaker: he springs, hangs with the blade turned point down in both hands, and plunges in a comet of black fire; then a deep crouch over the buried blade as a ring, burning cracks and rows of black shards roll out all round him |
+| `e` | 9 | Dread Leap: flat out and low over the floor, a long wake of black fire behind the dragged blade, which swings overhead and chops down as he lands |
+| `r` | 10 | Deathless: the dark is dragged in to him, then he throws the lit blade up with a roar and a tall mantle of black fire edged in crimson stands up behind him |
 | `ult` | 16 | Ruination: a mist of blood, a leap, four blows as he falls, each crescent larger than the last, and a ground slam |
 | `cast` | 8 | A roar, the blade thrown high, an aura burst over a rune circle |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the coat flicked forward; on one knee leaning on the planted blade, panting; a stagger, onto his knees and onto his back; the blade twirled overhead, then rested on his shoulder with a smirk |
@@ -503,10 +536,10 @@ is gold and white with a pale blue edge (`heroes/chibi/guardian/`):
 | `atk3` | 7 | Shield Bash: hurled in behind the shield, light bursting off its face and waves in the shield's own shape flying ahead |
 | `atk4` | 8 | Halo Sweep: a full turn with sword and shield flung out level, a very broad arc closing into a thick gold halo with sun rays pointing in |
 | `atk5` | 9 | Dawnfall: a leap with the sword blazing behind her head, then a towering moon of light falling with it into a half sun of rays and a wide fan along the floor |
-| `special` | 6 | Aegis: the shield swung up square before her and set, a gold glint running down its face |
-| `q` | 8 | Flash: a dash shield first in a flash of light, gold afterimages, a skid and a braced stop |
-| `e` | 10 | Mend: the sword raised point up before her face, eyes closed, a column of gold light pouring down on her |
-| `r` | 10 | Shield's Up!: a dome of gold hexagons rises over her and holds, then breaks outward in gold shards |
+| `special` | 10 | Flash: she sinks low, then thrusts the sword straight up, eyes shut against her own light: one great four-pointed star at its tip, rays flying out as needles, a halo opening round it |
+| `q` | 10 | Dawnbreak: she springs up with the sword turned point down, drops to a knee and drives it into the floor: a star at its foot, fissures of light, a white-fronted ring and tall shafts of light |
+| `e` | 9 | Dawnglide: upright just over the floor, shield leading behind a tall wave of light in its own shape, the sword held back like a wing, two gold ribbons winding behind her |
+| `r` | 10 | Shield's Up!: the shield planted, a great shield of light with the sun on it rising over it to twice her height, and two wide wings of gold and white feathers opening behind her |
 | `ult` | 14 | Luminaire: light gathers on the raised sword, then long tapering rays burst out all round her and flood the floor far and wide |
 | `cast` | 8 | The sword's flat struck on the shield's rim with a ring of light, then raised high, rays off its point |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the shield arm flung wide; on one knee behind the shield planted on its point; a stagger and a fall onto her back, the shield flat beside her; the sword wheeled round and raised beside her head with a glint and a smile |
@@ -884,7 +917,7 @@ and casters draw an aim line before they shoot. Step aside or roll through.
 | Faint red arc or line | A monster's routine swing or shot. Dodge it if you can. |
 | Gold circle with arrows pointing in | **Stack**: the damage is shared by everyone inside. Stand together. |
 | Purple circle on each player | **Spread**: each circle also hits anyone else inside it. Spread out. |
-| Red circle and diamond over a head | **Tank buster**: a heavy hit on the target. Tank: block or parry. Everyone else: stay clear. |
+| Red circle and diamond over a head | **Tank buster**: a heavy hit on the target. Tank: parry it, or meet it with your R up. Everyone else: stay clear. |
 | Blue arrows around the boss | **Knockback**: everyone is thrown away from the boss. |
 | Red screen edges | **Raid-wide** damage is about to hit everyone. |
 | Blue dashed circle | Your party's own delayed blast (Meteor, Volley, Rain of Ruin). |
@@ -951,7 +984,9 @@ take twice as long and wipe once or twice. `test/teamwork.test.ts` checks the
 aggro balance: damage dealers with a pack on them fall in seconds, a tank lasts far longer, and a
 tank facing a big pack alone falls but wins with a healer. It also checks how AI companions take
 tank-busters: a Tank's charge never carries its buster onto the others, and a Duelist with one on
-him rolls through it and lands it on no one. `test/gleam.test.ts` checks the Gleam: how it is gained,
+him rolls through it and lands it on no one. `test/tanks.test.ts` checks the Tanks' skills: what a parry absorbs
+and gives back, what breaks it, the knock-up, what a blinded monster can and cannot miss, five
+seconds of nothing getting through, and who the dome covers. `test/gleam.test.ts` checks the Gleam: how it is gained,
 kept, spent and lost, what each of the twenty bonuses does and says, that no guard protects its user
 better with one, and that AI companions put it to use. `test/flameWarden.test.ts` checks the
 Flame Warden's kit and the Firebeast: what it refuses, its claws' potency and rhythm (and Kindle's
