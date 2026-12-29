@@ -121,10 +121,11 @@ describe('teamwork', () => {
 describe('AI companions and tank-busters', () => {
   /**
    * An AI tank in front of a monster casting a tank-buster on it, and a Duelist standing still
-   * behind the monster, in line with the tank's charge through it. Returns which skills the tank
-   * used, and how far from the Duelist each one left it.
+   * behind the monster (`away`: nowhere near), in line with the tank's way through it. With `only`,
+   * every other skill is on cooldown. Returns which skills the tank used, and how far from the
+   * Duelist each one left it.
    */
-  function busterOnTank(tankWeapon: string, seed: number): { used: string[]; gaps: Map<string, number> } {
+  function busterOnTank(tankWeapon: string, seed: number, only?: string, away = false): { used: string[]; gaps: Map<string, number> } {
     const seats: Seat[] = [
       { ownerId: null, name: 'Tank', role: 'tank', weapon: tankWeapon },
       { ownerId: 'h2', name: 'Mage', role: 'mage', weapon: 'staff' },
@@ -148,9 +149,10 @@ describe('AI companions and tank-busters', () => {
     tank.x = hall.x - 2.2;
     tank.y = hall.y;
     tank.maxHp = tank.hp = 1e9;
-    duelist.x = hall.x + 3;
+    duelist.x = hall.x + (away ? 400 : 3);
     duelist.y = hall.y;
     duelist.maxHp = duelist.hp = 1e9;
+    if (only) for (const id of tank.hotbar) if (id !== only) tank.cooldowns.set(id, 1e9);
     startAbility(inst, brute, { id: 'crush', name: 'Crush', cast: 3, potency: 4800, pattern: { kind: 'tankbuster', radius: 3 } });
     const used: string[] = [];
     const gaps = new Map<string, number>();
@@ -285,20 +287,26 @@ describe('AI companions and tank-busters', () => {
     }
   });
 
-  it('a tank bracing with its charge never drags its buster onto the heroes behind the boss', () => {
-    // Both tanks' charges grant 35% less damage taken, so they charge to brace against a buster.
-    // Straight through the monster would land the buster on the Duelist, with no time for him to
-    // step out of it: they charge another way, and land with him clear of it.
-    for (const [weapon, charge] of [
-      ['tank_greatsword', 'stalwartCharge'],
-      ['sword_shield', 'flash'],
-    ]) {
+  it('a tank with a buster on it never dashes or leaps to where it would land on the heroes behind the boss', () => {
+    // Straight through the monster would land the buster on the Duelist, with no time for him to step
+    // out of it: they go another way and end up clear of him, or stay where they are.
+    for (const [weapon, closer] of [
+      ['tank_greatsword', 'dreadLeap'],
+      ['sword_shield', 'dawnglide'],
+    ] as const) {
       for (const seed of [1, 2, 3]) {
-        const { used, gaps } = busterOnTank(weapon!, seed);
-        expect(used, `${weapon}, seed ${seed}`).toContain(charge);
-        expect(gaps.get(charge!), `${weapon}, seed ${seed}`).toBeGreaterThan(3 + PLAYER_RADIUS + 0.5);
+        const label = `${weapon}, seed ${seed}`;
+        // With nobody behind it, straight at the monster is where they go.
+        expect(busterOnTank(weapon, seed, closer, true).used, label).toContain(closer);
+        const { used, gaps } = busterOnTank(weapon, seed, closer);
+        // A glide still has a way to go that strikes the monster in passing; a leap has none.
+        if (closer === 'dawnglide') expect(used, label).toContain(closer);
+        if (used.includes(closer)) expect(gaps.get(closer), label).toBeGreaterThan(3 + PLAYER_RADIUS + 0.5);
       }
     }
   });
-});
 
+  it('a Dark Knight with a buster on him parries it', () => {
+    for (const seed of [1, 2, 3]) expect(busterOnTank('tank_greatsword', seed).used, `seed ${seed}`).toContain('parry');
+  });
+});

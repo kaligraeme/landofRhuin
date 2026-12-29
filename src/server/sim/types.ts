@@ -11,7 +11,7 @@ export interface StatusInst {
   stacks: number;
   /** Damage or heal per tick for DoTs and HoTs. */
   potency: number;
-  /** Remaining absorb for barriers. */
+  /** Barriers: what they can still absorb. A parry: what it has kept off so far. */
   value: number;
 }
 
@@ -34,7 +34,7 @@ export interface ActorBase {
   autoNext: number;
 }
 
-/** A skill being wound up. Moving cancels it. */
+/** A skill being wound up. Moving cancels it, unless the user is committed to it (SkillDef.commit). */
 export interface PlayerCast {
   skillId: string;
   aim: Vec;
@@ -42,6 +42,8 @@ export interface PlayerCast {
   end: number;
   x: number;
   y: number;
+  /** It took the user's Gleam at the press, and goes off with its bonus. */
+  lit: boolean;
 }
 
 export interface PlayerStats {
@@ -174,5 +176,7 @@ export interface Projectile {
   /** Player projectiles carry their skill; monster projectiles their potency. */
   skill: SkillDef | null;
   potency: number;
+  /** Monster projectiles: the chance that it misses a hero in its way (it was loosed blind). */
+  miss?: number;
   name: string;
 }

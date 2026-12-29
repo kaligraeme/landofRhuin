@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDamage, applyStatus, basicAttack, dodge, executeSkill, getStatus, statSum, useSkill } from '../src/server/sim/combat.js';
+import { applyDamage, applyStatus, basicAttack, dodge, executeSkill, getStatus, isStunned, statSum, useSkill } from '../src/server/sim/combat.js';
 import { lineOfSight, T_FLOOR, T_WALL, tileAt } from '../src/shared/map.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import { startAbility } from '../src/server/sim/mechanics.js';
@@ -300,42 +300,58 @@ describe('action combat', () => {
   it('crowd control stuns monsters and staggers bosses', () => {
     const { inst, tank, dummy } = setup();
     tank.x = dummy.x - 2;
-    useSkill(inst, tank, 'stalwartCharge', { x: dummy.x + 4, y: dummy.y });
-    expect(dummy.statuses.some((s) => s.id === 'stun')).toBe(true);
+    useSkill(inst, tank, 'gravebreaker', { x: dummy.x + 4, y: dummy.y });
+    run(inst, 0.6);
+    expect(isStunned(dummy)).toBe(true);
     const boss = [...inst.monsters.values()].find((m) => m.kind === 'boss') as Monster;
     boss.stagger = boss.staggerMax - 10;
     tank.x = boss.x - boss.radius - 3;
     tank.y = boss.y;
     tank.cooldowns.clear();
     tank.lockUntil = 0;
-    useSkill(inst, tank, 'stalwartCharge', { x: boss.x, y: boss.y });
+    useSkill(inst, tank, 'gravebreaker', { x: boss.x, y: boss.y });
+    run(inst, 0.6);
     expect(boss.statuses.some((s) => s.id === 'staggered')).toBe(true);
     expect(boss.stagger).toBe(0);
   });
 
-  it('the Dark Knight charges in, sweeps, drains life and bleeds for Ruination', () => {
+  it('the Dark Knight leaps in, throws foes up, parries, defies death and bleeds for Ruination', () => {
     const { inst, tank, dummy } = setup();
-    expect(hotbarFor('tank', 'tank_greatsword').slice(1, 6)).toEqual(['parry', 'stalwartCharge', 'eclipse', 'drain', 'ruination']);
+    expect(hotbarFor('tank', 'tank_greatsword').slice(1, 6)).toEqual(['parry', 'gravebreaker', 'dreadLeap', 'deathless', 'ruination']);
     expect(HEROES.darkKnight.weapon).toBe('tank_greatsword');
-    // Stalwart Charge: a dash through the foe, a stun, a big lump of aggro and a guard on himself.
+    // Dread Leap: he lands on the foe, with a big lump of aggro.
     tank.x = dummy.x - 4;
     tank.y = dummy.y;
-    expect(useSkill(inst, tank, 'stalwartCharge', { x: dummy.x + 3, y: dummy.y })).toBeNull();
-    expect(dummy.statuses.some((s) => s.id === 'stun')).toBe(true);
-    expect(statSum(tank, 'dmgTaken')).toBeCloseTo(-0.35);
+    expect(useSkill(inst, tank, 'dreadLeap', { x: dummy.x, y: dummy.y })).toBeNull();
+    expect(Math.hypot(tank.x - dummy.x, tank.y - dummy.y)).toBeLessThan(1);
     expect(dummy.enmity.get(tank.id) ?? 0).toBeGreaterThan(3000);
-    // Eclipse: everything around him is slowed.
+    // Gravebreaker: up, then down on everything around him, which goes up in its turn.
     tank.lockUntil = 0;
-    tank.x = dummy.x - 2;
-    expect(useSkill(inst, tank, 'eclipse', dummy)).toBeNull();
-    expect(dummy.statuses.some((s) => s.id === 'slow')).toBe(true);
-    // Drain heals him for a share of what it deals.
+    const whole = dummy.hp;
+    expect(useSkill(inst, tank, 'gravebreaker', dummy)).toBeNull();
+    expect(dummy.hp).toBe(whole);
+    run(inst, 0.6);
+    expect(dummy.hp).toBeLessThan(whole);
+    expect(dummy.statuses.some((s) => s.id === 'airborne')).toBe(true);
+    // Parry: a tenth of the blow gets through, and the rest comes back with the slash.
+    tank.lockUntil = 0;
+    tank.statuses = [];
+    tank.hp = tank.maxHp;
+    tank.aim = { x: dummy.x, y: dummy.y };
+    expect(useSkill(inst, tank, 'parry', dummy)).toBeNull();
+    applyDamage(inst, dummy, tank, 5000);
+    const blow = Math.round(5000 * tank.defense);
+    expect(tank.maxHp - tank.hp).toBe(blow - Math.round(blow * 0.9));
+    const before = dummy.hp;
+    run(inst, 3);
+    expect(before - dummy.hp).toBe(Math.round(blow * 0.9));
+    // Deathless: nothing they do hurts him.
     tank.lockUntil = 0;
     tank.hp = 6000;
-    const before = dummy.hp;
-    expect(useSkill(inst, tank, 'drain', dummy)).toBeNull();
-    const dealt = before - dummy.hp;
-    expect(tank.hp - 6000).toBeCloseTo(dealt * 0.6, -1);
+    expect(useSkill(inst, tank, 'deathless', dummy)).toBeNull();
+    applyDamage(inst, dummy, tank, 5000);
+    expect(tank.hp).toBe(6000);
+    tank.statuses = [];
     // Ruination costs half his health (it never kills) and strikes four times.
     tank.lockUntil = 0;
     tank.hp = tank.maxHp;
@@ -411,11 +427,11 @@ describe('action combat', () => {
     expect(foe.hp).toBe(hpBefore);
   });
 
-  it('the Guardian flashes in, mends herself, blocks and bursts back, and floods the field with light', () => {
+  it('the Guardian glides in, bursts the ground with light, blinds, shelters, and floods the field with light', () => {
     const inst = new Instance('g', seats.map((seat) => (seat.role === 'tank' ? { ...seat, weapon: 'sword_shield' } : seat)), { seed: 7, countdown: 0 });
     inst.tick();
     const [tank, , ranger] = inst.players as [typeof inst.players[0], typeof inst.players[0], typeof inst.players[0]];
-    expect(hotbarFor('tank', 'sword_shield').slice(1, 6)).toEqual(['aegis', 'flash', 'mend', 'shieldsUp', 'luminaire']);
+    expect(hotbarFor('tank', 'sword_shield').slice(1, 6)).toEqual(['flash', 'dawnbreak', 'dawnglide', 'shieldsUp', 'luminaire']);
     const foe = inst.spawnMob('brute', tank.x + 4, tank.y, 0, 0);
     foe.hp = foe.maxHp = 1e9;
     foe.speed = 0;
@@ -423,37 +439,44 @@ describe('action combat', () => {
     foe.mob = { ...foe.mob!, abilities: [] };
     inst.engage(foe);
     foe.autoNext = 1e9;
-    // Flash: like Stalwart Charge, with a radiant guard.
-    expect(useSkill(inst, tank, 'flash', { x: foe.x + 3, y: foe.y })).toBeNull();
+    // Dawnglide: through the foe, with a big lump of aggro.
+    const start = tank.x;
+    expect(useSkill(inst, tank, 'dawnglide', { x: foe.x + 3, y: foe.y })).toBeNull();
+    expect(tank.x - start).toBeGreaterThan(4);
+    expect(foe.enmity.get(tank.id) ?? 0).toBeGreaterThan(3000);
+    // Dawnbreak: light bursts out around her and stuns.
+    tank.x = foe.x - foe.radius - 1;
+    tank.lockUntil = 0;
+    expect(useSkill(inst, tank, 'dawnbreak', tank)).toBeNull();
     expect(foe.statuses.some((s) => s.id === 'stun')).toBe(true);
-    expect(getStatus(tank, 'radiantGuard')).toBeDefined();
-    // Mend: heals her and draws a foe that has turned on the ranger back to her, even while it
-    // is still stunned from Flash.
-    const aggroBefore = foe.enmity.get(tank.id) ?? 0;
-    foe.enmity.set(ranger.id, aggroBefore * 1.3 + 2000);
+    // Flash: blinds and slows, and draws a foe that has turned on the ranger back to her, even while
+    // it is still stunned from Dawnbreak.
+    foe.enmity.set(tank.id, 5000);
+    foe.enmity.set(ranger.id, 6000);
     foe.targetId = ranger.id;
     tank.lockUntil = 0;
-    tank.hp = 5000;
-    expect(useSkill(inst, tank, 'mend', tank)).toBeNull();
-    expect(tank.hp).toBeCloseTo(5000 + tank.maxHp * 0.18, -1);
-    expect((foe.enmity.get(tank.id) ?? 0) - aggroBefore).toBeGreaterThan(2500);
+    expect(useSkill(inst, tank, 'flash', tank)).toBeNull();
+    for (const id of ['blinded', 'slow']) expect(getStatus(foe, id)!.expires - inst.now, id).toBeCloseTo(6, 5);
+    expect(foe.enmity.get(tank.id)).toBe(5000 + 2500);
     inst.tick();
     expect(foe.statuses.some((s) => s.id === 'stun')).toBe(true);
     expect(foe.targetId).toBe(tank.id);
-    // Shield's Up!: nothing gets through for 3s, then 30% of it comes back.
+    // Shield's Up!: nothing gets through to her for 5s, and only half to whoever stands by her.
     tank.lockUntil = 0;
+    tank.statuses = []; // The glide's dodge frames would answer for the shield below.
     tank.hp = tank.maxHp;
-    tank.x = foe.x - foe.radius - 1;
-    tank.statuses = []; // Flash's dodge frames and guard would change the sums below.
+    ranger.x = tank.x - 2;
+    ranger.y = tank.y;
     expect(useSkill(inst, tank, 'shieldsUp', tank)).toBeNull();
+    inst.tick();
     applyDamage(inst, foe, tank, 5000);
-    applyDamage(inst, foe, tank, 3000);
+    applyDamage(inst, foe, ranger, 1000);
     expect(tank.hp).toBe(tank.maxHp);
-    const foeBefore = foe.hp;
-    run(inst, 3.2);
+    expect(ranger.maxHp - ranger.hp).toBe(Math.round(1000 * 0.5 * ranger.defense));
+    run(inst, 5);
     expect(getStatus(tank, 'shieldsUp')).toBeUndefined();
-    const absorbed = (5000 + 3000) * tank.defense;
-    expect(foeBefore - foe.hp).toBeCloseTo(absorbed * 0.3, -1);
+    applyDamage(inst, foe, tank, 5000);
+    expect(tank.maxHp - tank.hp).toBe(Math.round(5000 * tank.defense));
     // Luminaire: every enemy she can see, however far.
     const far = inst.spawnMob('skirmisher', tank.x - 20, tank.y, 0, 0);
     far.hp = far.maxHp = 1e9;
@@ -554,7 +577,7 @@ describe('animation events', () => {
     basicAttack(inst, tank);
     expect(acts().map((a) => a.c)).toEqual([1, 0]);
     // Instant skills, and skills with a wind-up, name themselves.
-    for (const id of ['parry', 'stalwartCharge', 'eclipse', 'drain', 'ruination', 'challenge']) {
+    for (const id of ['parry', 'gravebreaker', 'dreadLeap', 'deathless', 'ruination', 'challenge']) {
       tank.lockUntil = 0;
       tank.cast = null;
       tank.mp = tank.maxMp;
@@ -568,7 +591,7 @@ describe('animation events', () => {
 
   it('shows each spinning skill as a sweep all the way round, as far as it strikes', () => {
     const spins = Object.values(SKILLS).filter((s) => s.spin);
-    expect(spins.map((s) => s.id).sort()).toEqual(['cataclysmBlade', 'eclipse', 'whirlingSpear', 'whirlwind']);
+    expect(spins.map((s) => s.id).sort()).toEqual(['cataclysmBlade', 'whirlingSpear', 'whirlwind']);
     for (const skill of spins) {
       const { inst, melee, dummy } = setup();
       inst.drainEvents();

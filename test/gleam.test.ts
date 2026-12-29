@@ -3,11 +3,11 @@
  * next special, Q, E or R goes off with its Gleam bonus.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { applyDamage, applyStatus, basicAttack, clearStatuses, dodge, getStatus, isGleaming, useSkill } from '../src/server/sim/combat.js';
+import { applyDamage, applyStatus, basicAttack, clearStatuses, dodge, endCast, getStatus, isGleaming, useSkill } from '../src/server/sim/combat.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import type { Monster, Player } from '../src/server/sim/types.js';
 import { GLEAM_GRACE, GLEAM_WINDOW, PARTY_EFFECT_RADIUS } from '../src/shared/constants.js';
-import { gleamed, SKILLS, WEAPONS, type Effect } from '../src/shared/content/classes.js';
+import { gleamed, SKILLS, WEAPONS, type Effect, type SkillDef } from '../src/shared/content/classes.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
 import { T_FLOOR } from '../src/shared/map.js';
 import type { GameEvent } from '../src/shared/protocol.js';
@@ -80,8 +80,9 @@ function landCombo({ inst, p, foe }: Fight): void {
   p.y = back.y;
 }
 
-/** Ready to use a skill now: no lock, no cooldown. */
+/** Ready to use a skill now: no lock, no cooldown, no other skill winding up. */
 function ready(f: Fight, id: string): void {
+  endCast(f.p);
   f.p.lockUntil = 0;
   f.p.cooldowns.delete(id);
 }
@@ -95,6 +96,12 @@ function use(f: Fight, id: string, aim = { x: f.foe.x, y: f.foe.y }): { lit: boo
   const evs = events(f);
   const act = evs.find((ev) => ev.e === 'act' && ev.i === f.p.id);
   return { lit: act?.e === 'act' && act.g === 1, evs };
+}
+/** Uses a skill the hero may have to commit to first, and lets it land. */
+function useAndLand(f: Fight, id: string): { lit: boolean; evs: GameEvent[] } {
+  const { lit, evs } = use(f, id);
+  if (SKILLS[id]!.commit) while (f.p.cast) f.inst.tick();
+  return { lit, evs: [...evs, ...events(f)] };
 }
 
 describe('the Gleam’s bonuses', () => {
@@ -110,12 +117,14 @@ describe('the Gleam’s bonuses', () => {
     for (const w of COMBOS) expect(new Set(w.skills.slice(0, 4).map((id) => SKILLS[id]!.gleam!.plate)).size, w.name).toBe(4);
   });
 
-  it('only ever add to a skill, and never make it wind up', () => {
+  it('only ever add to a skill, and never make it wind up, or wind up differently', () => {
     const size = (e: Effect): number => ('potency' in e && e.potency ? e.potency : 'pct' in e ? e.pct : 'duration' in e ? e.duration : 'amount' in e ? e.amount : 'distance' in e ? e.distance : 0);
     for (const { skill } of LIT) {
       const lit = gleamed(skill);
       expect(lit).not.toBe(skill);
-      expect({ id: lit.id, cooldown: lit.cooldown, mp: lit.mp, windup: lit.windup, iframes: lit.iframes, execute: lit.execute, aggro: lit.aggro }).toEqual({ id: skill.id, cooldown: skill.cooldown, mp: skill.mp, windup: 0, iframes: skill.iframes, execute: skill.execute, aggro: skill.aggro });
+      // Only a wind-up the user is committed to keeps a Gleam: any other could lose it to a step aside.
+      expect({ id: lit.id, cooldown: lit.cooldown, mp: lit.mp, windup: lit.windup, iframes: lit.iframes, execute: lit.execute, aggro: lit.aggro }).toEqual({ id: skill.id, cooldown: skill.cooldown, mp: skill.mp, windup: skill.commit ? skill.windup : 0, iframes: skill.iframes, execute: skill.execute, aggro: skill.aggro });
+      expect({ commit: lit.commit, during: lit.during, liveAim: lit.liveAim, aloft: lit.aloft }).toEqual({ commit: skill.commit, during: skill.during, liveAim: skill.liveAim, aloft: skill.aloft });
       for (const e of skill.effects) {
         const kept = lit.effects.filter((l) => l.kind === e.kind && (!('to' in e) || ('to' in l && l.to === e.to)) && (e.kind !== 'status' || (l.kind === 'status' && l.status === e.status)));
         expect(kept, `${skill.name}: ${e.kind}`).toHaveLength(1);
@@ -127,27 +136,32 @@ describe('the Gleam’s bonuses', () => {
     }
   });
 
-  it('never make a guard or a mend protect its user any better: nobody has to wait before blocking', () => {
-    for (const [weapon, id] of [
-      ['tank_greatsword', 'parry'],
-      ['sword_shield', 'aegis'],
-      ['sword_shield', 'mend'],
-      ['sword_shield', 'shieldsUp'],
-    ] as const) {
-      // Whatever reaches the user: only what goes to foes or to the others may differ.
-      const own = (s: { effects: Effect[] }): Effect[] => s.effects.filter((e) => e.kind === 'drain' || ('to' in e && e.to !== 'hit' && e.to !== 'allies'));
-      expect(own(SKILLS[id]!), id).not.toHaveLength(0);
-      expect(own(gleamed(SKILLS[id]!)), id).toEqual(own(SKILLS[id]!));
+  it('never make a guard protect its user any better: nobody has to wait before defending themselves', () => {
+    /** Whether a status keeps its bearer from harm. */
+    const guards = (id: string): boolean => {
+      const s = STATUSES[id]!;
+      return (s.dmgTaken ?? 0) < 0 || !!(s.absorb || s.monsterImmune || s.invulnerable || s.barrier || s.hot || s.lifesteal);
+    };
+    const TANKS = LIT.filter((s) => s.role === 'tank');
+    /** What a skill does for its user's own safety. */
+    const own = (s: SkillDef): unknown[] => [
+      ...(s.during ?? []).filter((d) => guards(d.status)),
+      ...s.effects.filter((e) => e.kind === 'drain' || ('to' in e && e.to !== 'hit' && e.to !== 'allies' && (e.kind !== 'status' || guards(e.status)))),
+    ];
+    // The parry, the leap out of reach, and the two that no monster can hurt them through.
+    expect(TANKS.filter((s) => own(s.skill).length).map((s) => s.id)).toEqual(['parry', 'gravebreaker', 'deathless', 'shieldsUp']);
+    for (const { weapon, id, skill } of TANKS) {
+      expect(own(gleamed(skill)), id).toEqual(own(skill));
       // And in play: the same health, the same guards on them, and the same blow comes to as much.
       const after = [false, true].map((gleam) => {
         const f = fight(weapon);
         if (gleam) landCombo(f);
         f.p.hp = 5000;
         expect(use(f, id).lit, id).toBe(gleam);
-        const guards = f.p.statuses.map((s) => ({ id: s.id, left: s.expires - f.inst.now, value: s.value }));
+        const kept = f.p.statuses.filter((s) => guards(s.id)).map((s) => ({ id: s.id, left: s.expires - f.inst.now, value: s.value }));
         const hp = f.p.hp;
         applyDamage(f.inst, f.foe, f.p, 3000);
-        return { hp, guards, struck: f.p.hp };
+        return { hp, kept, struck: f.p.hp };
       });
       expect(after[1], id).toEqual(after[0]);
     }
@@ -180,6 +194,9 @@ describe('the Gleam’s bonuses', () => {
     };
     for (const { skill } of LIT) {
       const text = skill.gleam!.text;
+      /** How much more damage a skill's own statuses let its user deal, in percent. */
+      const stronger = (effects: Effect[]): number => Math.round(effects.reduce((n, e) => n + (e.kind === 'status' && e.to === 'self' ? (STATUSES[e.status]!.dmgDealt ?? 0) : 0), 0) * 100);
+      if (stronger(skill.gleam!.effects ?? [])) expect(text, skill.name).toContain(`${stronger(gleamed(skill).effects)}% more damage instead of ${stronger(skill.effects)}%`);
       for (const e of skill.gleam!.effects ?? []) for (const s of shown(e)) expect(text, skill.name).toContain(s);
       const d = skill.gleam!.delivery;
       if (d?.kind === 'self') expect(text, skill.name).toContain(`${d.radius} tiles`);
@@ -187,6 +204,7 @@ describe('the Gleam’s bonuses', () => {
       const was = /instead of ([\d.]+)/.exec(text)?.[1];
       const plain = skill.effects.flatMap((e) => ('potency' in e ? [e.potency] : 'duration' in e ? [e.duration] : 'pct' in e ? [Math.round(e.pct * 100)] : []));
       if ('radius' in skill.delivery) plain.push(skill.delivery.radius);
+      plain.push(stronger(skill.effects));
       if (was) expect(plain, skill.name).toContain(Number(was));
       if ((skill.gleam!.effects ?? []).some((e) => 'to' in e && (e.to === 'allies' || e.to === 'party'))) expect(text, skill.name).toContain(`within ${PARTY_EFFECT_RADIUS} tiles`);
     }
@@ -256,7 +274,7 @@ describe('gleaming', () => {
       f.foe.x = x + 18;
       expect(use(f, id, { x: x - 5, y }).lit, `${skill.name} at nobody`).toBe(false);
       f.inst.now += skill.windup;
-      f.p.cast = null;
+      endCast(f.p);
       expect(isGleaming(f.inst, f.p), skill.name).toBe(true);
       f.p.x = x;
       f.p.y = y;
@@ -268,14 +286,14 @@ describe('gleaming', () => {
 
   it('goes into a skill for a foe that only its wider reach finds', () => {
     for (const [weapon, id, gap] of [
-      ['tank_greatsword', 'eclipse', 6.3],
+      ['tank_greatsword', 'gravebreaker', 6.3],
       ['spear', 'whirlingSpear', 5.3],
     ] as const) {
       const f = fight(weapon);
       landCombo(f);
       f.foe.x = f.p.x + gap;
       const before = f.foe.hp;
-      expect(use(f, id).lit, id).toBe(true);
+      expect(useAndLand(f, id).lit, id).toBe(true);
       expect(f.foe.hp, id).toBeLessThan(before);
     }
   });
@@ -396,7 +414,7 @@ describe('what each Gleam does', () => {
       if (gleam) landCombo(f);
       f.foe.stagger = 0;
       f.p.x = f.foe.x - f.foe.radius - 1;
-      expect(use(f, id).lit).toBe(gleam);
+      expect(useAndLand(f, id).lit).toBe(gleam);
       return f.foe.stagger;
     };
   });
@@ -412,15 +430,16 @@ describe('what each Gleam does', () => {
 
   it('BREAK and STUN: foes are stunned for longer, and a boss’s stagger builds faster', () => {
     for (const [weapon, id, plain, lit] of [
-      ['tank_greatsword', 'parry', 0, 1],
-      ['tank_greatsword', 'stalwartCharge', 0.5, 1.5],
+      ['tank_greatsword', 'parry', 0, 1.5],
+      ['tank_greatsword', 'dreadLeap', 0, 1.5],
+      ['sword_shield', 'dawnbreak', 1, 2],
       ['spear', 'vaultStrike', 0, 1.5],
       ['twin_blades', 'risingSlash', 0.8, 2],
     ] as const) {
       for (const gleam of [false, true]) {
         const f = fight(weapon);
         if (gleam) landCombo(f);
-        expect(use(f, id).lit).toBe(gleam);
+        expect(useAndLand(f, id).lit).toBe(gleam);
         expect((getStatus(f.foe, 'stun')?.expires ?? f.inst.now) - f.inst.now, `${id}, ${gleam ? 'gleaming' : 'plain'}`).toBeCloseTo(gleam ? lit : plain, 5);
       }
       expect(boss(weapon, id, true), id).toBeGreaterThan(boss(weapon, id, false) + 12);
@@ -429,14 +448,13 @@ describe('what each Gleam does', () => {
     const f = fight('tank_greatsword');
     landCombo(f);
     use(f, 'parry');
-    expect(getStatus(f.p, 'parry')!.expires - f.inst.now).toBeCloseTo(1, 5);
+    expect(getStatus(f.p, 'parry')!.expires - f.inst.now).toBeCloseTo(3, 5);
   });
 
-  it('GATHER: Eclipse, Whirling Lance and Shield’s Up! reach further and drag foes in', () => {
+  it('GATHER: Gravebreaker and Whirling Lance reach further and drag foes in', () => {
     for (const [weapon, id, plain, lit] of [
-      ['tank_greatsword', 'eclipse', 4.8, 7],
+      ['tank_greatsword', 'gravebreaker', 4.5, 7],
       ['spear', 'whirlingSpear', 3.8, 6],
-      ['sword_shield', 'shieldsUp', 0, 7],
     ] as const) {
       for (const gleam of [false, true]) {
         // One foe close by to land the combo on, one only the Gleam reaches, one beyond it.
@@ -446,20 +464,42 @@ describe('what each Gleam does', () => {
         const gap = (m: Monster): number => Math.hypot(m.x - f.p.x, m.y - f.p.y) - m.radius;
         const [wasFar, wasBeyond] = [gap(far), gap(beyond)];
         expect(wasFar).toBeGreaterThan(plain);
-        expect(use(f, id).lit).toBe(gleam);
+        expect(useAndLand(f, id).lit).toBe(gleam);
         if (gleam) expect(gap(far), id).toBeLessThan(wasFar - 2.5);
         else expect(gap(far), id).toBe(wasFar);
         expect(gap(beyond), id).toBe(wasBeyond);
       }
     }
-    // The shield blocks for its three seconds either way, and a boss feels it.
-    expect(boss('sword_shield', 'shieldsUp', false)).toBe(0);
-    expect(boss('sword_shield', 'shieldsUp', true)).toBeGreaterThan(20);
+    // What cannot be dragged feels it too.
+    expect(boss('tank_greatsword', 'gravebreaker', true)).toBeGreaterThan(boss('tank_greatsword', 'gravebreaker', false) + 12);
   });
 
-  it('LIFE: Drain gives back twice as much, and Whirlwind heals', () => {
+  it('POWER: Deathless makes his blows three quarters stronger instead of half', () => {
+    /** Heavy Slash's damage under Deathless next to without it, averaged over its variance. */
+    const stronger = (gleam: boolean): number => {
+      const f = fight('tank_greatsword');
+      const swing = (): number => {
+        let total = 0;
+        for (let i = 0; i < 60; i++) {
+          events(f);
+          Object.assign(f.p, { chain: 0, basicReadyAt: 0, x: f.foe.x - 2, y: f.foe.y });
+          basicAttack(f.inst, f.p);
+          const hit = events(f).find((ev) => ev.e === 'dmg');
+          if (hit?.e === 'dmg') total += hit.v / (hit.c ? 1.5 : 1);
+        }
+        return total;
+      };
+      const before = swing();
+      if (gleam) landCombo(f);
+      expect(use(f, 'deathless').lit).toBe(gleam);
+      return swing() / before;
+    };
+    expect(stronger(false)).toBeCloseTo(1.5, 1);
+    expect(stronger(true)).toBeCloseTo(1.75, 1);
+  });
+
+  it('LIFE: Whirlwind heals', () => {
     for (const [weapon, id, plain, lit] of [
-      ['tank_greatsword', 'drain', 0.6, 1.2],
       ['twin_blades', 'whirlwind', 0, 0.2],
     ] as const) {
       for (const gleam of [false, true]) {
@@ -479,20 +519,21 @@ describe('what each Gleam does', () => {
     const [near, , out] = f.others as [Player, Player, Player];
     out.x = f.p.x - PARTY_EFFECT_RADIUS - 1;
     landCombo(f);
-    use(f, 'aegis');
-    const ward = SKILLS.aegis!.gleam!.effects![0] as { pct: number };
+    use(f, 'dawnglide');
+    const ward = SKILLS.dawnglide!.gleam!.effects![0] as { pct: number };
     expect(getStatus(near, 'barrier')!.value).toBeCloseTo(near.maxHp * ward.pct, 5);
     expect(getStatus(out, 'barrier')).toBeUndefined();
     expect(getStatus(f.p, 'barrier')).toBeUndefined();
-    expect(getStatus(f.p, 'aegis')).toBeDefined();
 
+    f.p.x -= 8; // Back from where the glide ended.
     landCombo(f);
     for (const o of f.inst.players) o.hp = 1000;
-    use(f, 'mend');
-    const heal = SKILLS.mend!.gleam!.effects![0] as { pct: number };
+    use(f, 'shieldsUp');
+    const heal = SKILLS.shieldsUp!.gleam!.effects![0] as { pct: number };
     expect(near.hp).toBe(1000 + Math.round(near.maxHp * heal.pct));
     expect(out.hp).toBe(1000);
-    expect(f.p.hp).toBe(1000 + Math.round(f.p.maxHp * 0.18));
+    expect(f.p.hp).toBe(1000);
+    expect(getStatus(f.p, 'shieldsUp')).toBeDefined();
   });
 
   it('SHIELD: Sweeping Strike guards the Dragoon', () => {
@@ -504,13 +545,14 @@ describe('what each Gleam does', () => {
     expect(getStatus(f.p, 'barrier')!.value).toBeCloseTo(f.p.maxHp * 0.12, 5);
   });
 
-  it('DAZZLE: foes Flash strikes, bosses too, hit a tenth more softly', () => {
+  it('DAZZLE: foes Flash blinds, bosses too, hit a tenth more softly', () => {
     for (const kind of ['brute', 'boss'] as const) {
       const f = fight('sword_shield', [{ x: 2.5, kind }]);
       landCombo(f);
       use(f, 'flash');
       const s = getStatus(f.foe, 'dazzled')!;
-      expect(s.expires - f.inst.now, kind).toBeCloseTo(5, 5);
+      expect(s.expires - f.inst.now, kind).toBeCloseTo(6, 5);
+      expect(getStatus(f.foe, 'blinded'), kind).toBeDefined();
       expect(STATUSES.dazzled!.dmgDealt).toBe(-0.1);
     }
   });
@@ -582,16 +624,6 @@ describe('what each Gleam does', () => {
     for (let i = 0; i < 10; i++) f.inst.tick();
     expect(getStatus(f.foe, 'burning')).toBeDefined();
   });
-
-  it('SHIELD’S UP! still bursts for what it blocked', () => {
-    const f = fight('sword_shield');
-    landCombo(f);
-    use(f, 'shieldsUp');
-    applyDamage(f.inst, f.foe, f.p, 5000);
-    const before = f.foe.hp;
-    for (let i = 0; i < 3.2 * 20; i++) f.inst.tick();
-    expect(before - f.foe.hp).toBeGreaterThan(500);
-  });
 });
 
 describe('AI companions', () => {
@@ -613,9 +645,13 @@ describe('AI companions', () => {
     return Infinity;
   }
 
-  it('never sit on a Gleam when a skill is needed now: a hurt Dark Knight Drains, and a spell is broken off', () => {
+  it('never sit on a Gleam when a skill is needed now: a Dark Knight at death’s door is Deathless, and a spell is broken off', () => {
     for (const gleam of [false, true]) {
-      expect(waits('tank_greatsword', 'drain', gleam, (f) => void (f.p.hp = f.p.maxHp * 0.3)), `Drain, ${gleam ? 'gleaming' : 'plain'}`).toBeLessThan(0.3);
+      const dying = (f: Fight): void => {
+        f.p.hp = f.p.maxHp * 0.1;
+        f.foe.autoPotency = f.foe.mob!.autoPotency;
+      };
+      expect(waits('tank_greatsword', 'deathless', gleam, dying), `Deathless, ${gleam ? 'gleaming' : 'plain'}`).toBeLessThan(0.3);
       const bolt = (f: Fight): void => {
         const caster = f.inst.spawnMob('caster', f.foe.x, f.foe.y, 0, 0);
         caster.hp = caster.maxHp = 1e9;

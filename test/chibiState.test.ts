@@ -128,9 +128,9 @@ describe('chibi attacks and skills', () => {
 
   it("plays each weapon skill its hotbar slot's clip, and role skills and items a cast", () => {
     expect(actClip({ k: 'sk', s: 'parry' })).toBe('special');
-    expect(actClip({ k: 'sk', s: 'stalwartCharge' })).toBe('q');
-    expect(actClip({ k: 'sk', s: 'eclipse' })).toBe('e');
-    expect(actClip({ k: 'sk', s: 'drain' })).toBe('r');
+    expect(actClip({ k: 'sk', s: 'gravebreaker' })).toBe('q');
+    expect(actClip({ k: 'sk', s: 'dreadLeap' })).toBe('e');
+    expect(actClip({ k: 'sk', s: 'deathless' })).toBe('r');
     expect(actClip({ k: 'sk', s: 'ruination' })).toBe('ult');
     // Another weapon's skills play the same slots' clips.
     expect(actClip({ k: 'sk', s: 'mendingLight' })).toBe('special');
@@ -236,7 +236,7 @@ describe('chibi clip priority', () => {
       downAt: NOW - 0.1,
       complete: true,
       completeAt: NOW - 0.1,
-      act: { at: NOW - 0.05, k: 'sk', d: 0, s: 'eclipse' },
+      act: { at: NOW - 0.05, k: 'sk', d: 0, s: 'dreadLeap' },
       rolling: true,
       moving: true,
       phase: 1,

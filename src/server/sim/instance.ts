@@ -13,11 +13,11 @@ import type { DutyState, EntitySnap, EntitySpawn, GameEvent, GateInfo, InstanceS
 import { Rng } from '../../shared/rng.js';
 import { updateBot } from '../ai/botAI.js';
 import { generateDungeon, insideRoom, type DungeonPlan, type GatePlan, type RoomPlan } from '../dungeonGen.js';
-import { applyDamage, applyHeal, applyStatus, basicAttack, basicChain, chainStep, clearStatuses, counterBurst, dodge, finishCast, formEnded, getStatus, isStunned, speedOf, useSkill } from './combat.js';
+import { absorbedBy, applyDamage, applyHeal, applyStatus, basicAttack, basicChain, chainStep, clearStatuses, committedTo, dodge, endCast, finishCast, formEnded, getStatus, heldByCast, isStunned, speedOf, spreadAuras, useSkill } from './combat.js';
 import { stepProjectiles } from './projectiles.js';
 import { updateMonster } from './monsterAI.js';
 import { aggroTable, fadeAggro } from './aggro.js';
-import type { Actor, Monster, Player, Projectile, Telegraph } from './types.js';
+import type { Actor, Monster, Player, Projectile, StatusInst, Telegraph } from './types.js';
 
 /**
  * Monsters' routine attacks and the blows they aim at whoever holds their aggro (swings, bolts,
@@ -77,6 +77,9 @@ interface RoomState {
   sealAt: number | null;
   sealed: boolean;
 }
+
+/** How far from where a hero is rooted (a committed wind-up) a client may say they are without being put back: a step or so. */
+const ROOT_SLACK = 0.5;
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 
@@ -344,7 +347,7 @@ export class Instance {
     this.emit({ e: 'death', i: target.id });
     if (target.team === 'party') {
       const p = target as Player;
-      p.cast = null;
+      endCast(p);
       p.attacking = false;
       p.roll = null;
       clearStatuses(this, p);
@@ -463,6 +466,14 @@ export class Instance {
     if (ep !== p.epoch) return;
     if (![x, y, f].every(Number.isFinite)) return;
     const d = dist(p, { x, y });
+    if (committedTo(p)) {
+      // Rooted: they turn, but do not walk. A client that stands still, as it should, may have a last
+      // step on its way from before it knew, which is let go without a word (it can take it once the
+      // skill is done); one that keeps walking is put back.
+      p.facing = f;
+      if (d > ROOT_SLACK) this.forceMove(p, p.x, p.y);
+      return;
+    }
     if (d < 1e-4) {
       p.facing = f;
       return;
@@ -516,6 +527,7 @@ export class Instance {
     for (const p of this.players) this.updateStatuses(p, dotTick);
     for (const m of [...this.monsters.values()]) this.updateStatuses(m, dotTick);
     for (const p of this.players) this.updatePlayer(p, dt);
+    spreadAuras(this);
     for (const m of [...this.monsters.values()]) {
       if (m.engaged && !m.dead) fadeAggro(this, m, dt);
       updateMonster(this, m, dt);
@@ -560,9 +572,12 @@ export class Instance {
 
   private updateStatuses(a: Actor, dotTick: boolean): void {
     if (a.statuses.length === 0) return;
-    const ending = a.statuses.filter((s) => s.expires <= this.now);
-    a.statuses = a.statuses.filter((s) => s.expires > this.now);
-    if (a.team === 'party' && !a.dead) for (const s of ending) if (STATUSES[s.id]?.counter && s.value > 0) counterBurst(this, a as Player, s);
+    // What a wind-up holds ends when it does, not a moment before: a parry must still know what it
+    // kept off when its slash goes off, later this very tick.
+    const held = a.team === 'party' ? heldByCast(a as Player) : [];
+    const over = (s: StatusInst): boolean => s.expires <= this.now && !held.includes(s.id);
+    const ending = a.statuses.filter(over);
+    if (ending.length) a.statuses = a.statuses.filter((s) => !over(s));
     for (const s of ending) if (STATUSES[s.id]?.form) formEnded(this, a, s.id);
     if (a.dead || !dotTick) return;
     for (const s of [...a.statuses]) {
@@ -597,9 +612,9 @@ export class Instance {
     }
 
     if (p.cast) {
-      const moved = dist(p, p.cast) > 0.2;
+      const moved = !committedTo(p) && dist(p, p.cast) > 0.2;
       if (isStunned(p) || (moved && p.cast.end - this.now > SLIDECAST_WINDOW)) {
-        p.cast = null;
+        endCast(p);
         this.emit({ e: 'interrupt', i: p.id });
         this.privateMsg(p, { t: 'skillFail', id: '', reason: 'Interrupted' });
       } else if (this.now >= p.cast.end) {
@@ -788,8 +803,8 @@ export class Instance {
       p.dead = false;
       p.hp = p.maxHp;
       p.mp = p.maxMp;
+      endCast(p);
       clearStatuses(this, p);
-      p.cast = null;
       p.attacking = false;
       p.roll = null;
       p.stamina = p.maxStamina;
@@ -884,7 +899,7 @@ export class Instance {
       if (a.targetId != null) s.t = a.targetId;
       if (a.dead) s.d = 1;
       if (a.statuses.length) {
-        s.s = a.statuses.map((st) => [st.id, Math.round((st.expires - this.now) * 10) / 10, st.stacks]);
+        s.s = a.statuses.map((st) => [st.id, Math.max(0, Math.round((st.expires - this.now) * 10) / 10), st.stacks]);
         const b = a.statuses.reduce((sum, st) => sum + (STATUSES[st.id]?.barrier ? st.value : 0), 0);
         if (b > 0) s.b = Math.round(b);
       }
@@ -932,7 +947,8 @@ export class Instance {
     for (const [id, at] of p.cooldowns) if (at > this.now) cds[id] = r2(at);
     const chain = chainStep(this, p);
     const held = chain > 0 && basicChain(p)?.combo;
-    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), ...(p.gleamUntil > this.now ? { gleam: r2(p.gleamUntil) } : {}), lock: r2(p.lockUntil) };
+    const absorbed = absorbedBy(p);
+    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), ...(p.gleamUntil > this.now ? { gleam: r2(p.gleamUntil) } : {}), ...(absorbed !== null ? { absorbed } : {}), lock: r2(p.lockUntil) };
   }
 
   /** Drops events without sending them (used by headless simulations). */

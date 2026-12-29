@@ -42,9 +42,36 @@ export function formOf(a: Actor): FormDef | null {
   return null;
 }
 
-/** Takes no damage from monsters right now (the Firebeast). */
+/** Takes no damage from monsters right now (the Firebeast, Deathless, Shield's Up!). */
 export function isMonsterImmune(a: Actor): boolean {
   return a.statuses.some((s) => STATUSES[s.id]?.monsterImmune);
+}
+
+/** What the actor's parry has kept off them so far, or null while they are not parrying. */
+export function absorbedBy(a: Actor): number | null {
+  const parry = a.statuses.find((s) => STATUSES[s.id]?.absorb);
+  return parry ? parry.value : null;
+}
+
+/** The chance that a blow or shot this monster aims at a hero misses: 0 unless it is blinded. */
+export function missChance(m: Monster): number {
+  let chance = 0;
+  for (const s of m.statuses) {
+    const def = STATUSES[s.id];
+    if (def?.miss) chance = Math.max(chance, m.kind === 'boss' ? (def.missBoss ?? def.miss) : def.miss);
+  }
+  return chance;
+}
+
+/**
+ * Whether a blow or shot aimed with this chance to miss goes wide of a hero it would have struck,
+ * and if so tells everyone. Each hero a sweep covers has their own luck. A hero nothing can touch
+ * anyway (rolling, immune) is left to say so.
+ */
+export function goesWide(inst: Instance, chance: number, target: Actor): boolean {
+  if (chance <= 0 || isInvulnerable(target) || isMonsterImmune(target) || !inst.rng.chance(chance)) return false;
+  inst.emit({ e: 'fx', k: 'miss', t: target.id });
+  return true;
 }
 
 /**
@@ -78,7 +105,7 @@ export function formEnded(inst: Instance, a: Actor, id: string): void {
   p.gleamUntil = -1;
 }
 
-/** Drops every status at once (a fall, a raise, a wipe), ending any form and any Gleam. */
+/** Drops every status at once (a fall, a raise, a wipe), ending any form, any Gleam and any wind-up's guard. */
 export function clearStatuses(inst: Instance, a: Actor): void {
   const forms = a.statuses.filter((s) => STATUSES[s.id]?.form);
   a.statuses = [];
@@ -105,6 +132,22 @@ export function applyStatus(inst: Instance, target: Actor, id: string, duration:
 export function removeStatus(target: Actor, id: string): void {
   target.statuses = target.statuses.filter((s) => s.id !== id);
 }
+
+/**
+ * Every hero around the bearer of an aura (Shield's Up!) has its status for as long as they stay
+ * close: it is renewed every tick, and gone AURA_LINGER seconds after they step out or it ends. Two
+ * bearers' auras are one and the same status, so they do not add up.
+ */
+export function spreadAuras(inst: Instance): void {
+  for (const p of inst.players) {
+    for (const s of p.statuses) {
+      const aura = STATUSES[s.id]?.aura;
+      if (!aura || p.dead) continue;
+      for (const o of inst.players) if (o !== p && !o.dead && dist(o, p) <= aura.radius) applyStatus(inst, o, aura.status, AURA_LINGER, p.id);
+    }
+  }
+}
+const AURA_LINGER = 0.2;
 
 export function speedOf(a: Actor): number {
   return a.speed * Math.max(0.3, 1 + statSum(a, 'speed'));
@@ -141,38 +184,46 @@ export interface DamageOpts {
   aggro?: number;
 }
 
+/**
+ * Deals damage to an actor and returns what it came to. What stands in its way, in order: a hero no
+ * monster can hurt (the Firebeast, Deathless, Shield's Up!) or whom nothing can touch (a roll, a
+ * leap) takes nothing; then what the target takes more or less of; then a parry keeps its share off
+ * and remembers it; then barriers absorb from what is left.
+ *
+ * A parry still catches the blows on a hero no monster can hurt, so Deathless does not leave its
+ * slash with nothing to give back; but not those that never touch them.
+ */
 export function applyDamage(inst: Instance, src: Actor | null, target: Actor, raw: number, opts: DamageOpts = {}): number {
   if (target.dead) return 0;
-  // The Firebeast shrugs off whatever monsters throw at it: blows, shots, ground mechanics and
-  // damage over time (a tick whose monster has since died has no source, and only monsters hurt
-  // heroes).
-  if (target.team === 'party' && (!src || src.team === 'enemy') && isMonsterImmune(target)) {
+  // Blows, shots, ground mechanics and damage over time (a tick whose monster has since died has no
+  // source, and only monsters hurt heroes).
+  const immune = target.team === 'party' && (!src || src.team === 'enemy') && isMonsterImmune(target);
+  const untouchable = isInvulnerable(target) && !opts.tick;
+  const parry = untouchable ? undefined : target.statuses.find((s) => STATUSES[s.id]?.absorb);
+  if (immune && !parry) {
     inst.emit({ e: 'fx', k: 'immune', t: target.id });
     return 0;
   }
-  if (isInvulnerable(target) && !opts.tick) {
+  if (untouchable) {
     inst.emit({ e: 'fx', k: 'evade', t: target.id });
     return 0;
   }
   let amount = raw * Math.max(0.1, 1 + statSum(target, 'dmgTaken'));
   if (target.team === 'party') amount *= (target as Player).defense;
   amount = Math.max(1, Math.round(amount));
-  // A raised shield takes the whole blow and remembers it, to throw back when it comes down.
-  const shield = target.statuses.find((s) => STATUSES[s.id]?.block);
-  if (shield) {
-    shield.value += amount;
-    inst.emit({ e: 'dmg', s: src?.id ?? 0, t: target.id, v: amount, ab: amount, ...(opts.name ? { n: opts.name } : {}) });
-    if (target.team === 'party') (target as Player).lastHitAt = inst.now;
-    return 0;
-  }
-  // Barriers absorb first.
   let absorbed = 0;
+  if (parry) {
+    const kept = Math.round(amount * (STATUSES[parry.id]?.absorb ?? 0));
+    parry.value += kept;
+    absorbed = immune ? amount : kept;
+  }
+  // Barriers absorb next.
   for (const s of target.statuses) {
+    if (absorbed >= amount) break;
     if (!STATUSES[s.id]?.barrier || s.value <= 0) continue;
     const take = Math.min(s.value, amount - absorbed);
     s.value -= take;
     absorbed += take;
-    if (absorbed >= amount) break;
   }
   target.statuses = target.statuses.filter((s) => !(STATUSES[s.id]?.barrier && s.value <= 0));
   const dealt = amount - absorbed;
@@ -181,7 +232,8 @@ export function applyDamage(inst: Instance, src: Actor | null, target: Actor, ra
 
   if (target.team === 'party') {
     (target as Player).lastHitAt = inst.now;
-    if (opts.avoidable) applyStatus(inst, target, 'vuln', 10, src?.id ?? 0);
+    // A parried blow finds no opening.
+    if (opts.avoidable && !parry) applyStatus(inst, target, 'vuln', 10, src?.id ?? 0);
   }
   if (src && src.team === 'party' && target.team === 'enemy') {
     const p = src as Player;
@@ -352,30 +404,61 @@ export function useSkill(inst: Instance, p: Player, skillId: string, aim: Vec): 
   if (blocked) return blocked === 'lock' ? 'Not ready yet' : blocked;
   const skill = gleamNow(inst, p, plain, aim);
   p.facing = angleTo(p, aim);
-  if (skill.windup > 0) {
-    p.cast = { skillId, aim: { ...aim }, start: inst.now, end: inst.now + skill.windup * hasteMult(p), x: p.x, y: p.y };
-    inst.emit({ e: 'act', i: p.id, k: 'sk', d: Math.round((p.cast.end - p.cast.start) * 100) / 100, s: skillId });
-    return null;
-  }
   // One Gleam, one skill.
   const lit = skill !== plain;
   if (lit) p.gleamUntil = -1;
-  inst.emit({ e: 'act', i: p.id, k: 'sk', s: skillId, ...(lit ? { g: 1 as const } : {}) });
+  const g = lit ? { g: 1 as const } : {};
+  if (skill.windup > 0) {
+    const length = skill.commit ? skill.windup - ON_TIME : skill.windup * hasteMult(p);
+    p.cast = { skillId, aim: { ...aim }, start: inst.now, end: inst.now + length, x: p.x, y: p.y, lit };
+    if (skill.commit) paySkill(inst, p, skill);
+    for (const s of skill.during ?? []) applyStatus(inst, p, s.status, length, p.id);
+    inst.emit({ e: 'act', i: p.id, k: 'sk', d: Math.round(length * 100) / 100, s: skillId, ...g });
+    return null;
+  }
+  inst.emit({ e: 'act', i: p.id, k: 'sk', s: skillId, ...g });
   executeSkill(inst, p, skill, aim);
   return null;
 }
 
-/** Finishes a wind-up. */
+/** The skill the player is winding up, if they are committed to it: they cannot walk or do anything else but roll. */
+export function committedTo(p: Player): SkillDef | null {
+  const skill = p.cast ? skillDef(p.cast.skillId) : null;
+  return skill?.commit ? skill : null;
+}
+
+/** The statuses that last exactly as long as the player's wind-up does: they never run out before it. */
+export function heldByCast(p: Player): string[] {
+  return p.cast ? (skillDef(p.cast.skillId).during ?? []).map((s) => s.status) : [];
+}
+
+/** Ends a wind-up, however it ends, and the statuses that lasted as long as it did. */
+export function endCast(p: Player): void {
+  const held = heldByCast(p);
+  p.cast = null;
+  for (const id of held) removeStatus(p, id);
+}
+
+/** Finishes a wind-up: the skill goes off. */
 export function finishCast(inst: Instance, p: Player): void {
   const cast = p.cast;
   if (!cast) return;
-  p.cast = null;
-  const skill = skillDef(cast.skillId);
+  const plain = skillDef(cast.skillId);
+  const skill = cast.lit ? gleamed(plain) : plain;
+  const aim = skill.liveAim ? p.aim : cast.aim;
+  if (skill.commit) {
+    // Paid for at the press. What the wind-up held (a parry, and what it kept off) is still there as
+    // the skill goes off, and ends with it.
+    releaseSkill(inst, p, skill, aim);
+    endCast(p);
+    return;
+  }
+  endCast(p);
   if (skill.mp > p.mp) {
     inst.privateMsg(p, { t: 'skillFail', id: skill.id, reason: 'Not enough MP' });
     return;
   }
-  executeSkill(inst, p, skill, cast.aim);
+  executeSkill(inst, p, skill, aim);
 }
 
 /** The basic attack chain the player swings: their form's while transformed, else their weapon's. */
@@ -432,7 +515,8 @@ export function dodge(inst: Instance, p: Player, dx: number, dy: number): string
     dx /= len;
     dy /= len;
   }
-  p.cast = null;
+  // A roll breaks out of any wind-up, even one the hero is committed to.
+  endCast(p);
   p.stamina -= ROLL_STAMINA;
   applyStatus(inst, p, 'evasion', ROLL_TIME + 0.08, p.id);
   if (p.botControlled) p.roll = { dx, dy, until: inst.now + ROLL_TIME };
@@ -446,11 +530,8 @@ function emitDash(inst: Instance, p: Player, from: Vec, hue: number, width = 0):
   inst.emit({ e: 'fx', k: 'dash', s: p.id, x: from.x, y: from.y, d: Math.atan2(p.y - from.y, p.x - from.x), l: Math.hypot(p.x - from.x, p.y - from.y), a: width, hue });
 }
 
-/**
- * Pays for a skill and lets it go toward `aim`. Returns whether it dealt damage there and then
- * (projectiles and delayed blasts have yet to land).
- */
-export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
+/** Pays for a skill: its MP, the health it costs and its cooldown. */
+function paySkill(inst: Instance, p: Player, skill: SkillDef): void {
   p.mp -= skill.mp;
   if (skill.hpCost) {
     // Blood for power: the cost never kills.
@@ -461,6 +542,19 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
     }
   }
   if (skill.cooldown > 0) p.cooldowns.set(skill.id, inst.now + skill.cooldown);
+}
+
+/**
+ * Pays for a skill and lets it go toward `aim`. Returns whether it dealt damage there and then
+ * (projectiles and delayed blasts have yet to land).
+ */
+export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
+  paySkill(inst, p, skill);
+  return releaseSkill(inst, p, skill, aim);
+}
+
+/** Lets a skill go toward `aim`, already paid for. */
+function releaseSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
   if (skill.slot !== 'basic') p.lockUntil = inst.now + SKILL_LOCK;
   if (skill.iframes) applyStatus(inst, p, 'evasion', skill.iframes, p.id);
   const dir = angleTo(p, aim);
@@ -579,6 +673,16 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
         if (!m.dead) ignite(inst, p, m);
       }
       break;
+    case 'reprisal': {
+      const back = (absorbedBy(p) ?? 0) * effect.pct;
+      if (back <= 0) break;
+      for (const m of hits) {
+        if (m.dead) continue;
+        dealt.total += applyDamage(inst, p, m, back, { name: skill.name, aggro: skill.aggro });
+        if (!m.dead) ignite(inst, p, m);
+      }
+      break;
+    }
     case 'drain':
       if (dealt.total > 0) {
         applyHeal(inst, p, p, dealt.total * effect.pct, false, skill.name);
@@ -650,6 +754,7 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
       }
       break;
     case 'stun':
+    case 'knockup':
       for (const m of hits) {
         if (m.dead) continue;
         if (m.kind === 'boss') {
@@ -657,7 +762,7 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
           continue;
         }
         if (m.stunImmune) continue;
-        applyStatus(inst, m, 'stun', effect.duration, p.id);
+        applyStatus(inst, m, effect.kind === 'stun' ? 'stun' : 'airborne', effect.duration, p.id);
         inst.interrupt(m, p, false);
       }
       break;
@@ -698,17 +803,4 @@ export function projectileImpact(inst: Instance, p: Player, skill: SkillDef, at:
     inst.emit({ e: 'fx', k: 'impact', x: at.x, y: at.y, r: 0.8, hue: skill.hue });
     applyEffects(inst, p, { ...skill, effects: skill.effects.filter((e) => e.kind !== 'move') }, [target], at, [], at);
   }
-}
-
-/**
- * A blocking status comes down (Shield's Up!): it bursts on every enemy around the bearer for its
- * share of what it blocked, which also builds aggro.
- */
-export function counterBurst(inst: Instance, p: Player, s: StatusInst): void {
-  const def = STATUSES[s.id];
-  if (!def?.counter) return;
-  const radius = def.counterRadius ?? 5;
-  const shape: Shape = { kind: 'circle', x: p.x, y: p.y, radius };
-  inst.emit({ e: 'fx', k: 'burst', x: p.x, y: p.y, r: radius, hue: 48, s: p.id });
-  for (const m of enemiesIn(inst, shape)) applyDamage(inst, p, m, s.value * def.counter, { name: def.name, aggro: 1.5 });
 }
