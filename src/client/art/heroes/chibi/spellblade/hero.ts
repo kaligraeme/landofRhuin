@@ -38,8 +38,8 @@ const TIMING: PerClip<ClipTiming> = {
 /**
  * Frames: side on there is room ahead of her for the rift of her ultimate (its shards run some
  * 255 px out) and Spellblade Rush's spear of light, and behind for the astral blade raised back over
- * her shoulder (152 px); toward and away from the viewer she stands centred, as wide as the arcs of
- * her combo and the ultimate's cleave sweep to either side. All are tall enough for the astral blade
+ * her shoulder and the tail of its great arc (156 px); toward and away from the viewer she stands
+ * centred, as wide as the arcs of her combo and the ultimate's cleave sweep to either side. All are tall enough for the astral blade
  * going over the top (220 px above the ground side on), and deep enough below the ground point for
  * the sparks off her cuts and, toward the viewer, the cleave and its rift running down the screen
  * (101 px). The game crops every frame to what is painted, so the spare room costs nothing there.
@@ -50,9 +50,9 @@ export const SPELLBLADE_HERO: ChibiHero = chibiHero(
   { ...CORE_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 420, h: 296, ax: 156, ay: 224 },
+    side: { w: 424, h: 296, ax: 160, ay: 224 },
     front: { w: 248, h: 274, ax: 124, ay: 168 },
-    back: { w: 292, h: 256, ax: 148, ay: 212 },
+    back: { w: 298, h: 256, ax: 149, ay: 212 },
   },
   2 / 86,
   86,

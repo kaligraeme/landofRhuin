@@ -21,11 +21,12 @@
  *   ult     14  (4 wind-up, stretched over the server's half second) Astral Cleave: the sword
  *               raised high on her right while the wand, raised ahead of her face, pours light over
  *               her head into it and a colossal astral blade, half as long again as she is tall,
- *               grows from its point; then both hands on the hilt, a cleave over the top and down
- *               in a deep lunge, its great starlit arc filling the frame, the astral blade slammed
- *               along the floor and a rift of light running on from it the way she faces, crystal
- *               shards bursting up along it (level side on, straight down or up the screen toward
- *               or away from the viewer), where the server's long blade of force lands
+ *               grows from its point; then a cleave over the top, clear of her face, both hands
+ *               closing on the hilt as it comes down in a deep lunge, its great starlit arc
+ *               filling the frame, the astral blade slammed along the floor and a rift of light
+ *               running on from it the way she faces, crystal shards bursting up along it (level
+ *               side on, straight down or up the screen toward or away from the viewer), where the
+ *               server's long blade of force lands
  *   cast     8  (2 wind-up) role skills (Arcane Blink, Mana Font) and the Elixir: the wand twirled
  *               in a short arc of light, then flung up high ahead of her in a flourish, her back
  *               arched and the sword hand swept open behind her; a quick spell circle under her
@@ -548,10 +549,16 @@ const ribbons =
     const w = rig.weapon;
     const A = x.proj(w.o);
     const B = x.proj(x.tip);
+    // As the spear of light does, they show shorter where she thrusts toward or away from the viewer,
+    // and turn down the screen or up it with it.
+    const seen = Math.hypot(...x.cam.vec(w.u));
+    const L = len * clamp(seen, 0.6, 1);
+    const own = Math.min(1, seen / 0.6);
     const dl = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
-    const d: Vec = [(B[0] - A[0]) / dl, (B[1] - A[1]) / dl];
-    // As the spear of light does, it shows shorter where she thrusts toward or away from the viewer.
-    const L = len * clamp(Math.hypot(...x.cam.vec(w.u)), 0.6, 1);
+    const dx = ((B[0] - A[0]) / dl) * own;
+    const dy = ((B[1] - A[1]) / dl) * own + (x.cam.view === 'back' ? -1 : 1) * (1 - own);
+    const l = Math.hypot(dx, dy) || 1;
+    const d: Vec = [dx / l, dy / l];
     for (const [strand, col] of [[0, aura.edge], [1, aura.core]] as const) {
       let prev: Vec | null = null;
       for (let i = 0; i <= 60; i++) {
@@ -572,11 +579,12 @@ const ribbons =
   };
 
 /**
- * The dash: low and long, the point thrust level ahead in her right hand, angled a little out to
- * her right so that toward and away from the viewer it shows beside her rather than pointing
- * straight at him; the wand flung back behind her.
+ * The dash: low and long, the point thrust ahead in her right hand, a touch above level so that side
+ * on, where the camera looks down on her, it and the spear of light run level on screen as the floor's
+ * own lance does; angled a little out to her right so that toward and away from the viewer it shows
+ * beside her rather than pointing straight at him; the wand flung back behind her.
  */
-const DASH: ChibiPose = pose(S, { x: 13, y: 7, lean: 40, twist: -26, head: -24, look: 4, handF: [19, 8, 7], weapon: 88, roll: -14, yaw: 5, big: 1.28, handB: [-11, 9, 12], weaponB: 235, rollB: 14, yawB: 0, face: 'shout', wind: 1.4, lift: 0.1 });
+const DASH: ChibiPose = pose(S, { x: 13, y: 7, lean: 40, twist: -26, head: -24, look: 4, handF: [19, 8, 7], weapon: 80, roll: -14, yaw: 5, big: 1.28, handB: [-11, 9, 12], weaponB: 235, rollB: 14, yawB: 0, face: 'shout', wind: 1.4, lift: 0.1 });
 
 /** A frame of the dash: a slim spear of light driven `len` pixels out from the point (`k` 0 as it bursts out, 1 gone), ribbons wound round it, the wake behind her. */
 const thrust = (over: Partial<ChibiPose>, k: number, len: number, spin: number, wake: number): ChibiPose =>
@@ -594,7 +602,7 @@ const rush: ChibiPose[] = [
   // The skid: thrown back, the lead leg braced out well ahead with its heel dug in, both knees
   // bent, the coat flung forward, the sword trailing low behind her on her right; the spear of
   // light goes on without her and dies.
-  pose(S, { x: 9, y: 12, lean: -16, twist: 14, head: 0, look: -8, footF: [29, 0, 5.6], footB: [-1, 0, 4.8], handF: [-5, 12, 13], weapon: -146, roll: -36, yaw: -36, big: 1.12, handB: [10, 7, 7], weaponB: 120, rollB: 0, yawB: 40, face: 'grit', wind: -0.7, lift: 0.5, sway: 0.5, phase: 0.85, fx: { rune: 0.7, aura: 0.5, dust: 1.2, speed: 0.4, pierce: { k: 0.62, len: 100, width: 40, rings: 1, from: [44, 34, 4], dir: [1, 0, 0.1] }, extra: both(deepen, skid(1.2), dash(0.35)) } }),
+  pose(S, { x: 9, y: 12, lean: -16, twist: 14, head: 0, look: -8, footF: [29, 0, 5.6], footB: [-1, 0, 4.8], handF: [-5, 12, 13], weapon: -146, roll: -36, yaw: -36, big: 1.12, handB: [10, 7, 7], weaponB: 120, rollB: 0, yawB: 40, face: 'grit', wind: -0.7, lift: 0.5, sway: 0.5, phase: 0.85, fx: { rune: 0.7, aura: 0.5, dust: 1.2, speed: 0.4, pierce: { k: 0.62, len: 100, width: 40, rings: 1, from: [44, 34, 4], dir: [1, 0.12, 0.1] }, extra: both(deepen, skid(1.2), dash(0.35)) } }),
   pose(S, { x: 8, y: 8, lean: 2, twist: 4, head: 1, footF: [20, 0, 5], footB: [-5, 0, 4.6], handF: [6, 12, 10], weapon: 100, roll: 10, yaw: 10, handB: [6, 10, 7], weaponB: 105, rollB: -10, yawB: 45, face: 'stern', wind: 0.15, lift: 0.3, phase: 1, fx: { rune: 0.3, dust: 0.5, extra: skid(0.5) } }),
   settle(pose(S, { x: 3, y: 5, lean: 10 }), 0.8, { phase: 1.1 }),
 ];
@@ -675,8 +683,9 @@ const astralCleave: ChibiPose[] = [
   pose(RAISE, { phase: 0.1, fx: { rune: 1, runeB: 1, aura: 0.6, dust: 0.3, extra: both(pour(1, 0.9), astral(0.3, 0.8), beacon(0.7)) } }),
   pose(RAISE, { y: 5.5, lean: -16, weapon: -32, head: -4, big: 1.22, phase: 0.2, lift: 0.35, fx: { rune: 1.2, runeB: 1.2, aura: 0.8, dust: 0.5, extra: both(pour(2, 0.9), astral(0.66, 0.9), beacon(0.9)) } }),
   pose(RAISE, { x: -6, y: 7, lean: -20, twist: 6, head: -4, handF: [-11, -10, 12.5], weapon: -40, big: 1.3, weaponB: 0, phase: 0.3, lift: 0.45, face: 'shout', fx: { rune: 1.4, runeB: 1.2, aura: 1, dust: 0.8, extra: both(pour(3, 0.7), astral(1, 1), beacon(1)) } }),
-  // The cleave: over the top and down through the front of her, both hands on the hilt...
-  pose(CLEAVE, { x: 6, y: 5, lean: 14, twist: 0, head: 0, footF: [24, -6, 5.4], footB: [-14, 0, 5], handF: [9, -13, 6], weapon: 44, roll: -10, yaw: 0, wind: 0.9, phase: 0.4, fx: { rune: 1.4, aura: 1, extra: both(greatArc(false, 1), astral(1, 1)) } }),
+  // The cleave: over the top, the sword held up beside her head so that neither the blade nor its
+  // light lies over her face, the wand hand coming down to meet it on the hilt...
+  pose(CLEAVE, { x: 6, y: 5, lean: 14, twist: 0, head: 0, footF: [24, -6, 5.4], footB: [-14, 0, 5], handF: [-3, -14, 13], handB: [11, 4, 9], weapon: 44, roll: 6, yaw: 0, weaponB: 60, rollB: 20, wind: 0.9, phase: 0.4, fx: { rune: 1.4, aura: 1, extra: both(greatArc(false, 1), astral(1, 1)) } }),
   // ...and slammed along the floor ahead: the floor bursts open along it and the rift runs on.
   pose(CLEAVE, { phase: 0.5, fx: { rune: 1.4, aura: 0.9, impact: 2, dust: 1.4, extra: both(greatArc(true, 0.95), slam(124, 1), rift(0.3, 1, 0.55)) } }),
   pose(CLEAVE, { y: 14.5, lean: 35, big: 1.3, phase: 0.6, wind: 1.1, lift: 0.2, face: 'grit', fx: { rune: 1.2, aura: 0.7, dust: 1, shock: 0.3, extra: both(greatArc(true, 0.5), rift(0.75, 1, 1), slam(122, 0.7)) } }),
