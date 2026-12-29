@@ -471,4 +471,4 @@ const GUARDIAN: ChibiDesign = {
   aura: { core: hex('#ffbe3a'), edge: hex('#e8962c'), hot: hex('#ffffff') },
 };
 
-export { GUARDIAN, KITE, KITE_SHAPE };
+export { GUARDIAN, KITE_SHAPE };
