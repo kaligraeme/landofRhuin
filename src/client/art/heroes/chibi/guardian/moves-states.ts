@@ -1,10 +1,6 @@
 /**
  * The Guardian's states, in the chibi pose format (rig.ts, ChibiPose).
  *
- *   special  6  (1 wind-up) Aegis, her special: the shield swung up square before her chest and
- *               set, braced low behind it, peeking over its rim, the sword pulled back low; a gold
- *               glint runs down its face as it blazes, and the last frame eases back up toward the
- *               battle stance for the hand-off
  *   hurt     3  a flinch: knocked back, head snapped back, eyes squeezed shut, the shield arm
  *               flung wide, the cape flicked forward
  *   kneel    4  (loop) low health: down on her right knee behind the shield, its point planted on
@@ -15,108 +11,21 @@
  *   victory  8  (hold) the sword wheeled round and raised upright beside her head with a glint,
  *               the shield on her arm with its face out, a smile
  *
- * The effects these clips paint for themselves (the glint over the shield, the sweat, the glint at
- * the sword's point, the dust of her fall) are `fx.extra` painters defined beside them. The guard's
- * wind-up comes up from the battle stance, and the flinch ends most of the way back into it.
+ * The effects these clips paint for themselves (the sweat, the glint at the sword's point, the dust
+ * of her fall) are `fx.extra` painters defined beside them. The flinch ends most of the way back
+ * into the battle stance.
  */
 import type { RGB } from '../../paint.js';
 import { DUST, DUST_DARK } from '../fx.js';
-import { add3, type ChibiPose, type FxContext, lerp3, type P2, pose, solveRig, wave } from '../rig.js';
-import { GUARDIAN, KITE } from './design.js';
-import { AT_EASE, fromReady, READY, SHIELD_RAISED, settle } from './moves-core.js';
+import { type ChibiPose, type FxContext, lerp3, type P2, pose, solveRig, wave } from '../rig.js';
+import { GUARDIAN } from './design.js';
+import { AT_EASE, fromReady, READY, settle } from './moves-core.js';
 
 const S = READY;
 const BUILD = GUARDIAN.build;
 const GRIP2 = GUARDIAN.weapon.grip2;
 const WHITE: RGB = [255, 255, 255];
 const PALE_GOLD: RGB = [255, 240, 190];
-const GLINT_GOLD: RGB = [255, 210, 90];
-
-// ── Aegis ────────────────────────────────────────────────────────────────────────────────────
-
-/** Is a point of the shield's plane inside its outline? */
-function onShield(u: number, v: number): boolean {
-  let hit = false;
-  for (let i = 0, j = KITE.length - 1; i < KITE.length; j = i++) {
-    const a = KITE[j] as readonly [number, number];
-    const b = KITE[i] as readonly [number, number];
-    if (a[1] > v !== b[1] > v && u < a[0] + ((v - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) hit = !hit;
-  }
-  return hit;
-}
-
-/**
- * The points of the shield's face a glint is laid over, [u, v] in its plane a pixel apart: found
- * once, so a frame only projects the ones the band crosses.
- */
-const FACE_PTS: (readonly [number, number])[] = [];
-for (let u = -32; u <= 17; u += 1) for (let v = -13; v <= 13; v += 1) if (onShield(u, v)) FACE_PTS.push([u, v]);
-
-/**
- * A glint sweeping down the shield's face: a slanting band of white light with a gold fringe,
- * `k` how far down the face it has run (0 at its top, 1 past its point), `a` its strength. Each
- * point of the face lights a 2 by 2 block, so the band is solid at any angle the shield is seen
- * at. Painted only where the face is turned toward the viewer.
- */
-const shieldGlint =
-  (k: number, a = 1) =>
-  ({ c, cam, rig, proj }: FxContext): void => {
-    const g = rig.offhand;
-    if (cam.facing(g.n) < 0.15) return;
-    // The band runs across the face on a slant (u + 0.55 v constant), from above its top to below its point.
-    const s = 22 - k * 58;
-    for (const [u, v] of FACE_PTS) {
-      const d = u + v * 0.55 - s;
-      if (Math.abs(d) > 4) continue;
-      const p = proj(add3(add3(add3(g.o, g.u, u), g.v, v), g.n, 3.6));
-      const core = Math.abs(d) < 1.6;
-      const col = core ? WHITE : GLINT_GOLD;
-      const al = a * (core ? 0.9 : 0.6);
-      c.glow(p[0], p[1], col, al);
-      c.glow(p[0] + 1, p[1], col, al);
-      c.glow(p[0], p[1] + 1, col, al);
-      c.glow(p[0] + 1, p[1] + 1, col, al);
-    }
-  };
-
-/**
- * Raised and set: braced low behind the shield, which stands square before her chest and the
- * lower half of her face (she peeks over its rim), its face turned toward the viewer side on; the
- * sword drawn back low behind it, out of its way.
- */
-const AEGIS: ChibiPose = pose(S, {
-  x: -1,
-  y: 6.5,
-  lean: 6,
-  twist: -2,
-  head: 5,
-  look: 0,
-  footF: [11, 0, 6.5],
-  footB: [-11, 0, 6],
-  handF: [-3, 13, 10],
-  weapon: -112,
-  roll: 10,
-  yaw: -20,
-  ...SHIELD_RAISED,
-  handB: [2, 10, 4],
-  yawB: 0,
-  rollB: 10,
-  face: 'grit',
-  wind: 0.3,
-});
-
-const guard: ChibiPose[] = [
-  // Wind-up (a blink): the shield swung up out of the stance.
-  fromReady(pose(AEGIS, { y: 5, lean: 7, face: 'grit', fx: { runeB: 0.15 } }), 0.6),
-  // Set: it locks into place, she drops into her brace, the cape flung out and dust kicked up.
-  pose(AEGIS, { wind: 0.6, lift: 0.3, flare: 0.25, phase: 0.2, fx: { runeB: 0.35, aura: 0.35, dust: 0.8 } }),
-  // Braced, a glint of white and gold running down the shield's face as the light settles on it.
-  pose(AEGIS, { y: 6.8, lean: 6.5, phase: 0.35, wind: 0.4, lift: 0.1, fx: { runeB: 0.4, aura: 0.3, extra: shieldGlint(0.18) } }),
-  pose(AEGIS, { y: 6.8, lean: 6.5, phase: 0.5, wind: 0.35, face: 'stern', fx: { runeB: 0.35, aura: 0.2, extra: shieldGlint(0.52) } }),
-  pose(AEGIS, { phase: 0.65, wind: 0.3, face: 'stern', fx: { runeB: 0.3, aura: 0.1, extra: shieldGlint(0.88, 0.8) } }),
-  // Held, easing up toward the battle stance, which takes over when the guard ends.
-  settle(AEGIS, 0.7, { phase: 0.8, wind: 0.26, face: 'stern', fx: { runeB: 0.2 } }),
-];
 
 // ── Hurt ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -360,5 +269,5 @@ const victory: ChibiPose[] = [
   pose(PROUD, { phase: 1, fx: { rune: 0.2 } }),
 ];
 
-/** The state clips' poses, by clip (Aegis is her special, so the guard plays as `special`). */
-export const STATE_MOVES = { special: guard, hurt, kneel, ko, victory };
+/** The state clips' poses, by clip. */
+export const STATE_MOVES = { hurt, kneel, ko, victory };

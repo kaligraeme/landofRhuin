@@ -37,13 +37,6 @@ export const SHIELD_UP: Partial<ChibiPose> = { handB: [6, 16, 14], elbowB: [0.5,
 export const SHIELD_CARRY: Partial<ChibiPose> = { handB: [2, 16, 10], elbowB: [0.5, -0.2, 0.4], yawB: -40, rollB: -10, weaponB: 0 };
 
 /**
- * The shield raised square before her chest and the lower half of her face, its face still turned
- * toward the viewer side on, its rim at her nose front on: she peeks over it (a block, Aegis,
- * Shield's Up!).
- */
-export const SHIELD_RAISED: Partial<ChibiPose> = { handB: [4, 6, 0], elbowB: [0.5, -0.2, 0.4], yawB: -10, rollB: 0, weaponB: 0 };
-
-/**
  * The battle stance, and the guard the skill and state clips build their poses from: low and
  * wide behind the shield, the sword cocked high over her right shoulder, ready to cut down over
  * the shield's rim, its blade standing clear against the sky in every view.
