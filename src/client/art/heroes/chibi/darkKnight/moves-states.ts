@@ -27,54 +27,6 @@ const WHITE: RGB = [255, 255, 255];
 const SPARK: RGB = [255, 176, 84];
 const SPARK_HOT: RGB = [255, 240, 190];
 
-// ── Guard ────────────────────────────────────────────────────────────────────────────────────
-
-/** The blade held up across his body like a shield, the left hand braced against its flat. */
-const BRACE: ChibiPose = pose(S, { x: -1, y: 11, lean: 8, twist: 0, head: 8, look: 0, footF: [13, 0, 7.5], footB: [-12, 0, 7], handF: [10, 12, 5], handB: [15, -5, 11], weapon: 90, roll: 35, yaw: -74, face: 'grit', wind: 0.3 });
-
-/**
- * A parried blow, where it struck the flat about half way up the blade (where the clang flashes):
- * `k` 0 is the instant of the blow (a white flash inside a tight bright ring), 1 a moment later (a
- * shower of sparks thrown off the blade, falling as they fly).
- */
-const parried =
-  (k: number) =>
-  ({ c, rig, tip, proj, hash }: FxContext): void => {
-    const [x, y] = proj(lerp3(rig.weapon.o, tip, 0.52));
-    if (k === 0) {
-      for (let i = 0; i < 56; i++) {
-        const th = (i / 56) * Math.PI * 2;
-        c.glow(x + Math.cos(th) * 8, y + Math.sin(th) * 6, WHITE, 0.9);
-        c.glow(x + Math.cos(th) * 9, y + Math.sin(th) * 7, SPARK, 0.5);
-      }
-      for (let dy = -4; dy <= 4; dy++) for (let dx = -5; dx <= 5; dx++) if (dx * dx + dy * dy * 1.6 <= 25) c.glow(x + dx, y + dy, WHITE, 0.45);
-      return;
-    }
-    for (let i = 0; i < 11; i++) {
-      const th = (i / 11) * Math.PI * 2 + hash(i, 71) * 0.5;
-      const d = 9 + hash(i, 72) * 13;
-      const fall = 2 + (d * d) / 60;
-      const sx = Math.round(x + Math.cos(th) * d);
-      const sy = Math.round(y + Math.sin(th) * d * 0.8 + fall);
-      // A hot two-pixel head and a short trail back toward the blade.
-      c.glow(sx, sy, WHITE, 1);
-      c.glow(sx + 1, sy, SPARK_HOT, 1);
-      for (let t = 1; t <= 3; t++) c.glow(sx - Math.cos(th) * t, sy - (Math.sin(th) * 0.8 + 0.35) * t, SPARK, 0.95 - t * 0.2);
-    }
-  };
-
-const guard: ChibiPose[] = [
-  // Wind-up (a blink): the blade whipped up from the battle stance, still below his chin.
-  pose(BRACE, { y: 7, lean: 10, handF: [9, 15, 6], handB: [10, 10, 10], weapon: 74, roll: 22, yaw: -60, fx: { rune: 0.5 } }),
-  // The blow lands on the flat: a clang.
-  pose(BRACE, { lean: 5, wind: 0.6, lift: 0.15, phase: 0.2, fx: { clang: 1, rune: 1, extra: parried(0) } }),
-  // Driven back a step, boots skidding.
-  pose(BRACE, { x: -3, y: 12, lean: 4, head: 6, wind: 0.45, phase: 0.4, fx: { dust: 0.8, rune: 0.6, extra: parried(1) } }),
-  // Holding firm.
-  pose(BRACE, { x: -3, y: 11.5, lean: 7, phase: 0.6, wind: 0.35, face: 'stern', fx: { rune: 0.4 } }),
-  pose(BRACE, { x: -3, y: 11, lean: 7, phase: 0.8, wind: 0.3, face: 'stern', fx: { rune: 0.4 } }),
-];
-
 // ── Hurt ─────────────────────────────────────────────────────────────────────────────────────
 
 const hurt: ChibiPose[] = [
@@ -298,4 +250,4 @@ const victory: ChibiPose[] = [
 ];
 
 /** The state clips' poses, by clip (Parry is his special, so the guard plays as `special`). */
-export const STATE_MOVES = { special: guard, hurt, kneel, ko, victory };
+export const STATE_MOVES = { hurt, kneel, ko, victory };
