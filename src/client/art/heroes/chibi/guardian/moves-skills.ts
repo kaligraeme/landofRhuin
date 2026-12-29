@@ -56,9 +56,14 @@ export const both =
 
 /** Is a pixel on the head (within its circle on screen)? Effects over the figure keep off her face. */
 export const onHead = (x: FxContext, px: number, py: number): boolean => {
-  const h = x.proj(x.rig.head.o);
-  return Math.hypot(px - h[0], py - h[1] + 1) < 12;
+  if (head?.x !== x) head = { x, at: x.proj(x.rig.head.o) };
+  const dx = px - head.at[0];
+  const dy = py - head.at[1] + 1;
+  return dx * dx + dy * dy < 144;
 };
+
+/** Where the head is on screen in the frame being painted (asked for at every pixel of light over her, so worked out once a frame). */
+let head: { x: FxContext; at: Vec } | null = null;
 
 /**
  * A beam of light on screen from `P` to `Q`, `w0` wide at its start and `w1` at its end: white-hot
@@ -98,13 +103,15 @@ function flare(x: FxContext, P: Vec, rx: number, ry: number, k: number, under = 
   if (rx < 2 || ry < 2 || k <= 0) return;
   // As it fades its white goes to gold, not to grey.
   const hot = mixc(aura.hot, aura.core, clamp(1 - k, 0, 0.8));
+  const warm = mixc(hot, aura.core, 0.45);
   for (let py = Math.ceil(P[1] - ry); py <= P[1] + ry; py++) {
     const v = Math.pow(Math.abs(py + 0.5 - P[1]) / ry, 0.42);
     for (let px = Math.ceil(P[0] - rx); px <= P[0] + rx; px++) {
       const q = v + Math.pow(Math.abs(px + 0.5 - P[0]) / rx, 0.42);
       if (q > 1.06 || (!under && onHead(x, px, py))) continue;
-      const [col, a]: [RGB, number] = q < 0.82 ? [hot, 1] : q < 0.92 ? [mixc(hot, aura.core, 0.45), 0.92] : [aura.core, 0.6];
-      c.glow(px, py, col, a * k, under);
+      if (q < 0.82) c.glow(px, py, hot, k, under);
+      else if (q < 0.92) c.glow(px, py, warm, 0.92 * k, under);
+      else c.glow(px, py, aura.core, 0.6 * k, under);
     }
   }
 }
@@ -337,20 +344,22 @@ const cast: ChibiPose[] = [
 const BREAK = 163;
 
 /**
- * Paints light lying flat on the floor round a point `g`, out to `R` pixels: `at` gives the colour
- * and strength of each spot from its distance out and its bearing on the floor (radians, 0 toward
- * the right of the screen and a quarter turn toward the viewer). Under the figure.
+ * Paints light lying flat on the floor round a point `g`, out to `R` pixels: `at` lights each spot
+ * (through `lay`, a colour and its strength) from its distance out and where it lies, `dx` toward
+ * the right of the screen and `dz` toward the viewer. Under the figure.
  */
-function onFloor(x: FxContext, g: V3, R: number, at: (r: number, th: number, px: number, py: number) => readonly [RGB, number] | null): void {
+function onFloor(x: FxContext, g: V3, R: number, at: (lay: (col: RGB, a: number) => void, r: number, dx: number, dz: number) => void): void {
   const [cx, cy] = x.proj(g);
   const ry = R * DEPTH;
-  for (let py = Math.ceil(cy - ry - 0.5); py <= cy + ry; py++) {
+  let px = 0;
+  let py = 0;
+  const lay = (col: RGB, a: number): void => x.c.glow(px, py, col, a, true);
+  for (py = Math.ceil(cy - ry - 0.5); py <= cy + ry; py++) {
     const dz = (py + 0.5 - cy) / DEPTH;
     const half = Math.sqrt(Math.max(0, R * R - dz * dz));
-    for (let px = Math.ceil(cx - half - 0.5); px <= cx + half; px++) {
+    for (px = Math.ceil(cx - half - 0.5); px <= cx + half; px++) {
       const dx = px + 0.5 - cx;
-      const lit = at(Math.hypot(dx, dz), Math.atan2(dz, dx), px, py);
-      if (lit) x.c.glow(px, py, lit[0], lit[1], true);
+      at(lay, Math.sqrt(dx * dx + dz * dz), dx, dz);
     }
   }
 }
@@ -393,14 +402,19 @@ const daybreak =
     // As it fades its white goes to gold, not to grey.
     const cool = clamp(k * 1.7 - 0.8, 0, 0.9);
     const hot = mixc(aura.hot, aura.core, cool);
-    onFloor(x, g, R + 6, (r, th) => {
+    const sky = mixc(SKY, aura.core, cool);
+    const warm = mixc(hot, aura.core, 0.5);
+    onFloor(x, g, R + 6, (lay, r, dx, dz) => {
       const d = R - r;
-      if (d < 0) return d < -2.5 ? [mixc(SKY, aura.core, cool), 0.55 * fade] : null;
-      if (d < 7) return [hot, fade];
-      if (d < 13) return [mixc(hot, aura.core, 0.5), 0.95 * fade];
-      // Inside the front the gold cools inward, and broad rays of it lie along the floor.
-      const beam = Math.cos(th * 9 + 0.4) > 0.25 ? 0.34 : 0.12;
-      return [aura.core, Math.max(0.85 * (1 - (d - 13) / wide), beam) * fade];
+      if (d < 0) {
+        if (d < -2.5) lay(sky, 0.55 * fade);
+      } else if (d < 7) lay(hot, fade);
+      else if (d < 13) lay(warm, 0.95 * fade);
+      else {
+        // Inside the front the gold cools inward, and broad rays of it lie along the floor.
+        const gold = 0.85 * (1 - (d - 13) / wide);
+        lay(aura.core, (gold > 0.34 ? gold : Math.max(gold, Math.cos(Math.atan2(dz, dx) * 9 + 0.4) > 0.25 ? 0.34 : 0.12)) * fade);
+      }
     });
     // The fissures, from the blade's foot.
     const foot: V3 = [x.tip[0], 0, x.tip[2]];
@@ -470,7 +484,7 @@ const dawnbreak: ChibiPose[] = [
 // ── Flash ────────────────────────────────────────────────────────────────────────────────────
 
 /** How far from the sword's point Flash's halo opens, in pixels (what it blinds reaches far past the frame: 8 tiles, 328 px). */
-const HALO_R = 96;
+const HALO_R = 90;
 
 /**
  * The blinding light at the sword's point (`k` from 0, just burst, to 1, spent): one great flare,
@@ -489,15 +503,19 @@ const blinding =
     // Her own glare: the air inside the halo, every other pixel, brightest at its heart.
     const R = 26 + (HALO_R - 26) * Math.pow(k, 0.6);
     const reach = R + 5;
+    const w = 5 + 6 * (1 - k);
+    const sky = mixc(SKY, aura.core, cool);
+    const warm = mixc(hot, aura.core, 0.5);
     for (let py = Math.ceil(P[1] - reach); py <= P[1] + reach; py++) {
       for (let px = Math.ceil(P[0] - reach); px <= P[0] + reach; px++) {
-        const d = R - Math.hypot(px + 0.5 - P[0], py + 0.5 - P[1]);
+        const dx = px + 0.5 - P[0];
+        const dy = py + 0.5 - P[1];
+        const d = R - Math.sqrt(dx * dx + dy * dy);
         if (d < -4.5) continue;
-        const w = 5 + 6 * (1 - k);
         if (d < 0) {
-          if (d < -1.5) c.glow(px, py, mixc(SKY, aura.core, cool), 0.6 * fade, true);
+          if (d < -1.5) c.glow(px, py, sky, 0.6 * fade, true);
         } else if (d < w * 0.55) c.glow(px, py, hot, fade, true);
-        else if (d < w) c.glow(px, py, mixc(hot, aura.core, 0.5), 0.9 * fade, true);
+        else if (d < w) c.glow(px, py, warm, 0.9 * fade, true);
         else if (d < w * 2.6) c.glow(px, py, aura.core, 0.7 * fade * (1 - (d - w) / (w * 1.9)), true);
         else if ((px + py) % 2 === 0) c.glow(px, py, aura.core, 0.3 * fade * (1 - k), true);
       }
@@ -510,13 +528,16 @@ const blinding =
       const u: Vec = [Math.cos(th), Math.sin(th)];
       const wide = (i % 2 ? 6 : 11) * (1 - 0.35 * k);
       const room = Math.min((u[0] > 0 ? c.w - 4 - P[0] : P[0] - 4) / Math.max(1e-3, Math.abs(u[0])), (u[1] > 0 ? c.h - 4 - P[1] : P[1] - 4) / Math.max(1e-3, Math.abs(u[1])));
-      const far = Math.min(room, (i % 2 ? 122 : 184) * (0.88 + 0.24 * hash(i, 212)) * (0.74 + 0.26 * Math.min(1, k * 4)));
+      const free = (i % 2 ? 122 : 184) * (0.88 + 0.24 * hash(i, 212)) * (0.74 + 0.26 * Math.min(1, k * 4));
+      const far = Math.min(room, free);
+      // One the frame stops short dies sooner, so none gather along its edge.
+      const left = fade * clamp(1 - k * 2.2 * (1 - far / free), 0, 1);
       const near = (far - 16) * Math.pow(k, 1.2) - 26 * (1 - k);
-      needle(x, [P[0] + u[0] * near, P[1] + u[1] * near], [P[0] + u[0] * far, P[1] + u[1] * far], wide, fade, cool);
+      needle(x, [P[0] + u[0] * near, P[1] + u[1] * near], [P[0] + u[0] * far, P[1] + u[1] * far], wide, left, cool);
     }
     // The flare itself, over her sword and never on her face; a smaller one turned between its points.
     const big = Math.pow(1 - k, 0.8);
-    flare(x, P, 150 * big, 92 * big, Math.min(1, fade * 1.2));
+    flare(x, P, 150 * big, Math.min(92, P[1] - 4) * big, Math.min(1, fade * 1.2));
     for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) ray(x, P, [P[0] + sx * 44 * big, P[1] + sy * 44 * big], 9 * big, 0.8, Math.min(1, fade * 1.3), false);
   };
 
@@ -569,8 +590,9 @@ function ribbon(x: FxContext, pts: readonly V3[], twist: (t: number) => number, 
       const t = i / n;
       const fade = k * a * (1 - 0.7 * t);
       const under = i < n * 0.1 || x.behind(pts[i] as V3);
+      const tint = col(t);
       scanPoly([a0, b0, b1, a1], c.w, c.h, (px, py) => {
-        if (under || !onHead(x, px, py)) c.glow(px, py, col(t), !under && c.opaque(px, py) ? fade * 0.35 : fade, under);
+        if (under || !onHead(x, px, py)) c.glow(px, py, tint, !under && c.opaque(px, py) ? fade * 0.35 : fade, under);
       });
     }
   };
@@ -584,15 +606,16 @@ const wake =
   (x) => {
     const { cam, rig, aura } = x;
     const g: V3 = [rig.pelvis.o[0], 0, 0];
-    onFloor(x, g, len, (r, th) => {
-      const h = cam.local([Math.cos(th) * r, 0, Math.sin(th) * r]);
+    onFloor(x, g, len, (lay, _r, dx, dz) => {
+      const h = cam.local([dx, 0, dz]);
       const f = h[0] - 10;
-      if (f > 14) return null;
+      if (f > 14) return;
       const back = clamp(-f / (len - 12), 0, 1);
       const half = f > 0 ? 17 * Math.sqrt(Math.max(0, 1 - (f / 14) ** 2)) : 17 * Math.pow(1 - back, 0.7);
       const d = Math.abs(h[2]) / Math.max(0.5, half);
-      if (d > 1) return null;
-      return d < 0.4 * (1 - back * 2.2) ? [aura.hot, 0.85 * k * (1 - back)] : [aura.core, 0.7 * k * (1 - back) * (1.15 - d * 0.6)];
+      if (d > 1) return;
+      if (d < 0.4 * (1 - back * 2.2)) lay(aura.hot, 0.85 * k * (1 - back));
+      else lay(aura.core, 0.7 * k * (1 - back) * (1.15 - d * 0.6));
     });
   };
 
@@ -614,9 +637,10 @@ const gliding =
     const { cam, rig } = x;
     const side = cam.view === 'side';
     const neck = rig.neck;
-    const n = 40;
+    const n = 28;
     const path = (at: (t: number) => V3): V3[] => Array.from({ length: n + 1 }, (_, i) => at(i / n));
-    wake(k, len * 0.8)(x);
+    // End on the wake would be a hard wedge of light, so it is dimmer there.
+    wake(side ? k : k * 0.5, len * (side ? 0.8 : 0.6))(x);
     // Each pair of ribbons: how long, how far out and up they end seen from the front (or down, from
     // behind), how wide and how far along their wave they are.
     const pairs: readonly [number, number, number, number, number][] = side ? [[1, 0, 10, 25, 0]] : [[1, 98, cam.view === 'front' ? 40 : 12, 26, 0], [0.72, 84, cam.view === 'front' ? -4 : -14, 15, 0.35]];
@@ -675,8 +699,8 @@ const dawnglide: ChibiPose[] = [
   pose(S, { x: -5, y: -2, lean: -10, twist: 4, head: 2, look: -2, footF: [2, -3, 4.6], footB: [-8, 0, 4.4], handF: [-6, 11, 14], weapon: -84, roll: 0, yaw: -30, big: 1.06, handB: [6, 13, 12], elbowB: [0.5, -0.2, 0.6], yawB: -26, rollB: 6, bigB: 1.14, face: 'stern', wind: 0.1, lift: 0.5, flare: 0.3, fx: { runeB: 0.8, aura: 0.9, dust: 0.5, extra: wake(0.8, 34) } }),
   pose(GLIDE, { x: 4, y: -5, phase: 0.1, fx: { runeB: 0.7, aura: 1, impactB: 1.6, extra: gliding(1, 128, 0.12, 0.85) } }),
   pose(GLIDE, { lift: 0.22, phase: 0.25, fx: { runeB: 0.6, aura: 1, extra: gliding(1, 196, 0.28, 1) } }),
-  pose(GLIDE, { y: -8, lean: 14, footB: [-19, -15, 4], lift: 0.08, phase: 0.4, fx: { runeB: 0.6, aura: 1, extra: gliding(1, 206, 0.44, 1) } }),
-  pose(GLIDE, { y: -8, lean: 13, footB: [-19, -15, 4], lift: 0.2, phase: 0.55, fx: { runeB: 0.55, aura: 1, extra: gliding(1, 206, 0.6, 1) } }),
+  pose(GLIDE, { y: -8, lean: 14, footB: [-19, -15, 4], lift: 0.08, phase: 0.4, fx: { runeB: 0.6, aura: 1, extra: gliding(1, 202, 0.44, 1) } }),
+  pose(GLIDE, { y: -8, lean: 13, footB: [-19, -15, 4], lift: 0.2, phase: 0.55, fx: { runeB: 0.55, aura: 1, extra: gliding(1, 202, 0.6, 1) } }),
   pose(GLIDE, { y: -6.5, lean: 11, footB: [-18, -13, 4], phase: 0.7, wind: 1.15, fx: { runeB: 0.5, aura: 0.9, extra: gliding(0.95, 196, 0.76, 0.85) } }),
   // She alights, first on the leading toe, the light flying on without her.
   pose(GLIDE, { x: 5, y: -1, lean: 2, twist: 8, head: -2, look: -4, footF: [11, 0, 5], footB: [-10, -7, 4.4], handF: [-6, 6, 14], weapon: -70, yaw: -26, big: 1.06, handB: [8, 15, 13], elbowB: [0.7, -0.1, 0.7], weaponB: 8, bigB: 1.08, phase: 0.85, wind: 0.8, lift: 0.3, fx: { runeB: 0.3, aura: 0.5, extra: gliding(0.55, 166, 0.92, 0.45) } }),
@@ -721,12 +745,10 @@ const greatShield =
     const under = x.behind(o);
     const at = ([u, v]: readonly [number, number], s = 1): Vec => x.proj(add3(o, [0, u * size * s, v * size * s]));
     // Over her it is a veil: she shows through, and her face is left clear.
-    const put = (pts: Vec[], col: RGB, al: number, sparse = false): void =>
+    const put = (pts: Vec[], col: RGB, al: number): void =>
       scanPoly(pts, c.w, c.h, (px, py) => {
-        if (sparse && (px + py) % 2 !== 0) return;
-        const over = !under && c.opaque(px, py);
-        if (!under && onHead(x, px, py)) return;
-        c.glow(px, py, col, a * al * (over ? 0.3 : 1), under);
+        if (under) c.glow(px, py, col, a * al, true);
+        else if (!onHead(x, px, py)) c.glow(px, py, col, a * al * (c.opaque(px, py) ? 0.3 : 1));
       });
     const hot = mixc(aura.hot, aura.core, clamp((1 - a) * 1.1, 0, 0.8));
     // The field, and the emblem on it.
@@ -782,6 +804,15 @@ const FEATHERS: readonly (readonly [number, number])[] = [
   [51, -34],
 ];
 
+/** A feather's outline from its root to near its tip: how far along it, and its width there as a share of its widest. */
+const LEAF: readonly (readonly [number, number])[] = [
+  [0, 0.35],
+  [0.2, 0.75],
+  [0.45, 1],
+  [0.7, 0.92],
+  [0.88, 0.6],
+];
+
 /**
  * Two wings of light opening behind her (`k` from 0, folded, to 1, wide open; `a` their strength):
  * long feathers fanned from her shoulders, each a gold blade with a white heart, and short ones over
@@ -804,11 +835,9 @@ const wings =
         return [P[0] + d[0] * len * t + m[0] * (w + bow), P[1] + d[1] * len * t + m[1] * (w + bow)];
       };
       const leaf = (w: number, end: number, col: RGB, al2: number): void => {
-        const ts = [0, 0.2, 0.45, 0.7, 0.88, end];
-        const ws = [0.35, 0.75, 1, 0.92, 0.6, 0];
-        const up = ts.map((t, i) => at(t, (w / 2) * (ws[i] as number)));
-        const dn = ts.map((t, i) => at(t, (-w / 2) * (ws[i] as number))).reverse();
-        scanPoly([...up, ...dn], c.w, c.h, (px, py) => c.glow(px, py, col, al2 * al * a, true));
+        const up = LEAF.map(([t, s]) => at(Math.min(t, end), (w / 2) * s));
+        const dn = LEAF.map(([t, s]) => at(Math.min(t, end), (-w / 2) * s)).reverse();
+        scanPoly([...up, at(end, 0), ...dn], c.w, c.h, (px, py) => c.glow(px, py, col, al2 * al * a, true));
       };
       leaf(wide + 2, 1.01, mixc(aura.edge, [120, 60, 0], 0.25), 0.8);
       leaf(wide, 1, aura.core, 0.92);
@@ -842,7 +871,8 @@ const pool =
   (R: number, k: number): Extra =>
   (x) => {
     const g: V3 = [x.rig.pelvis.o[0], 0, 0];
-    onFloor(x, g, R, (r) => [r < R * 0.3 ? mixc(x.aura.hot, x.aura.core, r / (R * 0.3)) : x.aura.core, 0.85 * k * Math.pow(1 - r / R, 1.2)]);
+    const { hot, core } = x.aura;
+    onFloor(x, g, R, (lay, r) => lay(r < R * 0.3 ? mixc(hot, core, r / (R * 0.3)) : core, 0.85 * k * (1 - r / R)));
   };
 
 /** The shield heaved up before her, the sword drawn back out of its way. */

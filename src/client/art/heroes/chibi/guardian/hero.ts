@@ -47,8 +47,8 @@ const TIMING: PerClip<ClipTiming> = {
 /**
  * Frames: she stands near the middle in every view, with room for the biggest of her light:
  * Dawnbreak's ring over the floor all round her and the ribbons of Dawnglide behind (170 px to
- * either side), Flash's rays and its halo, the tallest (218 px above the floor), and Luminaire's
- * rays, the lowest (75 px below the ground point). The game crops every frame to what is painted, so
+ * either side), Flash's rays and its halo, the tallest (200 px above the floor), and Luminaire's
+ * rays, the lowest (80 px below the ground point). The game crops every frame to what is painted, so
  * the spare room costs nothing there. She stands about 84 px tall, just over two tiles.
  */
 export const GUARDIAN_HERO: ChibiHero = chibiHero(
@@ -56,9 +56,9 @@ export const GUARDIAN_HERO: ChibiHero = chibiHero(
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 350, h: 300, ax: 175, ay: 222 },
-    front: { w: 350, h: 300, ax: 175, ay: 222 },
-    back: { w: 350, h: 300, ax: 175, ay: 222 },
+    side: { w: 344, h: 290, ax: 172, ay: 206 },
+    front: { w: 344, h: 290, ax: 172, ay: 206 },
+    back: { w: 344, h: 290, ax: 172, ay: 206 },
   },
   2.05 / 84,
   84,

@@ -213,3 +213,27 @@ describe('the chibi Dark Knight', () => {
     expectStanding(hero, 'cast');
   });
 });
+
+describe('the chibi Guardian', () => {
+  const hero = CHIBI_HEROES['hero-guardian']!;
+
+  it('floods the floor with Dawnbreak nearly as far as it hits (4.5 tiles), and never past 0.92 of it', () => {
+    const reach = 4.5 / hero.scale;
+    for (const view of CHIBI_VIEWS) {
+      const box = hero.frame[view];
+      const wide = Array.from({ length: hero.timing.q.frames }, (_, i) => {
+        const b = bounds(hero.paint('q', i, view));
+        return Math.max(box.ax - b.x0, b.x1 - box.ax);
+      });
+      expect(Math.max(...wide), view).toBeGreaterThan(reach * 0.85);
+      expect(Math.max(...wide), view).toBeLessThanOrEqual(Math.ceil(reach * 0.92));
+    }
+  });
+
+  it('glides clear of the floor through the middle of Dawnglide', () => {
+    for (const view of CHIBI_VIEWS) {
+      const lift = Array.from({ length: hero.timing.e.frames }, (_, i) => hero.frame[view].ay - bounds(figure(hero, 'e', i, view)).y1);
+      for (let i = 1; i < 6; i++) expect(lift[i], `${view} ${i}`).toBeGreaterThan(Math.max(lift[0] as number, lift.at(-1) as number));
+    }
+  });
+});
