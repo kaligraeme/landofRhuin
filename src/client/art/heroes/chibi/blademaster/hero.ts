@@ -42,20 +42,21 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of her for the blades and her lunge, behind for her
- * coat-tails, and all round for the whirlwinds of Whirlwind and Cataclysm Blades; toward and away
- * from the viewer she stands centred. All are tall enough for the whirlwinds and Rising Slash's
- * hop. The game crops every frame to what is painted, so the spare room costs nothing there. She
- * stands about 92 px tall, 2 tiles in game.
+ * Frames: she stands in the middle of each, with room all round for the arcs of her spins, which run
+ * nearly as far out as they hit (Cataclysm Blades' rings are the widest, 204 px out). Above her
+ * there is room for the giant moons of Twin Moons and Rising Slash's leap, and under her for the
+ * near side of the rings and, toward the viewer, for what lies ahead of her: the Lunge's spearhead
+ * and Executioner's X. The game crops every frame to what is painted, so the spare room costs
+ * nothing there. She stands about 92 px tall, 2 tiles in game.
  */
 export const BLADEMASTER_HERO: ChibiHero = chibiHero(
   BLADEMASTER,
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 256, h: 232, ax: 120, ay: 180 },
-    front: { w: 224, h: 240, ax: 112, ay: 172 },
-    back: { w: 224, h: 240, ax: 112, ay: 172 },
+    side: { w: 416, h: 270, ax: 208, ay: 196 },
+    front: { w: 416, h: 296, ax: 208, ay: 190 },
+    back: { w: 416, h: 260, ax: 208, ay: 190 },
   },
   2 / 92,
   92,
