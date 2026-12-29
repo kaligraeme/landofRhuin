@@ -283,9 +283,9 @@ const victory: ChibiPose[] = [
   fromReady(pose(S, { y: 6, lean: 8, twist: -12, head: 2, look: 4, handF: [2, 15, 11], handB: [1, 14, 11], weapon: 250, roll: 0, yaw: 0, face: 'smirk', wind: 0.25 }), 0.5),
   // The blade wheels up behind him, over the top...
   // (standing nearly upright over his head here: tipped forward it would cross his face side on)...
-  pose(TWIRL, { weapon: 372, phase: 0.1, fx: { smear: { from: 250, roll: 0, width: 0.5 }, rune: 0.8 } }),
+  pose(TWIRL, { weapon: 372, phase: 0.1, fx: { smear: { from: 250, roll: 0, width: 0.45, reach: 1.2 }, rune: 0.8 } }),
   // ...and round again, ending tipped out to his left so from behind it shows its length.
-  pose(TWIRL, { weapon: 650, yaw: -30, phase: 0.25, wind: 0.6, fx: { smear: { from: 372, width: 0.5 }, rune: 1 } }),
+  pose(TWIRL, { weapon: 650, yaw: -30, phase: 0.25, wind: 0.6, fx: { smear: { from: 372, width: 0.45, reach: 1.2 }, rune: 1 } }),
   // Raised high and out beside him with a glint at the tip, the coat thrown wide. (No swoosh on
   // these two: a short arc at the tip reads as a pennant, not a swing.)
   pose(TWIRL, { y: 2, lean: -5, head: -8, handF: [-6, -4, 18], weapon: 720, roll: 30, wind: 0.6, lift: 0.5, flare: 0.3, phase: 0.4, fx: { rune: 1, extra: glint(1) } }),

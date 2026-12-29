@@ -39,11 +39,12 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of him for the blade and behind for his coat tails and
- * Drain's wisps; toward and away from the viewer he stands centred. All are tall enough for
- * Ruination's leap (up to about 150 px above the ground at the blade's tip) and deep enough below
- * the ground point for the shockwaves of atk5 (Guillotine) and Ruination's slam, which roll out
- * toward the viewer (up to 47 px below it side on, 61 front on). The game crops every frame to what is
+ * Frames: as wide as Eclipse's ring sweeping round him (some 180 px out either side, with the sparks
+ * flying off its head); side on that also takes in Stalwart Charge's spearhead of light (197 px
+ * ahead), toward and away from the viewer he stands centred. All are tall enough for the arcs of
+ * Ruination's leap (up to about 200 px above the ground seen from behind) and Guillotine's slab of
+ * light, and deep enough below the ground point for the crescents that sweep past his feet and the
+ * sparks off Ruination's slam (up to 101 px below it). The game crops every frame to what is
  * painted, so the spare room costs nothing there. He stands about 94 px tall, 2.1 tiles in game.
  */
 export const DARK_KNIGHT_HERO: ChibiHero = chibiHero(
@@ -51,9 +52,9 @@ export const DARK_KNIGHT_HERO: ChibiHero = chibiHero(
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 420, h: 280, ax: 210, ay: 200 },
-    front: { w: 420, h: 280, ax: 210, ay: 190 },
-    back: { w: 420, h: 280, ax: 210, ay: 190 },
+    side: { w: 440, h: 300, ax: 216, ay: 198 },
+    front: { w: 440, h: 300, ax: 220, ay: 190 },
+    back: { w: 440, h: 300, ax: 220, ay: 206 },
   },
   2.1 / 94,
   94,
