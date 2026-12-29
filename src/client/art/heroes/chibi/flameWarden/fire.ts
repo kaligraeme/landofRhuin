@@ -6,12 +6,13 @@
  * gold starburst. Each painter takes a strength (and where it is), so a clip runs it on from frame
  * to frame, and most take a `seed` that changes their flicker: advance it every frame.
  *
- *   fireArc    a slash's swoosh: a blazing crescent swept by the blade, white at its cutting edge,
- *              cooling through gold, orange and red to smoke at its tail, with embers shed off it
- *   fireRing   the same laid level round him, for his spinning slash
- *   jet        Flare Thrust: a lance of fire running on past the blade's point
- *   floorRing  Ring of Fire: a ring of standing flames burning on the floor all round
- *   pyre       Pyre Drop: a few tall tongues of fire bursting up out of the ground ahead
+ *   fireArc    a slash's swoosh: a great crescent of living fire swept by the blade, white at its
+ *              cutting edge, its hollow side breaking into tongues of flame that cool through gold
+ *              and orange to red, with embers shed off it
+ *   fireRing   the same laid level round him, a broad band of fire for his spinning slash
+ *   jet        Flare Thrust: a spearhead of fire roaring out along the blade and far past its point
+ *   floorRing  Ring of Fire: a ring of tall standing flames burning on the floor all round
+ *   pyre       Pyre Drop: a blaze bursting up out of the ground ahead
  *   flames     tongues of fire licking up off the blade, and embers shed from it
  *   embers     sparks drifting up round a point or round him
  *   ghosts     afterimages of him in his fire, trailing a dash
@@ -102,16 +103,20 @@ function faceCamera(x: FxContext, dirs: V3[]): V3[] {
   if (len3(nrm) < 0.05) return dirs;
   nrm = norm3(nrm);
   const face = Math.abs(dot3(nrm, norm3(cam.local(TO_CAMERA))));
-  if (face >= 0.86) return dirs;
   const seen = dirs.map((d) => cam.vec(d));
   const rs = seen.map((v) => Math.hypot(v[0], v[1]));
   const rMax = Math.max(...rs);
+  // Seen flat on already, all the way round (a swing whose plane twists can point at the viewer, or
+  // away, halfway through it).
+  if (face >= 0.86 && Math.min(...rs) > rMax * 0.5) return dirs;
   const S = seen[0] as Vec;
   const E = seen[seen.length - 1] as Vec;
   const aS = Math.atan2(S[1], S[0]);
   let sweep = Math.atan2(Math.sin(Math.atan2(E[1], E[0]) - aS), Math.cos(Math.atan2(E[1], E[0]) - aS));
   const other = sweep - Math.sign(sweep || 1) * Math.PI * 2;
-  if (face > 0.25 || Math.min(...rs) > rMax * 0.35) {
+  if (face >= 0.86) {
+    // It swings past him through the depth: the short way round, on the side the blade is.
+  } else if (face > 0.25 || Math.min(...rs) > rMax * 0.35) {
     let turned = 0;
     for (let i = 1; i < seen.length; i++) {
       const a = seen[i - 1] as Vec;
@@ -236,19 +241,34 @@ function blazeMoon(x: FxContext, centre: V3, dirs: readonly V3[], o: Moon, behin
   // slim) with a height of its own, and a finer row over it. 0 between two tongues, up to 1 at the
   // tip of a tall one.
   const STEP = o.whole ? 22 : Math.max(11, Math.min(23, thick * 0.52));
-  const row = (u: number, step: number, salt: number): number => teeth(hash, u, step, salt, seed);
+  const back = 60 + thick;
+  const ROWS = Math.ceil((L + back + thick * 2.8 + 60) * 2);
+  /** A row looked up from a table of it, every half pixel along the sweep. */
+  const row = (step: number, salt: number): ((u: number) => number) => {
+    const at = Float32Array.from({ length: ROWS }, (_, i) => teeth(hash, i / 2 - back, step, salt, seed));
+    return (u) => at[Math.max(0, Math.min(ROWS - 1, ((u + back) * 2 + 0.5) | 0))] as number;
+  };
+  const outer = row(STEP * 1.15, 21);
+  const broad = row(STEP, 31);
+  const fine = row(STEP * 0.43, 41);
+  const gaps = cool > 0.3 && !o.twin ? row(STEP * 2.1, 51) : null;
   const head = x.proj(x.rig.head.o);
   const reach = far * (1 + (lick + 2) / o.rOut);
   const x0 = Math.max(0, Math.floor(C[0] - reach));
   const x1 = Math.min(c.w - 1, Math.ceil(C[0] + reach));
   const y0 = Math.max(0, Math.floor(C[1] - reach));
   const y1 = Math.min(c.h - 1, Math.ceil(C[1] + reach));
-  const deepest = o.rOut - thick * 1.5;
+  const deepest = o.rOut - thick * 1.65;
+  // How deep it is along its sweep.
+  const depth = Array.from({ length: 257 }, (_, i) => {
+    const t = i / 256;
+    return o.whole ? thick : o.twin ? thick * Math.pow(Math.sin(Math.PI * (0.01 + 0.98 * t)), 0.9) : thick * Math.pow(Math.sin(Math.PI * (0.015 + 0.95 * Math.pow(t, 1.45))), 0.8);
+  });
   for (let py = y0; py <= y1; py++) {
     for (let px = x0; px <= x1; px++) {
       const dx = px + 0.5 - C[0];
       const dy = py + 0.5 - C[1];
-      const r = Math.hypot(dx, dy);
+      const r = Math.sqrt(dx * dx + dy * dy);
       if (r > reach || r < 2) continue;
       const bin = Math.floor((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * TURN_STEPS) % TURN_STEPS;
       const t = MOON_T[bin] as number;
@@ -257,21 +277,22 @@ function blazeMoon(x: FxContext, centre: V3, dirs: readonly V3[], o: Moon, behin
       const at = (r / (MOON_R[bin] as number)) * edge;
       if (at < deepest * (edge / o.rOut)) continue;
       const d = edge - at;
+      const w = depth[Math.round(t * 256)] as number;
+      // Deeper in than its longest tongue: nothing burns there.
+      if (d >= 0 && (w < 0.6 || d > w * 1.65)) continue;
       const under = (unders[Math.min(n, Math.round(t * n))] as boolean) || ((px + 0.5 - head[0]) / 21) ** 2 + ((py + 2.5 - head[1]) / 24) ** 2 < 1;
       const u = t * L;
       if (d < 0) {
         // Flames licking off its outer edge, none near its head: the cutting edge stays clean.
-        const tall = lick * (o.whole || o.twin ? 0.7 : Math.sin(Math.PI * Math.min(1, t * 1.25)) * (1 - 0.35 * t)) * (row(u - d * 1.5, STEP * 1.15, 21) * 1.25 - 0.3);
+        const tall = lick * (o.whole || o.twin ? 0.7 : Math.sin(Math.PI * Math.min(1, t * 1.25)) * (1 - 0.35 * t)) * (outer(u - d * 1.5) * 1.25 - 0.3);
         if (-d > tall) continue;
         const e = -d / tall;
         c.glow(px, py, e < 0.35 && cool < 0.4 ? FLAME : e < 0.7 && cool < 0.7 ? ORANGE : RED, 1, under);
         continue;
       }
-      const w = o.whole ? thick : o.twin ? thick * Math.pow(Math.sin(Math.PI * (0.01 + 0.98 * t)), 0.9) : thick * Math.pow(Math.sin(Math.PI * (0.015 + 0.95 * Math.pow(t, 1.45))), 0.8);
-      if (w < 0.6) continue;
       // The tongues lean back toward its tail, the more the farther in they reach.
       const lean = o.twin ? u + (0.5 - t) * d * 1.6 : u + d * (1.1 + (0.5 * d) / o.rOut);
-      const tongues = row(lean, STEP, 31) * 0.8 + row(lean + d * (o.twin ? 0 : 0.4), STEP * 0.43, 41) * 0.24;
+      const tongues = broad(lean) * 0.8 + fine(lean + d * (o.twin ? 0 : 0.4)) * 0.24;
       // How hot it still is here: 1 at its head, cooling along to its tail.
       const hot = (o.whole || o.twin ? 1 : smooth(-0.1, 0.8, t)) * (1 - cool);
       const q = d / w;
@@ -284,7 +305,7 @@ function blazeMoon(x: FxContext, centre: V3, dirs: readonly V3[], o: Moon, behin
       else if (q < (0.55 + 0.38 * smooth(0, 0.3, hot)) * (0.62 - low + 1.1 * tongues)) col = RED;
       if (!col) continue;
       // Burning out, it parts into separate licks, its tail gone first.
-      if (cool > 0.3 && !o.twin && row(lean, STEP * 2.1, 51) < (cool - 0.3) * (0.62 - 0.5 * t) * (0.5 + q)) continue;
+      if (gaps && gaps(lean) < (cool - 0.3) * (0.62 - 0.5 * t) * (0.5 + q)) continue;
       c.glow(px, py, col, 1, under);
     }
   }
@@ -453,7 +474,7 @@ export const jet =
     const { side, away } = facing(x);
     const v = x.cam.vec(x.dir);
     // Seen end on the thrust is a stub: the jet opens out down the screen, or up it going away.
-    const d: Vec = side ? v : away ? [v[0] * 0.9, v[1] - 0.2] : [v[0] * 0.8, 0.62];
+    const d: Vec = side ? v : away ? [v[0] * 0.35, v[1] - 0.3] : [v[0] * 0.35, 0.62];
     const l = Math.hypot(d[0], d[1]) || 1;
     const dir: Vec = [d[0] / l, d[1] / l];
     const m: Vec = [-dir[1], dir[0]];

@@ -42,12 +42,12 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of him for Flare Thrust's jet of flame, the Blazing Crescent
- * as it leaves the blade and Inferno Burst's fireball and shock ring, and behind for the coat tails,
- * the trail of fire and afterimages of Flashfire; toward and away from the viewer he stands centred,
- * with room either side for the ring of fire round his spin. All are tall enough for the pillar of
- * fire that takes him (about 130 px up) and deep enough below the ground point for what comes out
- * toward the viewer. The game crops every frame to what is painted, so the spare room costs nothing
+ * Frames: side on there is room ahead of him for Pyre Drop's falling crescent and Flare Thrust's jet
+ * of flame (about 145 px, sparks and all), and behind for the ring of fire round his spin and the
+ * trail of Flashfire (about 115 px); toward and away from the viewer he stands centred, with that
+ * same room for the ring either side. All are tall enough for the pillar of fire that takes him
+ * (about 160 px up) and deep enough below the ground point for what comes out toward the viewer
+ * (about 90 px from the front). The game crops every frame to what is painted, so the spare room costs nothing
  * there.
  * He stands about 98 px tall, 2.1 tiles in game.
  */

@@ -4,15 +4,16 @@
  * so they take 0.06 s each and the rest share the clip's seconds. A weapon skill's clip is named
  * after its hotbar slot.
  *
- *   special   7  (1 wind-up) Blazing Crescent: coiled low with the blade blazing behind him, then
- *                a rising slash, a white-hot star at the blade's tip and a crescent of flame born
- *                off its edge on the first frame after the wind-up; it is gone a frame later,
- *                leaving embers and the blade's afterglow, as the game's own crescent flies on
- *   q         8  (1 wind-up) Flashfire: a crouch, then a low dash in place, the blade trailing,
- *                afterimages in his fire behind him and a lane of fire on the floor, then a skid
- *                to a stop in a spray of embers
- *   e         9  (1 wind-up) Inferno Burst: the blade drawn back, then thrust ahead; a fireball
- *                blooms at its point, a pale violet shock ring flies out round it, and it burns out
+ *   special   7  (1 wind-up) Blazing Crescent: coiled low with the blade blazing far behind him,
+ *                then a rising slash that throws his whole body up after it, a white-hot star at the
+ *                blade's tip and a crescent of flame taller than he is born off its edge on the first
+ *                frame after the wind-up; it thins a frame later and is gone, leaving embers and the
+ *                blade's afterglow, as the game's own crescent flies on
+ *   q         8  (1 wind-up) Flashfire: a deep crouch, then a low dash in place, the blade trailing,
+ *                a bow wave of fire driven before him, afterimages in his fire behind him and a
+ *                lane of fire on the floor, then a skid to a stop in a spray of embers
+ *   e         9  (1 wind-up) Inferno Burst: the blade drawn right back, then thrust ahead in a long
+ *                lunge; a great whirling fireball blooms at its point, a pale violet shock ring flies out round it, and it burns out
  *                into smoke
  *   r        10  (1 wind-up) Kindle: hunched with his fists clenched, then thrown upright, a gold
  *                starburst of rays round him and a ring of fire at his feet, his hair and coat

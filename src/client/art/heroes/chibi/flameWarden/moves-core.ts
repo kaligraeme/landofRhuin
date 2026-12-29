@@ -11,21 +11,26 @@
  *              him on his right, its edge glowing, the left hand open ahead of him; bouncing on the
  *              balls of his feet, hair and coat a frame behind
  *   move    8  a sprint, leaning hard, the blade trailing low behind him, the coat streaming
- *   atk1    7  (1 wind-up) Ember Slash: a rising slash from low behind him up across his front, a
- *              blazing arc
- *   atk2    7  (1 wind-up) Searing Cut: a downward diagonal cut from high over his right shoulder to
- *              low in front
- *   atk3    7  (1 wind-up) Flare Thrust: the blade drawn back by the hip, then a long, low lunge, the
- *              point driven straight ahead and a jet of flame running on past it
- *   atk4    9  (1 wind-up) Ring of Fire: a fast full turn on bent legs, the blade held out low and
- *              leading, that leaves a ring of standing flames burning on the floor all round
- *   atk5    9  (2 wind-up) Pyre Drop: a short hop with the blade overhead, brought down on the floor in
- *              front, where a fan of tall tongues of fire bursts up out of the ground
+ *   atk1    7  (1 wind-up) Ember Slash: out of a deep coil, a rising slash from low behind him up
+ *              across his front, a great blazing crescent under and ahead of him
+ *   atk2    7  (1 wind-up) Searing Cut: the blade thrown right back over his right shoulder, then a
+ *              downward diagonal cut into a deep lunge, a broader crescent over and ahead of him
+ *   atk3    7  (1 wind-up) Flare Thrust: the blade drawn right back by the hip, then a very long, low
+ *              lunge, the point driven straight ahead and a jet of flame as broad as he is roaring
+ *              out far past it
+ *   atk4    9  (1 wind-up) Ring of Fire: a fast full turn on wide, bent legs, the blade held out low
+ *              and leading a broad band of fire as wide as the blow reaches, that leaves a ring of
+ *              tall standing flames burning on the floor all round
+ *   atk5    9  (2 wind-up) Pyre Drop: a hop with the blade far back behind his head, brought down on
+ *              the floor in front in a towering falling crescent, where a blaze as tall as he is
+ *              bursts up out of the ground
  *
  * The combo strikes every 0.65 s, less with haste, so each blow is short: an anticipation, the hit at
  * once (a smear frame, a jet or a ring) and a recovery into the battle stance, the coat and hair
- * streaming hardest a frame after the blow. Neighbours differ in line and height: up, down, straight,
- * round, over the top. A cut's swoosh starts where the blade was (`trail`): the frame before on the
+ * streaming hardest a frame after the blow. Each is drawn far larger than life, the sword too (`big`:
+ * about 1.1 wound up, 1.3 on the blow, settling back to 1), and each reaches near as far as the blow
+ * hits and never past it. Neighbours differ in line and height: up, down, straight, round, over the
+ * top. A cut's swoosh starts where the blade was (`trail`): the frame before on the
  * smear frame, the start of the swing on the hit frame, so the whole stroke shows as one blazing arc
  * that then fades and sheds embers and smoke. Raised sword hands go out beside his head (`handF`
  * about `[-7, -8, 13]`), clear of his face side on and from the front.
@@ -270,16 +275,16 @@ const atk2: ChibiPose[] = [
 // atk3, Flare Thrust: the blade drawn right back level by the hip, his body wound up behind it, then a
 // very long, deep lunge that drives the point straight ahead at the arm's full stretch, a great jet
 // of flame roaring out along the blade and far past it. The blade is yawed a little across the body
-// and the torso tilted off it, so the thrust shows beside the figure from the front and behind.
+// and the torso tilted off it, so it runs level side on and the thrust shows from the front and behind.
 const A3_DRAW = pose(READY, { x: -9, y: 12, lean: 2, twist: 48, head: 4, look: -22, footF: [8, 0, 5.4], footB: [-20, 0, 5.8], handF: [-14, 9, 10], weapon: -268, roll: 0, yaw: -14, big: 1.1, handB: [15, 3, 1], wind: 0.2, lift: 0.2, sway: 0.3, phase: 0.1, face: 'grit', fx: { rune: 1, extra: flames(1.1, 10) } });
-const A3_LUNGE = pose(READY, { x: 13, y: 16, lean: 36, twist: -42, tilt: 11, head: -16, look: 18, footF: [35, 0, 6], footB: [-11, 0, 9], handF: [22, 6, 0], weapon: 93, roll: 0, yaw: -25, big: 1.32, handB: [-15, 5, 13], wind: 1.25, lift: 0.1, phase: 0.25, face: 'shout', fx: { rune: 1, dust: 1.2, speed: 1, extra: both(flames(0.8, 11), jet(0.96, 0, 1, 0)) } });
+const A3_LUNGE = pose(READY, { x: 13, y: 16, lean: 36, twist: -42, tilt: 11, head: -16, look: 18, footF: [35, 0, 6], footB: [-11, 0, 9], handF: [22, 6, 0], weapon: 85, roll: 0, yaw: -14, big: 1.32, handB: [-15, 5, 13], wind: 1.25, lift: 0.1, phase: 0.25, face: 'shout', fx: { rune: 1, dust: 1.2, speed: 1, extra: both(flames(0.8, 11), jet(0.96, 0, 1, 0)) } });
 
 const atk3: ChibiPose[] = [
   fromReady(A3_DRAW, 0.8, { weapon: -262, big: 1.1 }),
   A3_LUNGE,
   pose(A3_LUNGE, { x: 14, wind: 1.35, lift: 0.25, phase: 0.4, fx: { rune: 1, dust: 0.8, speed: 0.6, extra: both(flames(0.8, 12), jet(1, 0.08, 2, 0.45)) } }),
   pose(A3_LUNGE, { x: 14, y: 15.5, lean: 34, big: 1.22, wind: 1.15, lift: 0.45, phase: 0.55, face: 'grit', fx: { rune: 0.9, dust: 0.4, extra: both(flames(0.7, 13), jet(1, 0.45, 3)) } }),
-  pose(A3_LUNGE, { x: 12, y: 14, lean: 28, twist: -28, head: -9, look: 10, footF: [32, 0, 6], handF: [18, 7, 4], weapon: 98, big: 1.1, wind: 0.8, lift: 0.5, phase: 0.7, face: 'smirk', fx: { rune: 0.7, extra: both(flames(0.7, 14), jet(1.02, 0.85, 4)) } }),
+  pose(A3_LUNGE, { x: 12, y: 14, lean: 28, twist: -28, head: -9, look: 10, footF: [32, 0, 6], handF: [18, 7, 4], weapon: 90, big: 1.1, wind: 0.8, lift: 0.5, phase: 0.7, face: 'smirk', fx: { rune: 0.7, extra: both(flames(0.7, 14), jet(1.02, 0.85, 4)) } }),
   settle(pose(A3_LUNGE, { weapon: -166, yaw: -20 }), 0.5, { big: 1, wind: 0.45, lift: 0.35, phase: 0.85, face: 'smirk' }),
   settle(pose(A3_LUNGE, { weapon: -146, yaw: -24 }), 0.88, { big: 1, wind: 0.27, lift: 0.05, phase: 1 }),
 ];
