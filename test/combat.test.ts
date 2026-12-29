@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyDamage, applyStatus, basicAttack, dodge, executeSkill, getStatus, isStunned, statSum, useSkill } from '../src/server/sim/combat.js';
-import { lineOfSight, T_FLOOR, T_WALL, tileAt } from '../src/shared/map.js';
+import { circleFree, lineOfSight, T_FLOOR, T_WALL, tileAt } from '../src/shared/map.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import { startAbility } from '../src/server/sim/mechanics.js';
 import type { Monster } from '../src/server/sim/types.js';
@@ -617,6 +617,28 @@ describe('animation events', () => {
       expect(from.x + Math.cos(dash!.d!) * dash!.l!, id).toBeCloseTo(melee.x, 5);
       expect(from.y + Math.sin(dash!.d!) * dash!.l!, id).toBeCloseTo(melee.y, 5);
     }
+  });
+
+  it('tells of no lane when a wall turned a dash aside, and strikes along the aim all the same', () => {
+    const { inst, melee, dummy } = setup();
+    // Up against a wall below, and then aimed into it at a slant.
+    while (circleFree(inst.map, melee.x, melee.y + 0.05, melee.radius)) melee.y += 0.05;
+    const from = { x: melee.x, y: melee.y };
+    const dashTo = (slant: number) => {
+      melee.x = from.x;
+      melee.y = from.y;
+      dummy.x = from.x + Math.cos(slant) * 1.5;
+      dummy.y = from.y + Math.sin(slant) * 1.5;
+      inst.drainEvents();
+      executeSkill(inst, melee, SKILLS.skewer!, { x: from.x + Math.cos(slant) * 5, y: from.y + Math.sin(slant) * 5 });
+      const evs = inst.drainEvents();
+      expect(evs.some((ev) => ev.e === 'dmg' && ev.t === dummy.id), `${slant}`).toBe(true);
+      return evs.find((ev): ev is Extract<GameEvent, { e: 'fx' }> => ev.e === 'fx' && ev.k === 'dash')!;
+    };
+    expect(dashTo(0).a).toBe(2);
+    const slid = dashTo(Math.PI / 4);
+    expect(Math.abs(slid.d!)).toBeLessThan(0.2);
+    expect(slid.a).toBe(0);
   });
 
   it('tells clients when monsters wind up their attacks', () => {

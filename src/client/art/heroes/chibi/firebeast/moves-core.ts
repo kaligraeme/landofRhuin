@@ -33,7 +33,7 @@
 import type { RGB, Vec } from '../../paint.js';
 import { puff as puffC } from '../fx.js';
 import { faceCamera } from '../flameWarden/fire.js';
-import { add3, type ChibiPose, clamp, dot3, type FxContext, lerp3, mix, mul3, norm3, rad, solveRig, sub3, type V3, wave } from '../rig.js';
+import { add3, type ChibiFx, type ChibiPose, clamp, dot3, type FxContext, lerp3, mix, mul3, norm3, rad, solveRig, sub3, type V3, wave } from '../rig.js';
 import { FIREBEAST } from './design.js';
 import { type BeastPose, dither, FIRE_RAMP, flare, lick as lickC, rake } from './fire.js';
 
@@ -434,8 +434,11 @@ const move = Array.from({ length: 8 }, (_, i): BeastPose => {
 
 // ── The strikes ──────────────────────────────────────────────────────────────────────────────
 
+/** Which way a rake told where it sweeps (`round`) turns on screen, from ahead and from behind. */
+const wayOf = ({ round }: Rake): ChibiFx['way'] => round && (round[1] > round[0] ? { front: -1, back: 1 } : { front: 1, back: -1 });
+
 /** A strike's frame: the gashes its claws have torn from the swing's start (`path`) to this pose. */
-const strike = (path: readonly BeastPose[], p: BeastPose, o: Rake, off = false): BeastPose => ({ ...p, fx: { ...p.fx, rune: 1, runeB: 1, extra: swipe([...path, p], o, off) } });
+const strike = (path: readonly BeastPose[], p: BeastPose, o: Rake, off = false): BeastPose => ({ ...p, fx: { ...p.fx, rune: 1, runeB: 1, extra: swipe([...path, p], o, off), way: wayOf(o) } });
 
 // atk1: the right claw reared right back behind its shoulder, its chest wound up after it, raked down
 // across in front to low on its left, all its weight falling into the lunge.

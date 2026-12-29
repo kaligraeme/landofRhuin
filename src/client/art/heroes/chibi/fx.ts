@@ -128,7 +128,7 @@ function crescent(ctx: PieceContext, d: ChibiDesign, centre: V3, dirs: V3[], rOu
  * cut and under for a rising one), or the `way` it is told, 1 clockwise and -1 against it. Its depth
  * runs from the start's to the end's, so the parts behind him still go behind.
  */
-function faceCamera(ctx: PieceContext, dirs: V3[], way?: 1 | -1): V3[] {
+export function faceCamera(ctx: Pick<PieceContext, 'cam'>, dirs: V3[], way?: 1 | -1): V3[] {
   const end = dirs[dirs.length - 1] as V3;
   const start = dirs[0] as V3;
   let nrm = cross3(start, end);

@@ -492,10 +492,13 @@ a spearhead of light with rings bursting round it (`pierce`). A swing that would
 opened up toward you, so it reads as well facing up or down as from the side. On top of that the
 game draws each blow in the world (`renderer.ts`): a moon for a sweep, one that goes all the way
 round for a spin (every all-around combo hit, and skills marked `spin`), a lance of light for a
-thrust or a cutting dash. A sweep goes round the way the painted blade does, worked out from the
-poses (`swing.ts`). Those use the server's own attack dimensions, and the painted arcs stay within
-them, so however big a swing looks it never promises more than it hits. Other players' are fainter
-than yours. Editing the art leaves hit detection and skill timing unchanged.
+thrust or a cutting dash. A sweep goes round the way the painted arc does in the view on screen, and
+starts with it, both worked out from the clip itself (`swing.ts`). A lance that lies behind or beyond
+its hero (every dash's, and a thrust aimed up the screen) is drawn on the ground under everyone, so
+it hides nobody. While a dash or a leap carries heroes they face the way they go, wherever the mouse
+points. Those effects use the server's own attack dimensions, and the painted arcs stay within them,
+so however big a swing looks it never promises more than it hits. Other players' are fainter than
+yours. Editing the art leaves hit detection and skill timing unchanged.
 
 Each has the same sixteen clips, and the Tanks and the Duelists two more for the fourth and fifth
 hits of their combos (`clips.ts`). The server's act event names the skill used (`s`) and the hit of

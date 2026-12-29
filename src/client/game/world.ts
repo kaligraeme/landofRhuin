@@ -50,6 +50,9 @@ export interface Guard {
   kept: number;
 }
 
+/** Seconds another hero faces the way a dash or a leap takes them: until they are there, and see where they point again. */
+const CARRIED = 0.45;
+
 export class World {
   readonly instanceId: string;
   readonly map: TileMap;
@@ -87,6 +90,12 @@ export class World {
   flights = new Map<number, Flight>();
   /** Heroes holding a parry. */
   guards = new Map<number, Guard>();
+  /**
+   * Heroes whom a dash or a leap carries along: which way, and since when (client seconds). They face
+   * that way meanwhile, for their own view has yet to catch up with them and what they point at may
+   * lie behind them. (Yours is over when your camera has caught up, see Game.)
+   */
+  travels = new Map<number, { d: number; at: number }>();
   readonly meId: number;
   readonly hotbar: string[];
   me: MeSnap | null = null;
@@ -183,6 +192,7 @@ export class World {
   actBegan(id: number, act: Act): void {
     this.acts.set(id, act);
     this.guards.delete(id);
+    this.travels.delete(id);
     const skill = SKILLS[act.s ?? ''];
     if (act.d <= 0 || !skill) return;
     if (skill.aloft) this.flights.set(id, { kind: 'aloft', at: act.at, secs: act.d, high: skill.aloft });
@@ -223,6 +233,7 @@ export class World {
     const rt = this.serverNow() - INTERP_DELAY;
     const wall = performance.now() / 1000;
     for (const [id, f] of this.flights) if (flightOver(f, wall)) this.flights.delete(id);
+    for (const [id, t] of this.travels) if (id !== this.meId && wall - t.at > CARRIED) this.travels.delete(id);
     for (const e of this.ents.values()) {
       if (e.removed && e.diedAt !== null && wall - e.diedAt > 1.5) {
         this.ents.delete(e.id);
@@ -250,7 +261,7 @@ export class World {
       const ease = jump > 3 ? Math.min(1, dt * 14) : 1;
       e.x = lerp(e.x, tx, ease);
       e.y = lerp(e.y, ty, ease);
-      e.f = lerpAngle(a.f, b.f, k);
+      e.f = this.travels.get(e.id)?.d ?? lerpAngle(a.f, b.f, k);
       e.ghostHp = e.snap.hp >= e.ghostHp ? e.snap.hp : Math.max(e.snap.hp, e.ghostHp - e.snap.mh * dt * 0.5);
     }
   }

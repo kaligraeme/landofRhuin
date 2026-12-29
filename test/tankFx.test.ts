@@ -196,6 +196,23 @@ describe('what the client keeps of them', () => {
     expect(world.flights.size).toBe(0);
   });
 
+  it('a hero whom a dash carries faces the way they go, until they are there or do something else', () => {
+    const { world, snap } = stage();
+    const facing = (at: number): number => {
+      clock(at);
+      world.applySnapshot(at - 99, [snap(1), { ...snap(2), f: 3 }], []);
+      world.interpolate(0.05);
+      return world.ents.get(2)!.f;
+    };
+    expect(facing(100)).toBeCloseTo(3, 5);
+    world.travels.set(2, { d: 0.2, at: 100 });
+    expect(facing(100.3)).toBe(0.2);
+    expect(facing(100.6)).toBeCloseTo(3, 5);
+    world.travels.set(2, { d: 0.2, at: 100.6 });
+    world.actBegan(2, act('dreadLeap', 100.7));
+    expect(facing(100.8)).toBeCloseTo(3, 5);
+  });
+
   it('thrown again while still in the air, it goes up again', () => {
     const { world, snap } = stage();
     world.applySnapshot(1, [snap(2, [['airborne', 1, 1]])], []);

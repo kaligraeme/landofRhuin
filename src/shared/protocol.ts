@@ -220,7 +220,8 @@ export type GameEvent =
   /**
    * `evade`: a blow passed by a hero it could not touch (rolling, high in the air); `immune`: it
    * struck a hero no monster can hurt (the Firebeast, Deathless, Shield's Up!); `miss`: a blinded
-   * monster's blow or shot at hero t went wide.
+   * monster's blow or shot at hero t went wide. `dash`: hero s went l tiles from x, y in direction d,
+   * cutting down all in a lane a wide (0: nothing to show, it struck none or a wall turned it aside).
    */
   | { e: 'fx'; k: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'arc' | 'thrust' | 'roll' | 'evade' | 'immune' | 'miss' | 'stagger' | 'gleam'; s?: number; t?: number; x?: number; y?: number; hue?: number; r?: number; d?: number; a?: number; l?: number }
   | { e: 'death'; i: number }

@@ -110,16 +110,19 @@ export const withExtra = (p: ChibiPose, f: Extra): ChibiPose => ({ ...p, fx: { .
 /** Adds an extra painter to a pose's effects, before any it has (so a splash lands over an arc). */
 const underExtra = (p: ChibiPose, f: Extra): ChibiPose => ({ ...p, fx: { ...p.fx, extra: p.fx?.extra ? both(f, p.fx.extra) : f } });
 
+/** Notes which way an arc turns on screen where that is told (`Throw.way`), for the game's own sweep to turn with it. */
+const told = (p: ChibiPose, { way }: Throw): ChibiPose => (way ? { ...p, fx: { ...p.fx, way } } : p);
+
 /**
  * Adds the right sabre's cut to a pose (her own crescent, `cut`), starting where the blade was in
  * pose `start`: the frame before for a smear frame, or the start of the swing so the hit and
  * follow-through frames show the whole stroke as one arc, fading as it goes. `width` is how wide its
  * belly is, as a share of how far out it runs, and `o` how it is thrown (`Throw`).
  */
-export const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, o: Throw = {}): ChibiPose => underExtra(p, cut('main', trail(start, p), width, alpha, o));
+export const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, o: Throw = {}): ChibiPose => told(underExtra(p, cut('main', trail(start, p), width, alpha, o)), o);
 
 /** The same for the left sabre. */
-export const smearB = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, o: Throw = {}): ChibiPose => underExtra(p, cut('off', trailB(start, p), width, alpha, o));
+export const smearB = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, o: Throw = {}): ChibiPose => told(underExtra(p, cut('off', trailB(start, p), width, alpha, o)), o);
 
 // ── Her effects ──────────────────────────────────────────────────────────────────────────────
 
