@@ -378,18 +378,20 @@ const atk2: ChibiPose[] = [
 const A3_CHAMBER = pose(READY, { x: -4, y: 2, lean: -12, twist: 24, turn: -10, head: 4, look: 6, footF: [9, -23, 4.4], footB: [-3, 0, 4.6], handF: [-8, 9, 13], handB: [10, 8, 7], grip: 0, weapon: -78, roll: 14, yaw: -20, big: 1.08, wind: 0.2, lift: 0.3, phase: 0.1, face: 'grit', fx: { rune: 0.4 } });
 const A3_KICK = pose(A3_CHAMBER, { x: 8, y: 0, lean: -34, twist: 10, turn: -52, head: 8, look: 44, footF: [40, -38, 5], footB: [-1, 0, 4.6], handF: [-9, 5, 14], handB: [2, 10, 12], weapon: -58, yaw: -14, big: 1.12, wind: 1.2, lift: 0, phase: 0.25, face: 'shout', fx: { rune: 0.4, dust: 0.8, extra: thud(0) } });
 const A3_KICK2 = pose(A3_KICK, { x: 10, lean: -38, turn: -58, look: 46, footF: [42, -41, 4], handF: [-10, 4, 14], weapon: -64, lift: 0.15, phase: 0.4, fx: { rune: 0.6, dust: 0.4, extra: thud(0.42) } });
+/** Round to his left, past the front, in every view: seen from behind the swing is edge on, and its arc belongs out ahead of him. */
+const A3_ROUND = { side: -1, front: -1, back: -1 } as const;
 // The blade's start: swung on down behind him as the boot comes down.
 const A3_LOW = pose(READY, { x: 8, y: 8, lean: 10, twist: 34, turn: -50, footF: [20, 0, 5.8], footB: [-10, 0, 5], handF: [-2, 14, 13], handB: undefined, grip: 0, weapon: 238, roll: -62, yaw: 0 });
-const A3_STOMP = pose(A3_LOW, { twist: 16, head: 2, look: 20, handF: [8, 15, 11], weapon: 128, big: 1.3, wind: 0.8, lift: -0.1, phase: 0.6, face: 'shout', fx: { rune: 0.8, dust: 1 } });
-const A3_CUT = pose(A3_STOMP, { x: 11, y: 7, lean: 14, twist: -28, turn: -40, head: -4, look: 14, footF: [22, 0, 5.8], footB: [-13, 0, 5], handF: [14, 4, -2], weapon: 42, big: 1.32, wind: 1, phase: 0.7, fx: { impact: 1.2, rune: 1, dust: 0.6 } });
-const A3_FOLLOW = pose(A3_CUT, { y: 6, lean: 6, twist: -36, head: -8, handF: [10, -3, -5], weapon: 14, big: 1.18, wind: 1, lift: 0.4, phase: 0.8, face: 'grit', fx: { rune: 0.6 } });
+const A3_STOMP = pose(A3_LOW, { twist: 16, head: 2, look: 20, handF: [9, 13, 10], weapon: 108, big: 1.3, wind: 0.8, lift: -0.1, phase: 0.6, face: 'shout', fx: { rune: 0.8, dust: 1, way: A3_ROUND } });
+const A3_CUT = pose(A3_STOMP, { x: 11, y: 7, lean: 14, twist: -28, turn: -40, head: -4, look: 14, footF: [22, 0, 5.8], footB: [-13, 0, 5], handF: [14, 4, -2], weapon: 42, big: 1.32, wind: 1, phase: 0.7, fx: { impact: 1.2, rune: 1, dust: 0.6, way: A3_ROUND } });
+const A3_FOLLOW = pose(A3_CUT, { y: 6, lean: 6, twist: -36, head: -8, handF: [10, -3, -5], weapon: 14, big: 1.18, wind: 1, lift: 0.4, phase: 0.8, face: 'grit', fx: { rune: 0.6, way: A3_ROUND } });
 
 const atk3: ChibiPose[] = [
   A3_CHAMBER,
   A3_KICK,
   A3_KICK2,
   pose(A3_KICK2, { x: 10.5, lean: -35, turn: -63, footF: [41, -39, 4], weapon: -72, phase: 0.5, fx: { rune: 0.7, extra: thud(0.85) } }),
-  smear(A3_LOW, A3_STOMP, 0.55, 1, 1.28),
+  smear(A3_LOW, A3_STOMP, 0.74, 1, 1.07),
   smear(A3_LOW, A3_CUT, 0.8),
   smear(A3_LOW, A3_FOLLOW, 0.65, 0.45),
   settle(A3_FOLLOW, 0.5, { turn: -20, big: 1.05, wind: 0.5, lift: 0.4, phase: 0.9, face: 'stern', fx: { rune: 0.3 } }),

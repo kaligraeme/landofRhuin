@@ -180,9 +180,9 @@ const atk5: ChibiPose[] = [
   pose(A5_DOWN, { y: 17.5, lean: 44, big: 1.25, bigB: 1.25, wind: 0.8, lift: 0.7, phase: 0.55, fx: { rune: 1, runeB: 1, dust: 0.8, extra: both(moons(0.95, 1, 3), splash(0.5, undefined, 5, 2), splash(0.5, 'off', 6, 2)) } }),
   pose(A5_DOWN, { y: 17.5, lean: 44, big: 1.15, bigB: 1.15, wind: 0.5, lift: 0.4, phase: 0.7, face: 'grit', fx: { rune: 0.8, runeB: 0.8, dust: 0.5, extra: both(moons(0.62, 1, 7, 38), splash(1, undefined, 5, 2), splash(1, 'off', 6, 2)) } }),
   pose(A5_DOWN, { y: 17, lean: 42, big: 1.08, bigB: 1.08, wind: 0.35, lift: 0.2, phase: 0.85, face: 'grit', fx: { rune: 0.6, runeB: 0.6, extra: moons(0.26, 1, 11, 26) } }),
-  settle(A5_DOWN, 0.35, { wind: 0.25, lift: 0.2, phase: 0.95, face: 'stern', fx: { rune: 0.3, runeB: 0.3 } }),
-  settle(A5_DOWN, 0.7, { wind: 0.24, lift: 0.1, phase: 1.05, face: 'smirk' }),
-  settle(A5_DOWN, 0.92, { wind: 0.22, lift: 0.05, phase: 1.1, face: 'smirk' }),
+  settle(A5_DOWN, 0.35, { big: 1.05, bigB: 1.05, wind: 0.25, lift: 0.2, phase: 0.95, face: 'stern', fx: { rune: 0.3, runeB: 0.3 } }),
+  settle(A5_DOWN, 0.7, { big: 1.02, bigB: 1.02, wind: 0.24, lift: 0.1, phase: 1.05, face: 'smirk' }),
+  settle(A5_DOWN, 0.92, { big: 1, bigB: 1, wind: 0.22, lift: 0.05, phase: 1.1, face: 'smirk' }),
 ];
 
 /** The combo's poses, by clip: one for each hit in turn. */

@@ -180,6 +180,12 @@ const flare =
   };
 
 /**
+ * The way her dash runs as it is drawn. Side on, the camera's look down would tip all of it into the
+ * floor, across the level lance the game lays along the dash: raised a little it runs level too.
+ */
+const dashWay = (x: FxContext): V3 => (x.cam.view === 'side' ? [1, 0.13, 0] : [1, 0, 0]);
+
+/**
  * Afterimages of her lunge: `n` copies of her as painted so far (before effects), each keeping its
  * own shapes and shading, washed toward crimson and fading with distance, set `gap` pixels apart
  * on screen behind her (the farthest first, so the nearer lie over them), under the figure so only
@@ -191,10 +197,10 @@ const echoes =
   (k: number, n = 3, gap = 13) =>
   (x: FxContext): void => {
     const { c, cam, rig } = x;
-    const v = cam.vec([-1, 0, 0]);
+    const v = cam.vec(dashWay(x));
     const vl = Math.hypot(v[0], v[1]);
     const side = vl > 0.6;
-    const d: Vec = side ? [v[0] / vl, v[1] / vl] : [0, -1];
+    const d: Vec = side ? [-v[0] / vl, -v[1] / vl] : [0, -1];
     const step = side ? gap : gap * 0.45;
     const foot = x.proj([rig.pelvis.o[0], 0, rig.pelvis.o[2]]);
     const pix: [number, number, RGB][] = [];
@@ -234,15 +240,15 @@ const streaks =
   (x: FxContext): void => {
     const { c, cam, rig, aura } = x;
     // Seen end on they would only stand up over her head.
-    const v = cam.vec([-1, 0, 0]);
-    if (Math.hypot(v[0], v[1]) < 0.6) return;
+    const way = dashWay(x);
+    if (Math.hypot(...cam.vec(way)) < 0.6) return;
     for (let i = 0; i < n; i++) {
       const h = 10 + i * (52 / n) + (i % 2) * 4;
       const r = ((i % 3) - 1) * 6;
       const start: V3 = [rig.pelvis.o[0] - 6 - (i % 2) * 5, h, r];
       const len = (78 + ((i * 13) % 22)) * k;
       const a = x.proj(start);
-      const b = x.proj([start[0] - len, h, r]);
+      const b = x.proj(add(start, way, -len));
       const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
       for (let j = 0; j <= m; j++) {
         const t = j / m;
@@ -393,7 +399,7 @@ const q: ChibiPose[] = [
 // ── Blademaster's Lunge ──────────────────────────────────────────────────────────────────────
 
 /** The lunge: long and low, her body nearly level, the lead knee far forward and the back leg straight out behind, the right sabre driven out ahead at the end of a straight arm, the left trailing like a wing. */
-const LUNGE: ChibiPose = pose(S, { x: 16, y: 17, lean: 60, twist: -24, head: -30, look: 10, footF: [35, 0, 6], footB: [-22, -1, 5], handF: [18, 5, 4], weapon: 93, roll: 0, yaw: 0, big: 1.35, handB: [-13, 14, 12], weaponB: -100, rollB: 0, yawB: -36, bigB: 1.2, face: 'shout', wind: 1.3, lift: 0.1 });
+const LUNGE: ChibiPose = pose(S, { x: 16, y: 17, lean: 60, twist: -24, head: -30, look: 10, footF: [35, 0, 6], footB: [-22, -1, 5], handF: [18, 5, 4], weapon: 90, roll: 0, yaw: 0, big: 1.35, handB: [-13, 14, 12], weaponB: -100, rollB: 0, yawB: -36, bigB: 1.2, face: 'shout', wind: 1.3, lift: 0.1 });
 /** The stop: her boots skid as the left sabre whips level round from behind her and right across, the right drawn back to her hip. */
 const STOP: ChibiPose = pose(S, { x: 14, y: 14, lean: 22, twist: 26, head: -12, look: -14, footF: [30, 0, 7], footB: [0, 0, 6], handF: [-8, 12, 13], weapon: 232, roll: 10, yaw: 0, big: 1.1, handB: [15, 9, -4], weaponB: 90, rollB: 0, yawB: -46, bigB: 1.3, face: 'shout', wind: 0.4, lift: 0.5, flare: 0.5, sway: 0.4, phase: 0.6 });
 /**
@@ -407,7 +413,7 @@ const spear =
     const [len, width, rings] = x.cam.view === 'side' ? [108, 50, 3] : x.cam.view === 'front' ? [132, 60, 2] : [186, 66, 3];
     // Away from the viewer its tail would run down the screen behind her and poke out under her boots.
     const lowest = x.cam.view === 'back' ? x.proj([x.rig.pelvis.o[0], 14, x.rig.pelvis.o[2]])[1] : Infinity;
-    pierce(x, x.tip, [1, 0, 0], k, { len, width, rings, skip: (px, py) => py > lowest || onHead(x, px, py) });
+    pierce(x, x.tip, dashWay(x), k, { len, width, rings, skip: (px, py) => py > lowest || onHead(x, px, py) });
   };
 /** The level moon the stop's cut leaves, from behind her left shoulder round to her right (strength k). */
 const reap = (k: number, w: number): ((x: FxContext) => void) => level(-172, 46, k, { height: 30, r: 118, w, open: 0.2 });
@@ -454,9 +460,9 @@ const r: ChibiPose[] = [
   pose(CHOP, { y: 17.5, lean: 46, weapon: 132, weaponB: 132, big: 1.15, bigB: 1.15, wind: 0.5, lift: 0.4, phase: 0.62, face: 'grit', fx: { rune: 0.7, runeB: 0.7, dust: 0.5, extra: rend(0.58, 0.9, 0.75) } }),
   // Rising out of it as the X fades.
   pose(CHOP, { y: 15, lean: 36, handF: [13, 14, 4], weapon: 126, handB: [13, 14, 4], weaponB: 122, big: 1.06, bigB: 1.06, wind: 0.3, lift: 0.3, phase: 0.8, face: 'stern', fx: { rune: 0.3, runeB: 0.3, extra: rend(0.24, 1, 1) } }),
-  settle(CHOP, 0.45, { wind: 0.3, lift: 0.25, phase: 0.9, face: 'stern' }),
-  settle(CHOP, 0.72, { wind: 0.25, lift: 0.15, phase: 1, face: 'smirk' }),
-  settle(CHOP, 0.92, { wind: 0.22, lift: 0.05, phase: 1.1, face: 'smirk' }),
+  settle(CHOP, 0.45, { big: 1.04, bigB: 1.04, wind: 0.3, lift: 0.25, phase: 0.9, face: 'stern' }),
+  settle(CHOP, 0.72, { big: 1.02, bigB: 1.02, wind: 0.25, lift: 0.15, phase: 1, face: 'smirk' }),
+  settle(CHOP, 0.92, { big: 1, bigB: 1, wind: 0.22, lift: 0.05, phase: 1.1, face: 'smirk' }),
 ];
 
 // ── Cataclysm Blades ─────────────────────────────────────────────────────────────────────────

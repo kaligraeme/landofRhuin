@@ -33,7 +33,7 @@
 import type { RGB, Vec } from '../../paint.js';
 import { rays } from '../fx.js';
 import { mixc, scanPoly } from '../raster.js';
-import { add3, at3, type ChibiPose, clamp, DEPTH, type FxContext, pose, rad, type V3 } from '../rig.js';
+import { add3, at3, type ChibiPose, clamp, DEPTH, type FxContext, lerp, pose, rad, type V3 } from '../rig.js';
 import { heaterOutline, roundOutline, starOutline } from '../shield.js';
 import { GUARDIAN, KITE_SHAPE } from './design.js';
 import { fromReady, READY, settle } from './moves-core.js';
@@ -146,14 +146,23 @@ const WAVE: readonly [number, number, RGB, number][] = [
 /**
  * A wave of light in the kite's own shape standing across the way she faces, `d` ahead of the
  * shield and `size` times as large, its point skimming the floor; `a` its strength. Its middle is
- * thin, every other pixel, so what it passes shows through.
+ * thin, every other pixel, so what it passes shows through. One that flies (`flown`, from 0, just
+ * thrown, to 1, there) and comes toward the viewer would only grow where it stands: it runs down
+ * the screen instead, as far as it has flown over the floor, its point leading, and tips over
+ * toward the viewer as it goes, so it leaves her and lies out ahead of her feet.
  */
-export function kiteWave(x: FxContext, d: number, size: number, a: number): void {
-  const { c, rig } = x;
+export function kiteWave(x: FxContext, d: number, size: number, a: number, flown?: number): void {
+  const { c, cam, rig } = x;
   const g = rig.offhand.o;
   const o: V3 = [g[0] + d, Math.max(g[1], -KITE_SHAPE.bottom * size + 1), g[2] * clamp(1 - d / 60, 0, 1)];
   const under = x.behind(o);
-  const outline = (k: number): Vec[] => KITE.map(([u, v]) => x.proj(add3(o, [0, u * size * k, v * size * k])));
+  let at = (u: number, v: number): Vec => x.proj(add3(o, [0, u * size, v * size]));
+  if (flown !== undefined && cam.view === 'front') {
+    const tall = size * lerp(0.95, 0.66, flown);
+    const mid: Vec = [x.proj(o)[0], cam.ay + o[0] * 0.8 + KITE_SHAPE.bottom * tall];
+    at = (u, v) => [mid[0] - v * size, mid[1] - u * tall];
+  }
+  const outline = (k: number): Vec[] => KITE.map(([u, v]) => at(u * k, v * k));
   const put = (pts: Vec[], col: RGB, al: number, sparse: boolean): void =>
     scanPoly(pts, c.w, c.h, (px, py) => {
       if ((sparse && (px + py) % 2 !== 0) || (!under && onHead(x, px, py))) return;
@@ -486,6 +495,9 @@ const dawnbreak: ChibiPose[] = [
 /** How far from the sword's point Flash's halo opens, in pixels (what it blinds reaches far past the frame: 8 tiles, 328 px). */
 const HALO_R = 90;
 
+/** How far below the ground point her flash's rays may run, the same in every view whatever room its frame has. */
+const RAYS_DOWN = 80;
+
 /**
  * The blinding light at the sword's point (`k` from 0, just burst, to 1, spent): one great flare,
  * its points long to either side; long rays all round it, which leave it and fly on outward as it
@@ -527,7 +539,7 @@ const blinding =
       const th = ((i + 0.5 * hash(i, 211)) / n) * Math.PI * 2;
       const u: Vec = [Math.cos(th), Math.sin(th)];
       const wide = (i % 2 ? 6 : 11) * (1 - 0.35 * k);
-      const room = Math.min((u[0] > 0 ? c.w - 4 - P[0] : P[0] - 4) / Math.max(1e-3, Math.abs(u[0])), (u[1] > 0 ? c.h - 4 - P[1] : P[1] - 4) / Math.max(1e-3, Math.abs(u[1])));
+      const room = Math.min((u[0] > 0 ? c.w - 4 - P[0] : P[0] - 4) / Math.max(1e-3, Math.abs(u[0])), (u[1] > 0 ? x.cam.ay + RAYS_DOWN - P[1] : P[1] - 4) / Math.max(1e-3, Math.abs(u[1])));
       const free = (i % 2 ? 122 : 184) * (0.88 + 0.24 * hash(i, 212)) * (0.74 + 0.26 * Math.min(1, k * 4));
       const far = Math.min(room, free);
       // One the frame stops short dies sooner, so none gather along its edge.

@@ -218,6 +218,9 @@ export interface FxContext {
  *    them (default 14); `rise` (0 to 1, advance it every frame) lifts them, each wrapping round
  *    to the floor when it reaches the top. Those behind him pass behind him.
  *  - `extra`: paints anything else, after the built-in effects, from the choreography's own file.
+ *  - `way`: which way the pose's smear goes round on screen in each view, 1 clockwise and -1 against
+ *    it. It is worked out from the swing where this is left out; give it for one so nearly edge on
+ *    to a view that it would be opened the wrong way (behind him, for a cut that goes round ahead).
  */
 export interface ChibiFx {
   smear?: { from: number; roll?: number; yaw?: number; reach?: number; width?: number; alpha?: number };
@@ -249,6 +252,7 @@ export interface ChibiFx {
   rays?: { k: number; at?: 'main' | 'off' | 'body' | V3; n?: number; len?: number; spin?: number; column?: boolean; radius?: number };
   motes?: { k: number; n?: number; rise?: number };
   extra?: (ctx: FxContext) => void;
+  way?: Record<ChibiView, 1 | -1>;
 }
 
 /** Facial expressions. */
@@ -307,9 +311,11 @@ export type Face = 'stern' | 'shout' | 'grit' | 'hurt' | 'closed' | 'smirk';
  *    his head seen from the front). A level blade held out to his right for Eclipse is
  *    `weapon: 90, yaw: 90`.
  *  - `big`: how large the weapon is painted, about its grip (default 1). Real animators swell a
- *    weapon as it swings and let it settle: 1.2 to 1.35 on the frames of the blow itself, 1.1 on
- *    the wind-up and the follow-through, 1 at rest. Its arcs grow with it. `bigB` is the same for
- *    the off-hand item.
+ *    weapon as it swings and let it settle: 1.2 to 1.4 on the frames of the blow itself; about 1.1
+ *    on the wind-up, more at the top of one heaved overhead (1.2 to 1.3, and 1.45 for the
+ *    Blademaster's short blades crossed over Executioner); then down step by step to 1 at rest (one
+ *    that grows again as it settles pops). Its arcs grow with it. `bigB` is the same for the
+ *    off-hand item.
  *  - `grip`: slides the right hand along the grip (+ toward the guard); `drop`: the sword is not
  *    held (ko, kneel) and lies where `dropAt` (hero space `[f, u, r]` of the grip) puts it, at
  *    `weapon`/`roll`/`yaw` as usual.
