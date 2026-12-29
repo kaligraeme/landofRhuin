@@ -15,7 +15,7 @@ import { dropping, flightPose, LANDING_DUST, shadowScale, sinceTouchdown, type F
 import type { Effects, Fx } from './fx.js';
 import { fillMoon } from './moon.js';
 import { swingTurn } from './swing.js';
-import { auraStrength, DEATHLESS_SECS, drawBlinded, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft } from './tankFx.js';
+import { auraStrength, DEATHLESS_SECS, drawBlinded, drawComet, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft } from './tankFx.js';
 import type { ClientEntity, World } from './world.js';
 
 export interface View {
@@ -47,6 +47,23 @@ const TAKEOFF_DUST = 0.4;
 const DOME = STATUSES.shieldsUp?.aura?.radius ?? 8;
 /** A hero whose facing has a sine below this shows us their back. */
 const AWAY = -0.35;
+
+/** Whether an effect lies on the ground under everyone's feet: a lance of light behind a hero (a dash's) or beyond them (a thrust up the screen), which over them would hide the hero whose it is. */
+const grounded = (f: Fx): boolean => f.kind === 'dash' || (f.kind === 'thrust' && Math.sin(f.d ?? 0) < AWAY);
+
+/**
+ * What a blow of light is painted with: its lightness (%), how thick, and how near its edge (0 to
+ * 1). One that `burns` is thicker, and yellower toward the edge, than the rest: thin orange over a
+ * brown floor is brown.
+ */
+const lightOf = ({ hue, burns }: Pick<Fx, 'hue' | 'burns'>): ((l: number, a: number, edge: number) => string) =>
+  burns ? (l, a, edge) => `hsla(${hue - 4 + 28 * edge}, 100%, ${l - 5}%, ${a ** 0.65})` : (l, a) => `hsla(${hue}, 90%, ${l}%, ${a})`;
+
+/** The chibi an entity is drawn as, if it is one: its form's while it has one. */
+export function chibiOf(world: World, e: ClientEntity): ChibiAnim | null {
+  const form = world.forms.get(e.id);
+  return (form && form.endedAt === null ? formSprite(form.id)?.chibi : null) ?? spriteFor(e.spawn, world.theme.id)?.chibi ?? null;
+}
 
 const MOB_COLORS: Record<MobKind, string> = {
   brute: '#b9533d',
@@ -117,10 +134,10 @@ export class Renderer {
   readonly hitBoxes = new Map<number, { x0: number; y0: number; x1: number; y1: number }>();
   /**
    * The clip and frame each chibi hero showed last frame, from which view, and whose frames they
-   * were (the hero's sprite id, or a form's such as `hero-firebeast`), for debugging from the
-   * console and for the browser tests.
+   * were (the hero's sprite id, or a form's such as `hero-firebeast`): a sweep turns by them, and
+   * they are for debugging from the console and for the browser tests.
    */
-  readonly chibiShown = new Map<number, ChibiPick & { view: Facing; sprite: string }>();
+  readonly chibiShown = new Map<number, ChibiPick & { view: Facing; flip: boolean; sprite: string }>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -914,9 +931,9 @@ export class Renderer {
     }
   }
 
-  // ── The ground under the Tanks' skills ───────────────────────────────────────────────────
+  // ── On the ground, under everyone ────────────────────────────────────────────────────────
 
-  /** What lies on the ground under everyone's feet: broken earth, where a blow being wound up will land, the edge of a shelter. */
+  /** What lies on the ground under everyone's feet: the lances of dashes, broken earth, where a blow being wound up will land, the edge of a shelter. */
   private drawGround(view: View, now: number, serverNow: number): void {
     const g = this.g;
     const { world } = view;
@@ -924,6 +941,10 @@ export class Renderer {
     g.clip(this.floorPath);
     for (const f of view.fx.fx) {
       if (now < f.born) continue;
+      if (grounded(f)) {
+        this.drawOneFx(view, g, f, clamp((now - f.born) / f.life, 0, 1), now);
+        continue;
+      }
       if (f.kind === 'reprisal') f.turn ??= this.sweepTurn(view, f);
       drawTankFx(g, f, now - f.born, 'under', f.faint ? OTHERS : 1);
     }
@@ -938,6 +959,8 @@ export class Renderer {
       if (left > 0) drawDome(g, at.x, at.y, DOME, 'under', SHIELDS_UP_SECS - left, now, auraStrength(SHIELDS_UP_SECS - left, left));
     }
     g.restore();
+    // In the air, over walls and all, but behind him.
+    for (const f of view.fx.fx) if (f.kind === 'comet' && now >= f.born) drawComet(g, f, now - f.born, f.faint ? OTHERS : 1);
   }
 
   /** How long ago (seconds) the latest snapshot of an entity was taken. */
@@ -1141,10 +1164,9 @@ export class Renderer {
     const flight = world.flights.get(e.id);
     if (flight?.kind === 'aloft' && layer === 'back') drawPlunge(g, e.x, e.y, this.aloft.get(e.id)?.z ?? 0, flight.high, (now - flight.at) / flight.secs, mine ? 1 : OTHERS);
     if (deathless > 0) drawDeathless(g, e.x, e.y, layer, DEATHLESS_SECS - deathless, now, e.id, statusLeft(e.snap, 'unbound', age) > 0, auraStrength(DEATHLESS_SECS - deathless, deathless) * (mine ? 1 : 0.8));
-    if (layer === 'back') return;
     const shield = statusLeft(e.snap, 'shieldsUp', age);
-    if (shield > 0) drawWard(g, e.x, e.y + 0.15, e.y + 0.15 - (this.tops.get(e.id) ?? e.y - 2), SHIELDS_UP_SECS - shield, now, auraStrength(SHIELDS_UP_SECS - shield, shield) * (mine ? 1 : 0.8));
-    if (statusLeft(e.snap, 'sheltered', age) >= 0) drawSheltered(g, e.x, e.y, now, e.id, mine ? 1 : 0.7);
+    if (shield > 0) drawWard(g, e.x, e.y + 0.15, e.y + 0.15 - (this.tops.get(e.id) ?? e.y - 2), layer, SHIELDS_UP_SECS - shield, now, auraStrength(SHIELDS_UP_SECS - shield, shield) * (mine ? 1 : 0.8));
+    if (layer === 'front' && statusLeft(e.snap, 'sheltered', age) >= 0) drawSheltered(g, e.x, e.y, now, e.id, mine ? 1 : 0.7);
   }
 
   /** The guard of a hero holding a parry, if they are. */
@@ -1373,7 +1395,7 @@ export class Renderer {
       },
       show,
     );
-    this.chibiShown.set(e.id, { ...pick, view: facing, sprite: hero.id });
+    this.chibiShown.set(e.id, { ...pick, view: facing, flip, sprite: hero.id });
     const clipFrames = sheet.frames[pick.clip];
     const f = (clipFrames[pick.frame] ?? clipFrames[0] ?? sheet.frames.idle[0]) as ChibiFrame;
     const hitAt = world.lastHit.get(e.id);
@@ -1901,7 +1923,7 @@ export class Renderer {
       g.restore();
     }
     for (const f of view.fx.fx) {
-      if (now < f.born) continue; // A swing's sweep waits for the weapon to come round.
+      if (now < f.born || grounded(f)) continue; // A swing's sweep waits for the weapon to come round.
       const k = clamp((now - f.born) / f.life, 0, 1);
       this.drawOneFx(view, g, f, k, now);
     }
@@ -2002,11 +2024,14 @@ export class Renderer {
         f.turn ??= this.sweepTurn(view, f);
         this.drawSweep(g, f, x, y, k, col, f.follow === view.world.meId ? 1 : OTHERS);
         break;
+      case 'fan':
+        this.drawFan(g, f, x, y, k, col);
+        break;
       case 'thrust':
         g.save();
         g.translate(x, y);
         g.rotate(f.d ?? 0);
-        this.drawLance(g, 0.2, f.r, Math.max(0.4, f.a ?? 1), k, col, f.follow === view.world.meId ? 1 : OTHERS);
+        this.drawLance(g, f, 0.2, f.r, Math.max(0.4, f.a ?? 1), k, f.follow === view.world.meId ? 1 : OTHERS);
         g.restore();
         break;
       case 'gleam': {
@@ -2048,11 +2073,11 @@ export class Renderer {
         break;
       }
       case 'dash': {
-        // A blow that cuts down all in its path leaves a lance of light along it; a leap or a blink a slim streak.
+        // A blow that cuts down all in its path leaves a lance of light along it; a leap, a blink or a dash that a wall turned aside a slim streak.
         g.save();
         g.translate(f.x, f.y);
         g.rotate(Math.atan2(f.y2 - f.y, f.x2 - f.x));
-        this.drawLance(g, -0.5, Math.hypot(f.x2 - f.x, f.y2 - f.y) + 0.3, f.a || 0.55, k, col, f.follow === view.world.meId || !f.a ? 1 : 0.7);
+        this.drawLance(g, f, -0.5, Math.hypot(f.x2 - f.x, f.y2 - f.y) + 0.3, f.a || 0.55, k, f.follow === view.world.meId || !f.a ? 1 : 0.7);
         g.restore();
         break;
       }
@@ -2125,11 +2150,11 @@ export class Renderer {
     const e = f.follow !== null ? world.ents.get(f.follow) : undefined;
     const act = e && world.acts.get(e.id);
     if (!e || !act) return 1;
-    const form = world.forms.get(e.id);
-    const chibi = (form && form.endedAt === null ? formSprite(form.id)?.chibi : undefined) ?? spriteFor(e.spawn, world.theme.id)?.chibi;
+    const chibi = chibiOf(world, e);
     if (!chibi) return 1;
-    const facing = this.motion.get(e.id)?.facing ?? 'side';
-    return swingTurn(chibi.hero, actClip(act), facing, facing === 'side' && Math.cos(e.f) < -0.05);
+    // (As drawn: a view that has yet to load is stood in for by the side one.)
+    const shown = this.chibiShown.get(e.id);
+    return swingTurn(chibi.hero, actClip(act), shown?.view ?? 'side', shown?.flip);
   }
 
   /**
@@ -2156,13 +2181,14 @@ export class Renderer {
     if (f.turn === -1) g.scale(1, -1);
     g.globalAlpha = (1 - k ** 2) * strength;
     const body = g.createRadialGradient(0, 0, r * 0.4, 0, 0, r);
-    body.addColorStop(0, col(48, 0.05));
-    body.addColorStop(0.45, col(52, 0.3));
-    body.addColorStop(0.8, col(62, 0.62));
-    body.addColorStop(1, col(74, 0.85));
+    const light = lightOf(f);
+    body.addColorStop(0, light(48, 0.05, 0));
+    body.addColorStop(0.45, light(52, 0.3, 0.2));
+    body.addColorStop(0.8, light(62, 0.62, 0.5));
+    body.addColorStop(1, light(74, 0.85, 0.9));
     g.fillStyle = body;
     moon(0, 1);
-    g.fillStyle = col(82, 0.75);
+    g.fillStyle = light(82, 0.75, 1);
     moon(0.02, 0.24);
     g.fillStyle = 'rgba(255, 255, 255, 0.95)';
     moon(0.03, 0.12);
@@ -2173,12 +2199,55 @@ export class Renderer {
         const roll = (n: number): number => Math.abs(Math.sin(f.seed + i * 12.9 + n * 78.2) * 43758.5) % 1;
         const d = r * (0.72 + 0.26 * roll(1));
         const a = lead + 0.03 + 0.2 * roll(2);
+        // A cut's stop where its sector does.
+        const end = Math.min(a + 0.06 + 0.2 * roll(4), spin ? Infinity : half);
+        if (end <= a) continue;
         g.lineWidth = 0.03 + 0.05 * roll(3);
         g.beginPath();
-        g.arc(0, 0, d, a, a + 0.06 + 0.2 * roll(4));
+        g.arc(0, 0, d, a, end);
         g.stroke();
       }
     }
+    g.restore();
+  }
+
+  /** A spray of shot: a soft fan of light, brightest at the edge of what it strikes, there at once and burning away from one side to the other. */
+  private drawFan(g: CanvasRenderingContext2D, f: Fx, x: number, y: number, k: number, col: (l: number, a: number) => string): void {
+    const half = (f.a ?? 1.5) / 2;
+    const lead = -half + 2 * half * (1 - Math.pow(1 - Math.min(1, k * 1.45), 2));
+    const tail = -half + 2 * half * k ** 3;
+    const r = f.r;
+    g.save();
+    g.translate(x, y);
+    g.rotate(f.d ?? 0);
+    g.globalAlpha = 1 - k * k;
+    const grad = g.createRadialGradient(0, 0, r * 0.32, 0, 0, r);
+    grad.addColorStop(0, col(55, 0));
+    grad.addColorStop(0.6, col(55, 0.25));
+    grad.addColorStop(0.85, col(68, 0.64));
+    grad.addColorStop(0.95, col(88, 0.96));
+    grad.addColorStop(1, col(70, 0));
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(0, 0, r, tail, lead);
+    // The inner edge curls back to a fine point at the tail.
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const a = lead + (tail - lead) * t;
+      const inner = r * (0.32 + 0.68 * t * t);
+      g.lineTo(Math.cos(a) * inner, Math.sin(a) * inner);
+    }
+    g.fill();
+    g.strokeStyle = col(96, 0.96);
+    g.lineWidth = 0.064;
+    g.beginPath();
+    g.arc(0, 0, r * 0.96, lead - (lead - tail) * 0.58, lead);
+    g.stroke();
+    g.strokeStyle = col(80, 0.76);
+    g.lineWidth = 0.035;
+    g.beginPath();
+    g.arc(0, 0, r * 0.79, tail, tail + (lead - tail) * 0.72);
+    g.stroke();
     g.restore();
   }
 
@@ -2187,7 +2256,8 @@ export class Renderer {
    * driven to its full length at once, its tail then running up to its point, with rings of force
    * bursting round it. It keeps within the lane that is struck.
    */
-  private drawLance(g: CanvasRenderingContext2D, from: number, to: number, width: number, k: number, col: (l: number, a: number) => string, strength: number): void {
+  private drawLance(g: CanvasRenderingContext2D, f: Fx, from: number, to: number, width: number, k: number, strength: number): void {
+    const col = (l: number, a: number): string => `hsla(${f.hue}, 90%, ${l}%, ${a})`;
     const tip = from + (to - from) * (1 - 0.5 * (1 - Math.min(1, k * 3)) ** 2);
     const tail = from + (tip - from) * 0.8 * k ** 1.6;
     const L = tip - tail;
@@ -2206,12 +2276,13 @@ export class Renderer {
     };
     g.globalAlpha = (1 - k ** 3) * strength;
     const body = g.createLinearGradient(tail, 0, tip, 0);
-    body.addColorStop(0, col(50, 0));
-    body.addColorStop(0.5, col(56, 0.45));
-    body.addColorStop(1, col(70, 0.85));
+    const light = lightOf(f);
+    body.addColorStop(0, light(50, 0, 0));
+    body.addColorStop(0.5, light(56, 0.45, 0.2));
+    body.addColorStop(1, light(70, 0.85, 0.7));
     g.fillStyle = body;
     leaf(1, 0);
-    g.fillStyle = col(80, 0.7);
+    g.fillStyle = light(80, 0.7, 1);
     leaf(0.6, 0.12);
     g.fillStyle = 'rgba(255, 255, 255, 0.95)';
     leaf(0.3, 0.2);

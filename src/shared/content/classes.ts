@@ -258,11 +258,11 @@ const tgSkills: WeaponDef['skills'] = [
     gleam: { plate: 'BREAK', text: 'The slash also stuns every foe it strikes for 1.5s, and builds a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }, { kind: 'stagger', amount: 15 }] },
   }),
   def({
-    id: 'gravebreaker', name: 'Gravebreaker', glyph: '⇓', hue: 285, slot: 'q', cooldown: 9, windup: 0.6, commit: true, during: [{ status: 'aloft' }], aloft: 3, aggro: 3, delivery: { kind: 'self', radius: 4.5 }, description: 'Leap high into the air, where nothing can touch you, and come down blade first 0.6s later: potency 300 to every foe within 4.5 tiles, and they are thrown into the air, helpless, for 1s. Builds a great deal of aggro.', effects: [dmg(300), { kind: 'knockup', duration: 1 }, { kind: 'stagger', amount: 20 }],
+    id: 'gravebreaker', name: 'Gravebreaker', glyph: '⇓', hue: 348, slot: 'q', cooldown: 9, windup: 0.6, commit: true, during: [{ status: 'aloft' }], aloft: 3, aggro: 3, delivery: { kind: 'self', radius: 4.5 }, description: 'Leap high into the air, where nothing can touch you, and come down blade first 0.6s later: potency 300 to every foe within 4.5 tiles, and they are thrown into the air, helpless, for 1s. Builds a great deal of aggro.', effects: [dmg(300), { kind: 'knockup', duration: 1 }, { kind: 'stagger', amount: 20 }],
     gleam: { plate: 'GATHER', text: 'Reaches 7 tiles instead of 4.5 and drags the foes it lifts up to 5 tiles toward you.', delivery: { kind: 'self', radius: 7 }, effects: [{ kind: 'pull', distance: 5 }] },
   }),
   def({
-    id: 'dreadLeap', name: 'Dread Leap', glyph: '⤵', hue: 265, slot: 'e', cooldown: 8, iframes: 0.3, aggro: 1.5, delivery: { kind: 'leap', range: 8, radius: 3 }, description: 'Leap up to 8 tiles to your aim and crash down among your foes: potency 240 to everything within 3 tiles of where you land, and a great deal of aggro.', effects: [dmg(240), { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 10 }],
+    id: 'dreadLeap', name: 'Dread Leap', glyph: '⤵', hue: 356, slot: 'e', cooldown: 8, iframes: 0.3, aggro: 1.5, delivery: { kind: 'leap', range: 8, radius: 3 }, description: 'Leap up to 8 tiles to your aim and crash down among your foes: potency 240 to everything within 3 tiles of where you land, and a great deal of aggro.', effects: [dmg(240), { kind: 'aggro', amount: 3000 }, { kind: 'stagger', amount: 10 }],
     gleam: { plate: 'STUN', text: 'Stuns the foes where you land for 1.5s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({

@@ -218,6 +218,9 @@ export interface FxContext {
  *    them (default 14); `rise` (0 to 1, advance it every frame) lifts them, each wrapping round
  *    to the floor when it reaches the top. Those behind him pass behind him.
  *  - `extra`: paints anything else, after the built-in effects, from the choreography's own file.
+ *  - `way`: paints nothing. Which way an arc of the pose's own (`extra`) goes round on screen in each
+ *    view, 1 clockwise and -1 against it, where its painter is told rather than works it out: the
+ *    sweep the game draws in the world goes by it (game/swing.ts).
  */
 export interface ChibiFx {
   smear?: { from: number; roll?: number; yaw?: number; reach?: number; width?: number; alpha?: number };
@@ -249,6 +252,7 @@ export interface ChibiFx {
   rays?: { k: number; at?: 'main' | 'off' | 'body' | V3; n?: number; len?: number; spin?: number; column?: boolean; radius?: number };
   motes?: { k: number; n?: number; rise?: number };
   extra?: (ctx: FxContext) => void;
+  way?: Partial<Record<ChibiView, 1 | -1>>;
 }
 
 /** Facial expressions. */

@@ -6,7 +6,7 @@
 import { CHAIN_RESET, COMBO_HOLD, CRIT_CHANCE, CRIT_MULT, GLEAM_GRACE, GLEAM_WINDOW, PARTY_EFFECT_RADIUS, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK, ROLL_DISTANCE } from '../../shared/constants.js';
 import { FORMS, gleamed, skillDef, WEAPONS, type BasicAttack, type Delivery, type Effect, type FormDef, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES, statusDef } from '../../shared/content/statuses.js';
-import { angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
+import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, lineOfSight, moveCircle, nearestFree } from '../../shared/map.js';
 import { addAggro, damageAggro, healAggro, shedAggro, taunt } from './aggro.js';
 import type { Instance } from './instance.js';
@@ -525,6 +525,9 @@ export function dodge(inst: Instance, p: Player, dx: number, dy: number): string
   return null;
 }
 
+/** How far (radians) a wall may turn a dash from its aim before the lane it strikes no longer lies along the way it went. */
+const TURNED = 0.17;
+
 /** Tells everyone a player has just dashed here from `from`: how far, which way, and `width` tiles wide if it cuts down all in its path. */
 function emitDash(inst: Instance, p: Player, from: Vec, hue: number, width = 0): void {
   inst.emit({ e: 'fx', k: 'dash', s: p.id, x: from.x, y: from.y, d: Math.atan2(p.y - from.y, p.x - from.x), l: Math.hypot(p.x - from.x, p.y - from.y), a: width, hue });
@@ -616,7 +619,8 @@ function releaseSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boo
     case 'dash': {
       const { to, shape } = dashLane(inst, p, d, dir);
       inst.movePlayer(p, to.x, to.y);
-      emitDash(inst, p, start, skill.hue, d.width);
+      // Turned along a wall, it did not go down the lane it strikes: no width then, for the client would show one that nothing was struck in.
+      emitDash(inst, p, start, skill.hue, Math.abs(angleDiff(angleTo(start, p), dir)) < TURNED ? d.width : 0);
       dealt = applyEffects(inst, p, skill, enemiesIn(inst, shape), start, [p], aim);
       break;
     }

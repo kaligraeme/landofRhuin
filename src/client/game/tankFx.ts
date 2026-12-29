@@ -207,6 +207,11 @@ function tone(hex: string, k: number): string {
 }
 
 // ── The landings: Gravebreaker, Dawnbreak and the end of a Dread Leap ──────────────────────
+//
+// The heroes' own frames bring the ring of spikes or of light that springs up round them. The world
+// adds what lies beyond a frame: the floor breaking, the stones it throws, light on the ground, and
+// the wave rolling out to exactly where the blow ends. All but the stones and the dust lies under
+// the bodies, so that nothing hides the hero.
 
 interface Palette {
   hot: string;
@@ -215,15 +220,13 @@ interface Palette {
   crack: string;
   glow: string;
   light: boolean;
-  /** How tall what bursts up out of the ground stands (tiles). */
-  spires: number;
 }
-const GRAVE: Palette = { hot: '250, 236, 255', body: '196, 92, 255', crack: '14, 6, 22', glow: '176, 70, 255', light: false, spires: 2.3 };
-const DREAD: Palette = { hot: '236, 226, 255', body: '122, 84, 255', crack: '10, 6, 24', glow: '110, 66, 240', light: false, spires: 1.5 };
-const DAWN: Palette = { hot: '255, 253, 236', body: '255, 204, 84', crack: '255, 246, 206', glow: '255, 190, 60', light: true, spires: 2.9 };
+/** The Dark Knight's: crimson light in black ground, as his own frames burn. */
+const GRAVE: Palette = { hot: '255, 242, 242', body: '255, 32, 75', crack: '20, 7, 20', glow: '184, 15, 60', light: false };
+const DAWN: Palette = { hot: '255, 253, 236', body: '255, 204, 84', crack: '255, 246, 206', glow: '255, 190, 60', light: true };
 
-/** The ground broken open from the middle to `r`: tapering cracks that fork, and the breaks that join them. */
-function crackPath(r: number, seed: number): Path2D {
+/** The ground broken open from `heart` (a share of `r`) to `r`: tapering cracks that fork, and the breaks that join them. */
+function crackPath(r: number, seed: number, heart: number): Path2D {
   const p = new Path2D();
   const spokes = Math.round(7 + r * 0.7);
   const wide = 0.1 + r * 0.016;
@@ -249,7 +252,7 @@ function crackPath(r: number, seed: number): Path2D {
   };
   for (let i = 0; i < spokes; i++) {
     const a = ((i + 0.55 * roll(seed, i, 0)) / spokes) * TAU;
-    const pts = crack(a, r * 0.05, r * (0.7 + 0.25 * roll(seed, i, 20)), wide * 1.5, i, 0);
+    const pts = crack(a, r * heart, r * (0.7 + 0.25 * roll(seed, i, 20)), wide * 1.5, i, 0);
     joints.push(pts[2] as [number, number]);
     const [fa, fd] = pts[3] as [number, number];
     crack(fa, fd, fd + r * (0.18 + 0.16 * roll(seed, i, 21)), wide * 0.7, i + 40, roll(seed, i, 22) < 0.5 ? 0.42 : -0.42);
@@ -275,73 +278,7 @@ function crackPath(r: number, seed: number): Path2D {
 /** Seconds a landing's wave takes to reach its edge. */
 const WAVE = 0.34;
 
-/**
- * What bursts out of the ground as the wave passes: spires of dark stone burning at the edges, or
- * blades of light. Those behind the middle belong under the bodies, those before it over them.
- */
-function spires(g: G, f: Fx, r: number, age: number, pal: Palette, layer: Layer): void {
-  if (age > 0.75) return;
-  const n = Math.round(8 + r * 2);
-  if (pal.light) g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < n; i++) {
-    const a = ((i + 0.7 * roll(f.seed, i, 60)) / n) * TAU;
-    const d = r * (i % 2 ? 0.58 + 0.3 * roll(f.seed, i, 61) : 0.24 + 0.22 * roll(f.seed, i, 61));
-    const y = Math.sin(a) * d;
-    if ((y < 0) !== (layer === 'under')) continue;
-    const t = age - (WAVE * 0.8 * d) / r;
-    const stay = 0.24 + 0.16 * roll(f.seed, i, 62);
-    if (t <= 0 || t >= stay + 0.14) continue;
-    const up = out(t / 0.07, 2.4) * (1 - clamp((t - stay * 0.55) / (stay * 0.45 + 0.14), 0, 1) ** 1.5);
-    const tall = pal.spires * (0.5 + 0.5 * roll(f.seed, i, 63)) * (1.1 - (0.45 * d) / r) * up;
-    const wide = (pal.light ? 0.13 : 0.2) + 0.12 * roll(f.seed, i, 64);
-    const x = Math.cos(a) * d;
-    const lean = Math.cos(a) * tall * 0.28;
-    const tip = y - tall;
-    if (pal.light) {
-      const up2 = g.createLinearGradient(x, y, x + lean, tip);
-      up2.addColorStop(0, `rgba(${pal.hot}, 0.95)`);
-      up2.addColorStop(0.35, `rgba(${pal.body}, 0.75)`);
-      up2.addColorStop(1, `rgba(${pal.body}, 0)`);
-      g.fillStyle = up2;
-      // A lance of light: a point in the ground, broadest a little way up.
-      const bx = x + lean * 0.16;
-      const by = y - tall * 0.16;
-      g.beginPath();
-      g.moveTo(x, y + 0.1);
-      g.lineTo(bx - wide, by);
-      g.lineTo(x + lean, tip);
-      g.lineTo(bx + wide, by);
-      g.closePath();
-      g.fill();
-      stamp(g, pal.body, x, y, wide * 2.6, wide * 1.3, 0.7 * up);
-      continue;
-    }
-    g.fillStyle = `rgba(${pal.body}, 0.95)`;
-    g.beginPath();
-    g.moveTo(x - wide - 0.06, y + 0.03);
-    g.lineTo(x + lean, tip - 0.14);
-    g.lineTo(x + wide + 0.06, y + 0.03);
-    g.closePath();
-    g.fill();
-    g.fillStyle = `rgb(${pal.crack})`;
-    g.beginPath();
-    g.moveTo(x - wide, y + 0.05);
-    g.lineTo(x + lean, tip);
-    g.lineTo(x + wide, y + 0.05);
-    g.closePath();
-    g.fill();
-    g.fillStyle = `rgba(${pal.body}, 0.42)`;
-    g.beginPath();
-    g.moveTo(x + wide * 0.1, y + 0.05);
-    g.lineTo(x + lean, tip);
-    g.lineTo(x + wide, y + 0.05);
-    g.closePath();
-    g.fill();
-  }
-  g.globalCompositeOperation = 'source-over';
-}
-
-/** The stones a landing throws out: those in the air over everyone, those that have come down under them. */
+/** The stones a landing throws out: those in the air on this side over everyone, those behind, or come down again, under them. */
 function stones(g: G, f: Fx, r: number, age: number, life: number, layer: Layer): void {
   const fade = clamp((life - age) / (life * 0.3), 0, 1);
   const rock = f.stone ?? '#6d6475';
@@ -351,12 +288,15 @@ function stones(g: G, f: Fx, r: number, age: number, life: number, layer: Layer)
   for (let i = 0; i < n; i++) {
     const air = 0.5 + 0.35 * roll(f.seed, i, 91);
     const t = age / air;
-    if ((t < 1) !== (layer === 'over')) continue;
     const a = ((i + roll(f.seed, i, 90)) / n) * TAU;
-    const d = 0.3 + (r * (0.3 + 0.62 * roll(f.seed, i, 92)) - 0.3) * Math.min(1, t);
+    if ((t < 1 && Math.sin(a) > 0) !== (layer === 'over')) continue;
+    // From round his feet; those flung toward us low, so that they clear his face.
+    const near = Math.min(1.1, r * 0.3);
+    const d = near + r * (0.92 - near / r) * (0.12 + 0.88 * roll(f.seed, i, 92)) * Math.min(1, t);
+    const low = Math.sin(a) > 0 ? 0.3 + 0.7 * Math.abs(Math.cos(a)) : 1;
     const x = Math.cos(a) * d;
     const y = Math.sin(a) * d;
-    const z = t < 1 ? (1 + 2.1 * roll(f.seed, i, 93)) * 4 * t * (1 - t) : 0;
+    const z = t < 1 ? (1 + 2.1 * roll(f.seed, i, 93)) * low * 4 * t * (1 - t) : 0;
     const size = (0.08 + 0.15 * roll(f.seed, i, 94) ** 2) * Math.min(1.1, r / 4);
     if (t < 1) {
       g.fillStyle = 'rgba(0, 0, 0, 0.35)';
@@ -382,13 +322,14 @@ function stones(g: G, f: Fx, r: number, age: number, life: number, layer: Layer)
   }
 }
 
-/** A landing's ground: broken open, slabs of the floor heaved up on end round the hole. */
-function landingUnder(g: G, f: Fx, r: number, age: number, life: number, pal: Palette): void {
+/** A landing's ground: broken open, slabs of the floor heaved up on end round the hole, and the wave going out over it. `drag` (GATHER) pulls the foes back in after it. */
+function landingUnder(g: G, f: Fx, r: number, age: number, life: number, pal: Palette, drag: boolean): void {
   const fade = 1 - clamp((age - life * 0.55) / (life * 0.45), 0, 1);
   const open = out(age / 0.13, 2.4);
   const heat = clamp(1 - age / (life * 0.75), 0, 1);
   const was = g.globalAlpha;
-  f.path ??= crackPath(r, f.seed);
+  // The Guardian's frames break the ground round them open themselves: the world goes on from there.
+  f.path ??= crackPath(r, f.seed, pal.light ? 0.24 : 0.05);
   if (!pal.light) stamp(g, '6, 3, 12', 0, 0, r * 0.66, r * 0.66, 0.78 * fade);
   stamp(g, pal.glow, 0, 0, r * (0.5 + 0.4 * open), r * (0.5 + 0.4 * open), (pal.light ? 0.6 : 0.45) * heat);
   g.save();
@@ -436,23 +377,9 @@ function landingUnder(g: G, f: Fx, r: number, age: number, life: number, pal: Pa
     g.globalAlpha = was;
     stones(g, f, r, age, life, 'under');
   }
-  spires(g, f, r, age, pal, 'under');
-}
-
-/** What a landing throws up over everyone: the wave out to exactly its edge, stones or splinters of light, dust. */
-function landingOver(g: G, f: Fx, r: number, age: number, life: number, pal: Palette, drag: boolean): void {
+  // The blow itself: a flash on the ground at the point of the blade.
+  if (age < 0.2) stamp(g, pal.hot, 0, 0, 1.6 + 5 * age, 1.6 + 5 * age, 0.8 * (1 - age / 0.2));
   const wave = clamp(age / WAVE, 0, 1);
-  const was = g.globalAlpha;
-  if (!pal.light) {
-    // Dust rolling outward, low.
-    for (let i = 0; i < 14; i++) {
-      const a = ((i + roll(f.seed, i, 70)) / 14) * TAU;
-      const d = r * (0.25 + 0.66 * out(age / 0.7, 2) * (0.65 + 0.35 * roll(f.seed, i, 71)));
-      const size = 0.4 + 0.75 * out(age / 0.8, 2);
-      stamp(g, '158, 142, 150', Math.cos(a) * d, Math.sin(a) * d - 0.12 - 0.35 * clamp(age, 0, 1), size, size * 0.72, 0.42 * clamp(1 - age / (life * 0.72), 0, 1));
-    }
-  }
-  spires(g, f, r, age, pal, 'over');
   if (wave < 1) {
     g.globalAlpha = was * (1 - wave ** 3);
     shockFront(g, r * out(wave, 2.4), r * 0.42 * (1 - wave * 0.45), 0.05 + 0.11 * (1 - wave), f.seed, pal.hot, pal.body, 0.8, pal.light ? 0.7 : 0.22);
@@ -465,73 +392,69 @@ function landingOver(g: G, f: Fx, r: number, age: number, life: number, pal: Pal
     g.arc(0, 0, r - 0.04, 0, TAU);
     g.stroke();
   }
-  if (drag) {
-    // GATHER: streaks racing back in along the ground, as the foes do.
-    const back = clamp((age - 0.12) / 0.45, 0, 1);
-    if (back > 0 && back < 1) {
-      g.strokeStyle = `rgba(${pal.hot}, ${0.85 * Math.sin(Math.PI * back)})`;
-      g.lineCap = 'round';
-      g.lineWidth = 0.075;
-      g.beginPath();
-      for (let i = 0; i < 26; i++) {
-        const a = ((i + roll(f.seed, i, 80)) / 26) * TAU;
-        const head = r * (1 - 0.76 * back * (0.75 + 0.25 * roll(f.seed, i, 81)));
-        const tail = Math.min(r, head + r * 0.22 * (1 - back * 0.4));
-        g.moveTo(Math.cos(a + 0.12) * tail, Math.sin(a + 0.12) * tail);
-        g.quadraticCurveTo(Math.cos(a + 0.03) * (head + tail) * 0.5, Math.sin(a + 0.03) * (head + tail) * 0.5, Math.cos(a) * head, Math.sin(a) * head);
-      }
-      g.stroke();
-      g.lineCap = 'butt';
+  const back = drag ? clamp((age - 0.12) / 0.45, 0, 1) : 0;
+  if (back > 0 && back < 1) {
+    // Streaks racing back in along the ground, as the foes do.
+    g.strokeStyle = `rgba(${pal.hot}, ${0.85 * Math.sin(Math.PI * back)})`;
+    g.lineCap = 'round';
+    g.lineWidth = 0.075;
+    g.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const a = ((i + roll(f.seed, i, 80)) / 26) * TAU;
+      const head = r * (1 - 0.76 * back * (0.75 + 0.25 * roll(f.seed, i, 81)));
+      const tail = Math.min(r, head + r * 0.22 * (1 - back * 0.4));
+      g.moveTo(Math.cos(a + 0.12) * tail, Math.sin(a + 0.12) * tail);
+      g.quadraticCurveTo(Math.cos(a + 0.03) * (head + tail) * 0.5, Math.sin(a + 0.03) * (head + tail) * 0.5, Math.cos(a) * head, Math.sin(a) * head);
     }
+    g.stroke();
+    g.lineCap = 'butt';
   }
-  if (pal.light) {
-    // Splinters of light thrown up and out, turning to face the way they fly.
-    const n = Math.round(10 + r * 3);
-    for (let i = 0; i < n; i++) {
-      const t = age / (0.45 + 0.4 * roll(f.seed, i, 91));
-      if (t >= 1) continue;
-      const a = ((i + roll(f.seed, i, 90)) / n) * TAU;
-      const far = r * (0.35 + 0.6 * roll(f.seed, i, 92));
-      const high = 1 + 2 * roll(f.seed, i, 93);
-      const d = 0.3 + (far - 0.3) * out(t, 1.7);
-      const vx = Math.cos(a) * far * 1.7 * (1 - t) ** 0.7;
-      const vy = Math.sin(a) * far * 1.7 * (1 - t) ** 0.7 - high * 4 * (1 - 2 * t);
-      const v = Math.hypot(vx, vy) || 1;
-      const len = 0.16 + 0.3 * roll(f.seed, i, 94);
-      const x = Math.cos(a) * d;
-      const y = Math.sin(a) * d - high * 4 * t * (1 - t);
-      const w = 0.05 + 0.03 * roll(f.seed, i, 95);
-      g.fillStyle = `rgba(${i % 2 ? pal.hot : pal.body}, ${1 - t ** 2})`;
-      g.beginPath();
-      g.moveTo(x + (vx / v) * len, y + (vy / v) * len);
-      g.lineTo(x - (vy / v) * w, y + (vx / v) * w);
-      g.lineTo(x - (vx / v) * len, y - (vy / v) * len);
-      g.lineTo(x + (vy / v) * w, y - (vx / v) * w);
-      g.closePath();
-      g.fill();
+}
+
+/** What a landing throws up over everyone: stones and dust, or splinters of light. */
+function landingOver(g: G, f: Fx, r: number, age: number, life: number, pal: Palette): void {
+  if (!pal.light) {
+    // Dust rolling outward, low.
+    for (let i = 0; i < 14; i++) {
+      const a = ((i + roll(f.seed, i, 70)) / 14) * TAU;
+      const d = r * (0.25 + 0.66 * out(age / 0.7, 2) * (0.65 + 0.35 * roll(f.seed, i, 71)));
+      const size = 0.4 + 0.75 * out(age / 0.8, 2);
+      stamp(g, '158, 142, 150', Math.cos(a) * d, Math.sin(a) * d - 0.12 - 0.35 * clamp(age, 0, 1), size, size * 0.72, 0.42 * clamp(1 - age / (life * 0.72), 0, 1));
     }
-    // A pillar of light where the sword went in.
-    if (age < 0.6) {
-      const lit = 1 - age / 0.6;
-      g.globalCompositeOperation = 'lighter';
-      shaft(g, pal.body, 0, 0.25, 1.9 * (0.6 + 0.4 * lit), 5.4 * out(age / 0.09, 2), 0.6 * lit);
-      shaft(g, pal.hot, 0, 0.2, 0.7 * lit, 4.6 * out(age / 0.09, 2), 0.8 * lit ** 1.5);
-      g.globalCompositeOperation = 'source-over';
-    }
-  } else stones(g, f, r, age, life, 'over');
-  // The blow itself: one quick star of light at the point of the blade.
-  if (age < 0.17) {
-    const k = age / 0.17;
-    stamp(g, pal.body, 0, -0.1, 1.9, 1.5, 0.85 * (1 - k));
-    g.fillStyle = `rgba(${pal.hot}, ${1 - k ** 2})`;
-    star(g, 0, -0.15, 1.1 + 1.4 * k, 0, 0.13 * (1 - k * 0.6));
+    stones(g, f, r, age, life, 'over');
+    return;
+  }
+  // Splinters of light thrown up and out, turning to face the way they fly.
+  const n = Math.round(10 + r * 3);
+  for (let i = 0; i < n; i++) {
+    const t = age / (0.45 + 0.4 * roll(f.seed, i, 91));
+    if (t >= 1) continue;
+    const a = ((i + roll(f.seed, i, 90)) / n) * TAU;
+    const far = r * (0.35 + 0.6 * roll(f.seed, i, 92));
+    const high = 1 + 2 * roll(f.seed, i, 93);
+    const d = 0.3 + (far - 0.3) * out(t, 1.7);
+    const vx = Math.cos(a) * far * 1.7 * (1 - t) ** 0.7;
+    const vy = Math.sin(a) * far * 1.7 * (1 - t) ** 0.7 - high * 4 * (1 - 2 * t);
+    const v = Math.hypot(vx, vy) || 1;
+    const len = 0.16 + 0.3 * roll(f.seed, i, 94);
+    const x = Math.cos(a) * d;
+    const y = Math.sin(a) * d - high * 4 * t * (1 - t);
+    const w = 0.05 + 0.03 * roll(f.seed, i, 95);
+    g.fillStyle = `rgba(${i % 2 ? pal.hot : pal.body}, ${1 - t ** 2})`;
+    g.beginPath();
+    g.moveTo(x + (vx / v) * len, y + (vy / v) * len);
+    g.lineTo(x - (vy / v) * w, y + (vx / v) * w);
+    g.lineTo(x - (vx / v) * len, y - (vy / v) * len);
+    g.lineTo(x + (vy / v) * w, y - (vx / v) * w);
+    g.closePath();
+    g.fill();
   }
 }
 
 /** A hero in a wind-up aloft: a streak drawn up after him as he springs, and a dark lance of light over him as he comes down. */
 export function drawPlunge(g: G, x: number, y: number, z: number, high: number, k: number, strength: number): void {
   const rising = clamp(1 - Math.abs(k - 0.16) / 0.2, 0, 1);
-  const falling = clamp((k - 0.72) / 0.12, 0, 1);
+  const falling = clamp((k - 0.72) / 0.12, 0, 1) * clamp(1 - (k - 1) / 0.2, 0, 1);
   const lit = Math.max(rising * 0.6, falling);
   if (lit <= 0) return;
   // From the ground up to him on the way up; from the top down to him on the way down.
@@ -540,7 +463,7 @@ export function drawPlunge(g: G, x: number, y: number, z: number, high: number, 
   if (foot - top < 0.2) return;
   g.save();
   g.globalAlpha *= strength * lit;
-  for (const [w, color, a] of [[0.9, '196, 92, 255', 0.4], [0.5, '14, 6, 22', 0.8], [0.16, '250, 236, 255', 0.9]] as const) {
+  for (const [w, color, a] of [[0.9, '255, 32, 75', 0.45], [0.5, '20, 7, 20', 0.85], [0.16, '255, 242, 242', 0.9]] as const) {
     const grad = g.createLinearGradient(0, falling > 0 ? foot : top, 0, falling > 0 ? top : foot);
     grad.addColorStop(0, `rgba(${color}, ${a})`);
     grad.addColorStop(1, `rgba(${color}, 0)`);
@@ -791,7 +714,7 @@ function reprisalOver(g: G, f: Fx, age: number, life: number): void {
 
 // ── Flash ──────────────────────────────────────────────────────────────────────────────────
 
-/** The light of a Flash on the ground: a wave of it rolling out to exactly as far as it blinds. */
+/** The light of a Flash on the ground: long rays from under the raised blade, and a wave of it rolling out to exactly as far as it blinds. */
 function blazeUnder(g: G, f: Fx, age: number, life: number): void {
   const k = clamp(age / 0.34, 0, 1);
   const wash = blazeWash(age);
@@ -804,6 +727,31 @@ function blazeUnder(g: G, f: Fx, age: number, life: number): void {
     g.beginPath();
     g.arc(0, 0, f.r, 0, TAU);
     g.fill();
+  }
+  const lit = clamp(1 - age / 0.42, 0, 1) ** 1.2;
+  if (lit > 0) {
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 22; i++) {
+      const long = i % 2 === 0;
+      const a = ((i + 0.5 * (roll(f.seed, i, 3) - 0.5)) / 22) * TAU + age * 0.35;
+      // None past the edge.
+      const len = f.r * (long ? 0.8 + 0.18 * roll(f.seed, i, 1) : 0.4 + 0.25 * roll(f.seed, i, 1)) * (0.4 + 0.6 * out(age / 0.42, 2.4));
+      const wide = len * (long ? 0.055 : 0.035);
+      const ex = Math.cos(a) * len;
+      const ey = Math.sin(a) * len;
+      const ray = g.createLinearGradient(0, 0, ex, ey);
+      ray.addColorStop(0, `rgba(255, 252, 236, ${0.85 * lit})`);
+      ray.addColorStop(0.35, `rgba(255, 232, 156, ${0.55 * lit})`);
+      ray.addColorStop(1, 'rgba(255, 206, 96, 0)');
+      g.fillStyle = ray;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(ex - Math.sin(a) * wide, ey + Math.cos(a) * wide);
+      g.lineTo(ex + Math.sin(a) * wide, ey - Math.cos(a) * wide);
+      g.closePath();
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
   }
   if (k < 1) {
     g.globalAlpha *= 1 - k ** 3;
@@ -820,46 +768,11 @@ function blazeUnder(g: G, f: Fx, age: number, life: number): void {
   }
 }
 
-/** The blaze at the point of the raised blade: a star, long rays turning slowly, sparks drifting down. */
+/** Sparks of a Flash drifting down over everyone. (The star at the point of the blade is painted with the hero.) */
 function blazeOver(g: G, f: Fx, age: number, life: number): void {
-  const lift = -2;
-  const k = age / 0.42;
-  g.globalCompositeOperation = 'lighter';
-  if (k < 1) {
-    const grow = out(k, 2.4);
-    const lit = (1 - k) ** 1.2;
-    for (let i = 0; i < 22; i++) {
-      const long = i % 2 === 0;
-      const a = ((i + 0.5 * (roll(f.seed, i, 3) - 0.5)) / 22) * TAU + age * 0.35;
-      // Every ray reaches along the ground from under the blade; none past the edge.
-      const len = f.r * (long ? 0.8 + 0.18 * roll(f.seed, i, 1) : 0.4 + 0.25 * roll(f.seed, i, 1)) * (0.4 + 0.6 * grow);
-      const wide = len * (long ? 0.055 : 0.035);
-      const ex = Math.cos(a) * len;
-      const ey = Math.sin(a) * len;
-      const ray = g.createLinearGradient(0, lift, ex, ey);
-      ray.addColorStop(0, `rgba(255, 252, 236, ${0.85 * lit})`);
-      ray.addColorStop(0.35, `rgba(255, 232, 156, ${0.55 * lit})`);
-      ray.addColorStop(1, 'rgba(255, 206, 96, 0)');
-      g.fillStyle = ray;
-      g.beginPath();
-      g.moveTo(0, lift);
-      g.lineTo(ex - Math.sin(a) * wide, ey + Math.cos(a) * wide);
-      g.lineTo(ex + Math.sin(a) * wide, ey - Math.cos(a) * wide);
-      g.closePath();
-      g.fill();
-    }
-  }
-  g.globalCompositeOperation = 'source-over';
-  const core = clamp(1 - age / 0.5, 0, 1);
-  if (core > 0) {
-    stamp(g, '255, 226, 130', 0, lift, 3 * (0.6 + 0.4 * out(age / 0.1, 2)), 3 * (0.6 + 0.4 * out(age / 0.1, 2)), 0.85 * core);
-    g.fillStyle = `rgba(255, 255, 248, ${core})`;
-    star(g, 0, lift, 3.1 * out(age / 0.09, 2) * (0.55 + 0.45 * core), age * 0.6, 0.1);
-    star(g, 0, lift, 1.6 * out(age / 0.09, 2) * core, Math.PI / 4 + age * 0.6, 0.18);
-  }
   for (let i = 0; i < 26; i++) {
     const a = roll(f.seed, i, 5) * TAU;
-    const d = f.r * Math.sqrt(roll(f.seed, i, 6)) * out(age / 0.34, 2);
+    const d = f.r * Math.sqrt(0.04 + 0.96 * roll(f.seed, i, 6)) * out(age / 0.34, 2);
     const t = clamp((age - 0.08) / (life - 0.08 - 0.3 * roll(f.seed, i, 7)), 0, 1);
     if (t <= 0 || t >= 1) continue;
     g.fillStyle = i % 2 ? `rgba(255, 250, 224, ${Math.sin(Math.PI * t)})` : `rgba(255, 222, 130, ${Math.sin(Math.PI * t)})`;
@@ -893,15 +806,15 @@ const arc: FlightPose = { z: 0, tilt: 0, stretch: 1 };
 
 /** Its layers, outermost first: how wide (tiles) and what colour. */
 const COMET = [
-  [2, 'rgba(98, 52, 246, 0.3)'],
-  [1.5, 'rgba(150, 96, 255, 0.95)'],
-  [1.22, 'rgba(30, 12, 70, 0.98)'],
-  [0.78, 'rgba(10, 4, 24, 1)'],
-  [0.2, 'rgba(214, 190, 255, 0.85)'],
+  [2, 'rgba(184, 15, 60, 0.3)'],
+  [1.5, 'rgba(255, 32, 75, 0.95)'],
+  [1.22, 'rgba(92, 8, 38, 0.98)'],
+  [0.78, 'rgba(20, 7, 20, 1)'],
+  [0.2, 'rgba(255, 204, 204, 0.85)'],
 ] as const;
 
-/** A Dread Leap's trail: a comet of darkness, its edges burning violet, along the way he leapt and slammed down. */
-function drawComet(g: G, f: Fx, age: number): void {
+/** A Dread Leap's trail: a comet of darkness, its edges burning crimson, along the way he leapt and slammed down. It is in the air, but behind him: it belongs under the bodies. */
+export function drawComet(g: G, f: Fx, age: number, strength: number): void {
   const L = Math.hypot(f.x2 - f.x, f.y2 - f.y);
   const T = DREAD_LEAP_SECS;
   // It streams out behind him: his own back, not the comet, leads.
@@ -912,7 +825,9 @@ function drawComet(g: G, f: Fx, age: number): void {
   const px = (t: number): number => ((f.x2 - f.x) * eased(t)) / eased(T);
   const py = (t: number): number => ((f.y2 - f.y) * eased(t)) / eased(T) - 0.8 * (1 - t / T) - 0.3 - flightPose(flying, t, arc).z;
   const fade = 1 - (tail / T) ** 2;
-  const was = g.globalAlpha;
+  g.save();
+  g.translate(f.x, f.y);
+  g.globalAlpha = strength;
   /** Which way is straight out from the path at `t`, into `side`. */
   const side = { x: 0, y: 0 };
   const across = (t: number): void => {
@@ -928,7 +843,7 @@ function drawComet(g: G, f: Fx, age: number): void {
     const t = tail + (head - tail) * roll(f.seed, i, 1);
     const b = Math.max(0, t - 0.03 - 0.03 * roll(f.seed, i, 4));
     const off = (i % 2 ? 1 : -1) * (0.45 + 0.55 * roll(f.seed, i, 2));
-    g.strokeStyle = i % 3 ? `rgba(156, 104, 255, ${0.85 * fade})` : `rgba(22, 9, 48, ${0.95 * fade})`;
+    g.strokeStyle = i % 3 ? `rgba(255, 60, 98, ${0.85 * fade})` : `rgba(40, 7, 24, ${0.95 * fade})`;
     g.lineWidth = 0.04 + 0.05 * roll(f.seed, i, 3);
     g.beginPath();
     across(b);
@@ -939,7 +854,7 @@ function drawComet(g: G, f: Fx, age: number): void {
   }
   g.lineCap = 'butt';
   for (const [wide, color] of COMET) {
-    g.globalAlpha = was * fade;
+    g.globalAlpha = strength * fade;
     g.fillStyle = color;
     g.beginPath();
     for (let edge = 1; edge >= -1; edge -= 2) {
@@ -956,10 +871,10 @@ function drawComet(g: G, f: Fx, age: number): void {
     g.closePath();
     g.fill();
   }
-  g.globalAlpha = was;
+  g.restore();
 }
 
-/** A Dawnglide's wake: ribbons of light winding along the lane it struck, between the lane's edges. */
+/** A Dawnglide's wake: ribbons of light winding along the lane it struck, between the lane's edges. They end where the Guardian's own begin, streaming behind them. */
 function drawGlide(g: G, f: Fx, age: number, life: number, layer: Layer): void {
   const L = Math.hypot(f.x2 - f.x, f.y2 - f.y);
   if (L < 0.2) return;
@@ -970,30 +885,41 @@ function drawGlide(g: G, f: Fx, age: number, life: number, layer: Layer): void {
   const fade = 1 - k ** 2.5;
   const lane = (f.a || 2.4) / 2;
   g.rotate(Math.atan2(f.y2 - f.y, f.x2 - f.x));
-  if (layer === 'under') {
-    const wash = g.createLinearGradient(tail, 0, head, 0);
-    wash.addColorStop(0, 'rgba(255, 196, 70, 0)');
-    wash.addColorStop(1, `rgba(255, 222, 130, ${0.42 * fade})`);
-    g.fillStyle = wash;
-    g.beginPath();
-    g.moveTo(tail, 0);
-    g.quadraticCurveTo(tail + (head - tail) * 0.35, -lane, head, -lane);
-    g.lineTo(head + 0.4, 0);
-    g.lineTo(head, lane);
-    g.quadraticCurveTo(tail + (head - tail) * 0.35, lane, tail, 0);
-    g.fill();
-    g.strokeStyle = `rgba(255, 244, 200, ${0.75 * fade})`;
-    g.lineWidth = 0.06;
-    g.beginPath();
-    g.moveTo(tail + (head - tail) * 0.3, -lane * 0.94);
-    g.lineTo(head, -lane);
-    g.moveTo(tail + (head - tail) * 0.3, lane * 0.94);
-    g.lineTo(head, lane);
-    g.stroke();
+  if (layer === 'over') {
+    // Glitter hanging over the lane.
+    for (let i = 0; i < 16; i++) {
+      const s = roll(f.seed, i, 1);
+      const at = L * s;
+      if (at > head || at < tail) continue;
+      const t = clamp((age - s * 0.12) / (life - s * 0.12), 0, 1);
+      g.fillStyle = i % 2 ? `rgba(255, 252, 230, ${Math.sin(Math.PI * t)})` : `rgba(255, 220, 120, ${Math.sin(Math.PI * t)})`;
+      star(g, at, (roll(f.seed, i, 2) - 0.5) * 2 * lane, 0.1 + 0.12 * roll(f.seed, i, 3), 0, 0.22);
+    }
+    return;
   }
+  const wash = g.createLinearGradient(tail, 0, head, 0);
+  wash.addColorStop(0, 'rgba(255, 196, 70, 0)');
+  wash.addColorStop(1, `rgba(255, 222, 130, ${0.42 * fade})`);
+  g.fillStyle = wash;
+  g.beginPath();
+  g.moveTo(tail, 0);
+  g.quadraticCurveTo(tail + (head - tail) * 0.35, -lane, head, -lane);
+  g.lineTo(head + 0.4, 0);
+  g.lineTo(head, lane);
+  g.quadraticCurveTo(tail + (head - tail) * 0.35, lane, tail, 0);
+  g.fill();
+  g.strokeStyle = `rgba(255, 244, 200, ${0.75 * fade})`;
+  g.lineWidth = 0.06;
+  g.beginPath();
+  g.moveTo(tail + (head - tail) * 0.3, -lane * 0.94);
+  g.lineTo(head, -lane);
+  g.moveTo(tail + (head - tail) * 0.3, lane * 0.94);
+  g.lineTo(head, lane);
+  g.stroke();
   const steps = 26;
-  const ribbons = layer === 'under' ? [0, 1] : [2];
-  for (const r of ribbons) {
+  /** How far along the ribbons theirs take over. */
+  const over = clamp((head - tail - 1.6) / (head - tail), 0.05, 1);
+  for (const r of [0, 1, 2]) {
     const reach = lane * [0.72, 0.62, 0.34][r]!;
     const phase = [0, Math.PI, 1.4][r]! + f.seed;
     const wide = [0.3, 0.26, 0.2][r]!;
@@ -1003,8 +929,8 @@ function drawGlide(g: G, f: Fx, age: number, life: number, layer: Layer): void {
       const grad = g.createLinearGradient(tail, 0, head, 0);
       const c = hot ? '255, 254, 240' : r === 1 ? '255, 226, 140' : '255, 196, 66';
       grad.addColorStop(0, `rgba(${c}, 0)`);
-      grad.addColorStop(0.35, `rgba(${c}, ${alpha * 0.6 * fade})`);
-      grad.addColorStop(1, `rgba(${c}, ${alpha * fade})`);
+      grad.addColorStop(over * 0.65, `rgba(${c}, ${alpha * fade})`);
+      grad.addColorStop(over, `rgba(${c}, 0)`);
       g.fillStyle = grad;
       g.beginPath();
       // A ribbon turns as it winds, so it narrows where it is edge on.
@@ -1013,16 +939,6 @@ function drawGlide(g: G, f: Fx, age: number, life: number, layer: Layer): void {
       for (let j = steps; j >= 0; j--) g.lineTo(at(j / steps), side(j / steps) + breadth(j / steps));
       g.closePath();
       g.fill();
-    }
-  }
-  if (layer === 'over') {
-    for (let i = 0; i < 16; i++) {
-      const s = roll(f.seed, i, 1);
-      const at = L * s;
-      if (at > head || at < tail) continue;
-      const t = clamp((age - s * 0.12) / (life - s * 0.12), 0, 1);
-      g.fillStyle = i % 2 ? `rgba(255, 252, 230, ${Math.sin(Math.PI * t)})` : `rgba(255, 220, 120, ${Math.sin(Math.PI * t)})`;
-      star(g, at, (roll(f.seed, i, 2) - 0.5) * 2 * lane, 0.1 + 0.12 * roll(f.seed, i, 3), 0, 0.22);
     }
   }
 }
@@ -1036,25 +952,18 @@ export function drawTankFx(g: G, f: Fx, age: number, layer: Layer, strength: num
   let paint: () => void;
   switch (f.kind) {
     case 'crater':
-      paint = layer === 'under' ? () => landingUnder(g, f, f.r, age, f.life, GRAVE) : () => landingOver(g, f, f.r, age, f.life, GRAVE, !!f.power);
+      paint = layer === 'under' ? () => landingUnder(g, f, f.r, age, f.life, GRAVE, !!f.power) : () => landingOver(g, f, f.r, age, f.life, GRAVE);
       break;
     case 'dawn':
-      paint = layer === 'under' ? () => landingUnder(g, f, f.r, age, f.life, DAWN) : () => landingOver(g, f, f.r, age, f.life, DAWN, false);
+      paint = layer === 'under' ? () => landingUnder(g, f, f.r, age, f.life, DAWN, false) : () => landingOver(g, f, f.r, age, f.life, DAWN);
       break;
     case 'comet': {
       const since = age - DREAD_LEAP_SECS;
       const life = f.life - DREAD_LEAP_SECS;
-      if (layer === 'over') {
-        g.save();
-        g.translate(x, y);
-        g.globalAlpha = strength;
-        drawComet(g, f, age);
-        g.restore();
-      }
       if (since < 0) return true;
       x = f.x2;
       y = f.y2;
-      paint = layer === 'under' ? () => landingUnder(g, f, f.r, since, life, DREAD) : () => landingOver(g, f, f.r, since, life, DREAD, false);
+      paint = layer === 'under' ? () => landingUnder(g, f, f.r, since, life, GRAVE, false) : () => landingOver(g, f, f.r, since, life, GRAVE);
       break;
     }
     case 'glide':
@@ -1237,49 +1146,56 @@ export function drawDome(g: G, x: number, y: number, radius: number, layer: Laye
   g.restore();
 }
 
-/** The Guardian under Shield's Up!: a bubble of gold about them that says nothing gets through. */
-export function drawWard(g: G, x: number, y: number, tall: number, age: number, now: number, strength: number): void {
+/** Seconds the shield and the wings of light painted with the Guardian stand before the ward takes their place. */
+const WINGS = 0.55;
+
+/** The Guardian under Shield's Up!: a bubble of gold about them that says nothing gets through. All but the glints on its skin is behind them. */
+export function drawWard(g: G, x: number, y: number, tall: number, layer: 'back' | 'front', age: number, now: number, strength: number): void {
   const ry = tall * 0.6;
-  const rx = Math.max(1.15, ry * 0.86) * out(age / 0.2, 3);
+  const rx = Math.max(1.15, ry * 0.86) * out((age - WINGS) / 0.2, 3);
   if (rx < 0.05) return;
   g.save();
   g.translate(x, y - tall * 0.44);
   g.globalAlpha *= strength;
-  const skin = g.createRadialGradient(0, 0, rx * 0.55, 0, 0, rx);
-  skin.addColorStop(0, 'rgba(255, 220, 120, 0)');
-  skin.addColorStop(0.8, 'rgba(255, 214, 110, 0.16)');
-  skin.addColorStop(1, 'rgba(255, 236, 170, 0.55)');
-  g.save();
-  g.scale(1, ry / rx);
-  g.fillStyle = skin;
-  g.beginPath();
-  g.arc(0, 0, rx, 0, TAU);
-  g.fill();
-  g.restore();
-  g.strokeStyle = 'rgba(255, 248, 214, 0.9)';
-  g.lineWidth = 0.055;
-  g.beginPath();
-  g.ellipse(0, 0, rx, ry, 0, 0, TAU);
-  g.stroke();
-  // Light sliding over it.
-  g.lineCap = 'round';
-  g.strokeStyle = 'rgba(255, 255, 246, 0.85)';
-  g.lineWidth = 0.09;
-  g.beginPath();
-  g.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, Math.PI * 1.08 + 0.05 * Math.sin(now * 2), Math.PI * 1.36);
-  g.stroke();
-  g.lineWidth = 0.05;
-  g.beginPath();
-  g.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, Math.PI * 0.12, Math.PI * 0.3);
-  g.stroke();
-  const band = (now * 0.45) % 1;
-  g.strokeStyle = `rgba(255, 244, 196, ${0.5 * Math.sin(Math.PI * band)})`;
-  g.lineWidth = 0.07;
-  g.beginPath();
-  const by = ry * (1 - 2 * band);
-  const bx = rx * Math.sqrt(Math.max(0, 1 - (by / ry) ** 2));
-  g.ellipse(0, by, bx, bx * 0.3, 0, 0, Math.PI);
-  g.stroke();
+  if (layer === 'back') {
+    const skin = g.createRadialGradient(0, 0, rx * 0.55, 0, 0, rx);
+    skin.addColorStop(0, 'rgba(255, 220, 120, 0)');
+    skin.addColorStop(0.8, 'rgba(255, 214, 110, 0.16)');
+    skin.addColorStop(1, 'rgba(255, 236, 170, 0.55)');
+    g.save();
+    g.scale(1, ry / rx);
+    g.fillStyle = skin;
+    g.beginPath();
+    g.arc(0, 0, rx, 0, TAU);
+    g.fill();
+    g.restore();
+    g.strokeStyle = 'rgba(255, 248, 214, 0.9)';
+    g.lineWidth = 0.055;
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    g.stroke();
+    // A band of light climbing it.
+    const band = (now * 0.45) % 1;
+    g.strokeStyle = `rgba(255, 244, 196, ${0.5 * Math.sin(Math.PI * band)})`;
+    g.lineWidth = 0.07;
+    g.beginPath();
+    const by = ry * (1 - 2 * band);
+    const bx = rx * Math.sqrt(Math.max(0, 1 - (by / ry) ** 2));
+    g.ellipse(0, by, bx, bx * 0.3, 0, 0, Math.PI);
+    g.stroke();
+  } else {
+    // Light sliding over it, close to its edge.
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255, 255, 246, 0.85)';
+    g.lineWidth = 0.09;
+    g.beginPath();
+    g.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, Math.PI * 1.08 + 0.05 * Math.sin(now * 2), Math.PI * 1.36);
+    g.stroke();
+    g.lineWidth = 0.05;
+    g.beginPath();
+    g.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, Math.PI * 0.12, Math.PI * 0.3);
+    g.stroke();
+  }
   g.restore();
 }
 

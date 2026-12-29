@@ -2,12 +2,13 @@
 
 export interface Fx {
   /**
-   * `flame`: a burst of fire and embers (a form taking shape or collapsing). `gleam`: a white glint
-   * on a hero's weapon (their Gleam), r its size. The rest are the Tanks' skills (tankFx.ts):
-   * `crater` and `dawn` the landings of Gravebreaker and Dawnbreak, `blaze` a Flash, `reprisal` the
-   * slash a parry ends in, `clash` a spark off its guard, `comet` a Dread Leap, `glide` a Dawnglide.
+   * `arc`: a blade's sweep, or a spin; `fan`: a spray of shot, which no blade goes round. `flame`: a
+   * burst of fire and embers (a form taking shape or collapsing). `gleam`: a white glint on a hero's
+   * weapon (their Gleam), r its size. The rest are the Tanks' skills (tankFx.ts): `crater` and `dawn`
+   * the landings of Gravebreaker and Dawnbreak, `blaze` a Flash, `reprisal` the slash a parry ends in,
+   * `clash` a spark off its guard, `comet` a Dread Leap, `glide` a Dawnglide.
    */
-  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'thrust' | 'roll' | 'flame' | 'gleam' | 'crater' | 'dawn' | 'blaze' | 'reprisal' | 'clash' | 'comet' | 'glide';
+  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'fan' | 'thrust' | 'roll' | 'flame' | 'gleam' | 'crater' | 'dawn' | 'blaze' | 'reprisal' | 'clash' | 'comet' | 'glide';
   x: number;
   y: number;
   /** Destination or second point. */
@@ -23,6 +24,8 @@ export interface Fx {
   d?: number;
   /** Which way a sweep goes round on screen: 1 clockwise, -1 anticlockwise (the renderer finds it from the swing it goes with). */
   turn?: 1 | -1;
+  /** A blow of a blade on fire (the Flame Warden's, and the claws of the Firebeast): painted as flame. */
+  burns?: boolean;
   /** A reprisal: how hot it burns (0 to 1) for what the parry kept off. A crater: 1 if it drags foes in (GATHER). */
   power?: number;
   /** Someone else's skill: drawn fainter than your own. */

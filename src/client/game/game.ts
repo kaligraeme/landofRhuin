@@ -4,21 +4,22 @@
  * and HUD every frame.
  */
 import { PLAYER_RADIUS, ROLL_DISTANCE, ROLL_STAMINA, ROLL_TIME } from '../../shared/constants.js';
-import { FORMS, SKILLS } from '../../shared/content/classes.js';
+import { FORMS, SKILLS, WEAPONS } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleTo, dist } from '../../shared/geometry.js';
 import { findPath, moveCircle } from '../../shared/map.js';
 import type { GameEvent, InstanceStart, ServerMsg } from '../../shared/protocol.js';
 import { h } from '../dom.js';
 import type { Net } from '../net.js';
-import { preloadClan, spriteFor } from '../art/sprites.js';
+import { preloadClan } from '../art/sprites.js';
 import { music } from '../audio/music.js';
-import { actClip, WINDUP_FRAME } from './chibiState.js';
+import { actClip } from './chibiState.js';
 import { Effects } from './fx.js';
 import { Hud } from './hud.js';
 import { PendingForm } from './pendingForm.js';
 import { Rooted, roots } from './rooted.js';
-import { Renderer } from './renderer.js';
+import { chibiOf, Renderer } from './renderer.js';
+import { blowDelay } from './swing.js';
 import { DREAD_LEAP_HIGH, DREAD_LEAP_SECS, LOOK_LIFE, parryHeat, tankLook, type TankLook } from './tankFx.js';
 import { World } from './world.js';
 
@@ -27,6 +28,9 @@ const KEY_SLOTS: Record<string, number> = { q: 2, e: 3, r: 4, f: 5, '1': 6, '2':
 const SLOT_DODGE = 9;
 /** The most sparks a parry throws at once, however many blows it catches together. */
 const CLASHES = 4;
+/** How near (tiles) the camera must have come to where a dash took you before you turn to the mouse again, and the longest that may take (seconds). */
+const CAUGHT_UP = 0.4;
+const CATCH_UP = 0.8;
 /** How far off (tiles) someone else's landing still shakes the ground under you. */
 const FELT = 12;
 
@@ -268,20 +272,22 @@ export class Game {
     const t = pos(ev.t);
     const hue = ev.hue ?? 40;
     const at = (x?: number, y?: number) => ({ x: x ?? s?.x ?? 0, y: y ?? s?.y ?? 0 });
-    const base = { x2: 0, y2: 0, follow: null as number | null, hue, r: ev.r ?? 1, a: ev.a ?? 0, d: ev.d ?? 0 };
+    const weapon = WEAPONS[this.world.ents.get(ev.s ?? -1)?.spawn.weapon ?? ''];
+    const base = { x2: 0, y2: 0, follow: null as number | null, hue, r: ev.r ?? 1, a: ev.a ?? 0, d: ev.d ?? 0, burns: weapon?.id === 'flame_sword' };
     const look = ev.s !== undefined ? tankLook(ev.k, ev.r, this.world.acts.get(ev.s), performance.now() / 1000) : null;
-    if (look) return this.onTankFx(look, ev, ev.s as number, at(ev.x, ev.y));
+    // (A glide a wall turned aside struck no lane that its wake could show: a slim streak, as below.)
+    if (look && !(look === 'glide' && !ev.a)) return this.onTankFx(look, ev, ev.s as number, at(ev.x, ev.y));
     switch (ev.k) {
       case 'arc':
       case 'thrust': {
         // Melee swings are drawn from the attacker's current position so they stay attached.
         const p = at(ev.x, ev.y);
-        // Bigger sweeps take a little longer to go round. They start with the painted swing: at once
-        // out of a wind-up, else after the frame that cocks the weapon.
+        // What a crossbow sprays is no blade's sweep.
+        const sprayed = ev.k === 'arc' && !!weapon?.ranged;
+        // Bigger sweeps take a little longer to go round. They start with the painted blow.
         const spin = ev.k === 'arc' && (ev.a ?? 0) > 6;
-        const life = ev.k === 'thrust' ? 0.28 : spin ? 0.32 + 0.03 * (ev.r ?? 1) : 0.3;
-        const cocked = ev.s !== undefined && (this.world.acts.get(ev.s)?.d ?? 0) > 0;
-        this.fx.add({ ...base, kind: ev.k, x: p.x, y: p.y, follow: ev.s ?? null, born: performance.now() / 1000 + (cocked ? 0 : 0.05), life });
+        const life = ev.k === 'thrust' ? 0.28 : sprayed ? 0.22 : spin ? 0.32 + 0.03 * (ev.r ?? 1) : 0.3;
+        this.fx.add({ ...base, kind: sprayed ? 'fan' : ev.k, x: p.x, y: p.y, follow: ev.s ?? null, born: performance.now() / 1000 + this.strikeDelay(ev.s, sprayed ? undefined : ev.k), life });
         break;
       }
       case 'burst':
@@ -302,10 +308,14 @@ export class Game {
         break;
       case 'dash':
         // Where it ended comes with it: the hero has yet to move here when the word arrives.
-        if (ev.x !== undefined && ev.l) this.fx.add({ ...base, kind: 'dash', x: ev.x, y: ev.y as number, x2: ev.x + Math.cos(base.d) * ev.l, y2: (ev.y as number) + Math.sin(base.d) * ev.l, life: ev.a ? 0.42 : 0.35 });
+        this.carried(ev);
+        if (ev.x !== undefined && ev.l) this.fx.add({ ...base, kind: 'dash', follow: ev.s ?? null, x: ev.x, y: ev.y as number, x2: ev.x + Math.cos(base.d) * ev.l, y2: (ev.y as number) + Math.sin(base.d) * ev.l, life: ev.a ? 0.42 : 0.35 });
         break;
       case 'roll':
-        if (ev.s !== undefined) this.windupBroken(ev.s);
+        if (ev.s !== undefined) {
+          this.windupBroken(ev.s);
+          this.world.travels.delete(ev.s);
+        }
         if (ev.x !== undefined) this.fx.add({ ...base, kind: 'roll', x: ev.x, y: ev.y as number, follow: ev.s ?? null, life: 0.4 });
         break;
       case 'evade':
@@ -353,7 +363,7 @@ export class Game {
     const quake = (amount: number): void => {
       if (dist(p, this.local) < FELT) this.renderer.shake(mine ? amount : amount * 0.5);
     };
-    const fx = { kind: look, x: p.x, y: p.y, x2: 0, y2: 0, follow: null as number | null, hue: ev.hue ?? 40, r: ev.r ?? 1, a: ev.a ?? 0, d: ev.d ?? 0, stone: w.theme.palette.floor, life: LOOK_LIFE[look], born: now + this.strikeDelay(id), ...(mine ? {} : { faint: true }) };
+    const fx = { kind: look, x: p.x, y: p.y, x2: 0, y2: 0, follow: null as number | null, hue: ev.hue ?? 40, r: ev.r ?? 1, a: ev.a ?? 0, d: ev.d ?? 0, stone: w.theme.palette.floor, life: LOOK_LIFE[look], born: now + this.strikeDelay(id, ev.k === 'arc' ? ev.k : undefined), ...(mine ? {} : { faint: true }) };
     switch (look) {
       case 'crater':
         this.fx.add({ ...fx, power: act?.g ?? 0 });
@@ -374,6 +384,7 @@ export class Game {
       }
       case 'comet':
       case 'glide': {
+        this.carried(ev);
         const l = ev.l ?? 0;
         const def = SKILLS[act?.s ?? '']?.delivery;
         this.fx.add({ ...fx, born: now, x2: p.x + Math.cos(fx.d) * l, y2: p.y + Math.sin(fx.d) * l, r: def?.kind === 'leap' ? def.radius : fx.r });
@@ -389,13 +400,33 @@ export class Game {
     }
   }
 
-  /** Seconds from the word that a skill goes off to the painted blow: at once out of a wind-up, else once the frames that cock the weapon have shown. */
-  private strikeDelay(id: number): number {
-    const act = this.world.acts.get(id);
-    const e = this.world.ents.get(id);
-    if (!act || !e || act.d > 0) return 0;
-    const timing = spriteFor(e.spawn, this.world.theme.id)?.chibi?.hero.timing[actClip(act)];
-    return Math.min(0.15, (timing?.windup ?? 1) * WINDUP_FRAME);
+  /** Seconds from the word that a hero's attack goes off to the painted blow (swing.ts): the slash of it if it is an arc, the thrust if it is one. */
+  private strikeDelay(id: number | undefined, blow?: 'arc' | 'thrust'): number {
+    const act = id === undefined ? undefined : this.world.acts.get(id);
+    const e = id === undefined ? undefined : this.world.ents.get(id);
+    const hero = e && chibiOf(this.world, e)?.hero;
+    if (!act || !hero) return 0;
+    // The word may come a tick before the wind-up has run out here.
+    const early = act.d > 0 ? act.at + act.d - performance.now() / 1000 : 0;
+    return blowDelay(hero, actClip(act), act.d, blow) + Math.max(0, Math.min(0.1, early));
+  }
+
+  /** A dash, a leap or a blink takes a hero where they aimed: they face the way they go. (One thrown back by their own shot, or vaulting away, keeps their eyes on the foe.) */
+  private carried(ev: Extract<GameEvent, { e: 'fx' }>): void {
+    if (ev.s === undefined || !ev.l) return;
+    const skill = SKILLS[this.world.acts.get(ev.s)?.s ?? ''];
+    if (!skill || skill.effects.some((e) => e.kind === 'move' && e.mode === 'away')) return;
+    this.world.travels.set(ev.s, { d: ev.d ?? 0, at: performance.now() / 1000 });
+  }
+
+  /** Which way you are drawn facing: toward the mouse, but the way you go while a dash or a leap carries you and the camera has yet to catch up (until then the mouse may well point behind you). Only the picture: what the server hears is where you point. */
+  private facing(now: number): number {
+    const { travels, meId } = this.world;
+    const t = travels.get(meId);
+    if (!t) return this.local.f;
+    if (now - t.at < CATCH_UP && dist(this.renderer.cam, this.local) > CAUGHT_UP) return t.d;
+    travels.delete(meId);
+    return this.local.f;
   }
 
   /** A blow on hero `id` was kept off, some or all of it: if they are parrying, their guard burns hotter and throws a spark toward whoever struck. */
@@ -654,7 +685,7 @@ export class Game {
       this.twinkleAt = now;
       this.fx.add({ kind: 'gleam', x: this.local.x, y: this.local.y, x2: 0, y2: 0, follow: this.world.meId, hue: 0, r: 0.6, life: 0.4 });
     }
-    const shown = { x: this.local.x + this.offset.x, y: this.local.y + this.offset.y, f: this.local.f };
+    const shown = { x: this.local.x + this.offset.x, y: this.local.y + this.offset.y, f: this.facing(now) };
     this.renderer.render({ world: this.world, fx: this.fx, me: shown, aim: this.aim, rolling: !!this.roll, targetId: this.targetId, hoverId: this.hoverId, zoom: this.zoom }, dt);
     this.hudTick += dt;
     const full = this.hudTick > 0.1;
