@@ -17,20 +17,24 @@
  *   move    8  a fast, low sprint, both sabres trailing back from her hips like wings, the coat-tails
  *              streaming flat and the upright lock springing
  *
- * A cut leaves a swoosh that starts where the sabre was (`trail`, `trailB`): the frame before on the
- * smear frame, the start of the swing on the hit frame, so the whole stroke shows as one arc that
- * then fades. Raised sword hands go beside her head and out to that side (`handF` about
- * `[-7, -8, 13]`), clear of her face side on and from the front.
+ * Her cuts leave arcs of her own (`cut`, through `smear` and `smearB`, in place of the engine's
+ * smear): giant crescent moons that run more than twice as far out as the steel, pointed at both
+ * ends, a pale pink rim and a white-hot line round hot crimson, darkening to a deep crimson inside.
+ * An arc starts where the sabre was at the start of the swing (`trail`, `trailB`), so the whole
+ * stroke shows as one arc, which then thins and fades. Her blades swell with the blow (`big`,
+ * `bigB`): a little as they are wound up, most at the hit, easing back after it. Raised sword hands
+ * go beside her head and out to that side (`handF` about `[-7, -8, 13]`), clear of her face side on
+ * and from the front.
  *
- * Her effects: her cuts leave arcs of her own (`cut`, through `smear` and `smearB`: wider than
- * her reach, hot crimson with a pale pink rim and a white-hot line, opaque at the blade), crimson
- * splashes of sparks where they land (`splash`), a crimson X where both blades cross (`crossMark`)
- * and a shock rolling along the floor (`quake`); the spins of her skills raise a violet-blue
- * whirlwind of broad bands (`vortex`) with her blade tips' trails (`tipTrails`) inside it.
+ * Her other effects: the same crescents laid in any plane (`arc`), level round her (`level`) and in
+ * pairs for her spins (`wheel`), in crimson (`CUT`), violet-blue wind (`GALE`) or the rose-violet
+ * between them (`DUSK`); crimson splashes of sparks where her cuts land (`splash`), a giant crimson
+ * X where both blades cross (`crossMark`), a shock rolling along the floor (`quake`), and for the
+ * spins of her skills a violet-blue whirlwind (`vortex`) and her blade tips' trails (`tipTrails`).
  */
 import type { RGB, Vec } from '../../paint.js';
-import { glowLine } from '../fx.js';
-import { add3, type ChibiPose, clamp, type FxContext, lerp, mix, norm3, pose, rad, solveRig, sub3, type V3, wave, weaponAxes } from '../rig.js';
+import { glowLine, starburst } from '../fx.js';
+import { add3, type ChibiPose, type ChibiView, clamp, DEPTH, type FxContext, lerp, mix, norm3, pose, rad, solveRig, sub3, type V3, wave, weaponAxes } from '../rig.js';
 import { BLADEMASTER } from './design.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
@@ -107,15 +111,15 @@ export const withExtra = (p: ChibiPose, f: Extra): ChibiPose => ({ ...p, fx: { .
 const underExtra = (p: ChibiPose, f: Extra): ChibiPose => ({ ...p, fx: { ...p.fx, extra: p.fx?.extra ? both(f, p.fx.extra) : f } });
 
 /**
- * Adds the right sabre's cut to a pose (her own arc, `cut`), starting where the blade was in pose
- * `start`: the frame before for a smear frame, or the start of the swing so the hit and
- * follow-through frames show the whole stroke as one arc, fading as it goes. `width` is how far
- * in from its outer edge the arc reaches, as a share of the blade's reach.
+ * Adds the right sabre's cut to a pose (her own crescent, `cut`), starting where the blade was in
+ * pose `start`: the frame before for a smear frame, or the start of the swing so the hit and
+ * follow-through frames show the whole stroke as one arc, fading as it goes. `width` is how wide its
+ * belly is, as a share of how far out it runs, and `o` how it is thrown (`Throw`).
  */
-export const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1): ChibiPose => underExtra(p, cut('main', trail(start, p), width, alpha));
+export const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, o: Throw = {}): ChibiPose => underExtra(p, cut('main', trail(start, p), width, alpha, o));
 
 /** The same for the left sabre. */
-export const smearB = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1): ChibiPose => underExtra(p, cut('off', trailB(start, p), width, alpha));
+export const smearB = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1, o: Throw = {}): ChibiPose => underExtra(p, cut('off', trailB(start, p), width, alpha, o));
 
 // ── Her effects ──────────────────────────────────────────────────────────────────────────────
 
@@ -131,119 +135,324 @@ export const onFace = (x: FxContext, p: Vec): boolean => {
   return Math.hypot(p[0] - h[0], (p[1] - h[1]) * 1.1) < 11;
 };
 
-/** Her cuts' colours: the pale pink rim, the white-hot line along the cutting edge, the hot crimson body. */
-export const CUT = { rim: [255, 184, 200] as RGB, hot: [255, 244, 246] as RGB, core: [255, 90, 110] as RGB };
-
-/** How far past the blade her cuts throw their arc: her arcs are this much wider than her reach. */
-const CUT_SCALE = 1.3;
+/** A blend of two colours. */
+export const mixRGB = (a: RGB, b: RGB, t: number): RGB => [Math.round(lerp(a[0], b[0], t)), Math.round(lerp(a[1], b[1], t)), Math.round(lerp(a[2], b[2], t))];
 
 /**
- * Her own arc for a cut (in place of the engine's smear, which is no wider than the blade): a
- * crescent round the grip swept from where the blade pointed at the start of the swing (`start`,
- * as `trail` and `trailB` give it, the left sabre's mirrored) to where it points now, CUT_SCALE
- * times the blade's reach. From its outer edge in it is a pale pink rim, a white-hot line, the hot
- * crimson body and a deeper crimson fading out; it is fully opaque at its head, by the blade, and
- * thins and fades only toward its tail. It is worked out on screen: where the swing turns round
- * the grip it follows it, and where it comes straight at the viewer (edge on) it opens out round
- * the grip at full reach, over the top for a falling cut and under for a rising one, as sprite
- * artists draw it. Parts behind her go under her, and it never covers her face.
+ * Is a screen point on her head (face and hair)? The arcs, however big, pass behind it, cut to its
+ * outline, so her face shows through every swing. (`c.opaque` is the figure alone: the effects are
+ * laid on layers of their own.)
+ */
+export const onHead = (x: FxContext, px: number, py: number): boolean => {
+  if (!x.c.opaque(px, py)) return false;
+  const h = x.proj(x.rig.head.o);
+  return Math.hypot(px - h[0], py - h[1]) < 20;
+};
+
+/** The colours of an arc, from its cutting edge in: the pale rim, the white-hot line, the body, a lighter thread running down the middle of it, and the deep tone it fades through at its inner edge. */
+export interface ArcTones {
+  rim: RGB;
+  hot: RGB;
+  core: RGB;
+  thread: RGB;
+  deep: RGB;
+}
+
+/** Her cuts' colours: the pale pink rim, the white-hot line along the cutting edge, the hot crimson body. */
+export const CUT: ArcTones = { rim: [255, 184, 200], hot: [255, 244, 246], core: [255, 74, 98], thread: [255, 128, 146], deep: [150, 26, 52] };
+
+/** Her whirlwinds' bands: the same edge in lilac-white over a violet-blue body, a deep violet inside. */
+export const GALE: ArcTones = { rim: [214, 206, 255], hot: WIND.hot, core: [138, 130, 246], thread: [190, 184, 255], deep: WIND.deep };
+
+/** Where her cuts and the wind run together: a deep rose-violet between the two. */
+export const DUSK: ArcTones = { rim: [255, 192, 230], hot: [255, 246, 252], core: [204, 76, 172], thread: [238, 138, 212], deep: [94, 30, 104] };
+
+/** How an arc lies on screen (`crescent`). */
+interface Lie {
+  /** Its middle. */
+  P: Vec;
+  /** The screen directions of its plane's 0 and 90 degrees, a pixel of the plane each. */
+  va: Vec;
+  vb: Vec;
+  /** Its tail, in degrees round the plane, and how far it turns from there to its head (signed). */
+  from: number;
+  sweep: number;
+  /** How far out its edge runs, `t` of the way from its tail (0) to its head (1), and the farthest it does. */
+  r: (t: number) => number;
+  rMax: number;
+  /** How wide its belly is. */
+  w: number;
+  /** Is a point of it (`t` along, `u` and `v` in the plane) behind her? */
+  under: (t: number, u: number, v: number) => boolean;
+}
+
+/**
+ * Her crescent moon, the arc of every cut, moon and spin of hers: pointed where the swing began,
+ * swelling to a broad belly past its middle and coming to a point again at the blade. From its outer
+ * edge in it is a pale rim, a white-hot line, the body with a lighter thread down it (so the way it
+ * sweeps shows, and so wide a band never reads as a slab) and a deep tone fading out; `k` is its
+ * strength, and it thins out toward its tail. It is laid down pixel by pixel, once each, so its
+ * curves are clean; the half of it behind her goes under her, and all of it behind her head.
+ */
+function crescent(x: FxContext, o: Lie, k: number, tones: ArcTones, sparks = true): void {
+  const { c, hash } = x;
+  const { P, va, vb } = o;
+  const det = va[0] * vb[1] - va[1] * vb[0];
+  const span = Math.min(Math.abs(o.sweep), 356);
+  if (k <= 0 || span < 8 || Math.abs(det) < 0.02) return;
+  const dir = Math.sign(o.sweep);
+  // A short sweep is a slim one: never wider than about a quarter of its length.
+  const belly = Math.min(o.w, o.rMax * rad(span) * 0.27);
+  // A long one is broad nearly up to its head; a short one is an even leaf, or its ends would look cut off.
+  const long = clamp((span - 70) / 120, 0, 1);
+  const [late, full] = [lerp(1.05, 1.35, long), lerp(1.4, 0.8, long)];
+  const wide = (t: number): number => belly * Math.pow(Math.sin(Math.PI * (0.012 + 0.968 * Math.pow(t, late))), full);
+  const spot = (deg: number, r: number): Vec => {
+    const a = rad(o.from + dir * deg);
+    return [P[0] + (va[0] * Math.cos(a) + vb[0] * Math.sin(a)) * r, P[1] + (va[1] * Math.cos(a) + vb[1] * Math.sin(a)) * r];
+  };
+  // The box it lies in, from points along its two edges.
+  let [x0, y0, x1, y1] = [c.w, c.h, 0, 0];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    for (const r of [o.r(t), o.r(t) - wide(t)]) {
+      const [X, Y] = spot(span * t, r);
+      x0 = Math.min(x0, X);
+      y0 = Math.min(y0, Y);
+      x1 = Math.max(x1, X);
+      y1 = Math.max(y1, Y);
+    }
+  }
+  x0 = Math.max(0, Math.floor(x0) - 2);
+  y0 = Math.max(0, Math.floor(y0) - 2);
+  x1 = Math.min(c.w - 1, Math.ceil(x1) + 2);
+  y1 = Math.min(c.h - 1, Math.ceil(y1) + 2);
+  const inner = Math.max(0, o.rMax * 0.8 - belly);
+  // Everything that turns only on how far along it a pixel lies, looked up in 512 steps.
+  const N = 512;
+  const along = Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N;
+    return { w: wide(t), r: o.r(t), fade: Math.min(1, (0.22 + 0.78 * Math.pow(t, 0.75)) * k) };
+  });
+  const dusky = mixRGB(tones.core, tones.deep, 0.4);
+  for (let py = y0; py <= y1; py++) {
+    for (let px = x0; px <= x1; px++) {
+      const dx = px + 0.5 - P[0];
+      const dy = py + 0.5 - P[1];
+      const u = (dx * vb[1] - dy * vb[0]) / det;
+      const v = (va[0] * dy - va[1] * dx) / det;
+      const r2 = u * u + v * v;
+      if (r2 > o.rMax * o.rMax || r2 < inner * inner) continue;
+      const rr = Math.sqrt(r2);
+      const turned = ((Math.atan2(v, u) * 180) / Math.PI - o.from) * dir;
+      const t = (turned - Math.floor(turned / 360) * 360) / span;
+      if (t > 1) continue;
+      const { w, r, fade } = along[Math.round(t * N)] as { w: number; r: number; fade: number };
+      const inset = r - rr;
+      if (inset < 0 || inset > w) continue;
+      // Screen pixels to a pixel of the plane here: the rim and the hot line keep a pixel each however flat it lies.
+      const s = Math.hypot(va[0] * u + vb[0] * v, va[1] * u + vb[1] * v) / rr;
+      const under = o.under(t, u, v);
+      if (!under && onHead(x, px, py)) continue;
+      const f = inset / w;
+      const in1 = inset * s;
+      const ws = w * s;
+      const rim = Math.max(1, ws * 0.06);
+      const hot = rim + Math.max(1, ws * 0.13);
+      const [col, a]: [RGB, number] = in1 < rim ? [tones.rim, 0.95] : in1 < hot ? [tones.hot, 1] : f < 0.44 ? [tones.core, 0.92] : f < 0.5 ? [tones.thread, 0.9] : f < 0.72 ? [dusky, 0.7] : [tones.deep, 0.5];
+      c.glow(px, py, col, a * fade, under);
+    }
+  }
+  if (!sparks || k < 0.55) return;
+  // Slivers of light thrown off its head, on the way it was going, each on a line of its own.
+  for (let i = 0; i < 4; i++) {
+    const r = o.r(1) * (0.99 - 0.055 * i - 0.02 * hash(i, 131));
+    const at = 3 + 8 * hash(i, 132);
+    const len = 7 + 9 * hash(i, 133);
+    const p = spot(span + at, r);
+    const m = spot(span + at + len / 2, r * 1.004);
+    const q = spot(span + at + len, r);
+    if ([p, m, q].some((e) => onHead(x, Math.floor(e[0]), Math.floor(e[1])))) continue;
+    const a = rad(o.from + dir * (span + at));
+    const under = o.under(1, Math.cos(a) * r, Math.sin(a) * r);
+    glowLine(c, p, m, i % 2 ? tones.core : tones.hot, 0.95 * k, under);
+    glowLine(c, m, q, i % 2 ? tones.core : tones.rim, 0.75 * k, under);
+  }
+}
+
+/** How a cut's arc is thrown. */
+export interface Throw {
+  /** How far out it runs, in lengths of the blade (default CUT_REACH). */
+  reach?: number;
+  /**
+   * Which way it turns on screen in each view, 1 clockwise and -1 against it. Give it where a swing
+   * comes near enough straight at the viewer that its way round cannot be told from where the blade
+   * starts and ends.
+   */
+  way?: Record<ChibiView, 1 | -1>;
+  tones?: ArcTones;
+}
+
+/** How far her cuts throw their arcs, in lengths of the blade: far past the steel, so a sabre's cut is as big as a greatsword's. */
+const CUT_REACH = 2.15;
+
+/** The farthest round a cut's arc runs (radians): a longer stroke's tail has already gone. */
+const CUT_SWEEP = 4.1;
+
+/**
+ * Her own arc for a cut (in place of the engine's smear): a `crescent` round the grip swept from
+ * where the blade pointed at the start of the swing (`start`, as `trail` and `trailB` give it, the
+ * left sabre's mirrored) to where it points now, far out past the steel (`Throw.reach`; it swells
+ * with the pose's `big`) and `width` of that wide at its belly. It is worked out on screen: it runs
+ * round the grip the way the swing turns there, opened out where that is foreshortened; where the
+ * swing comes straight at the viewer (edge on) it goes the way it is told (`Throw.way`), or else over
+ * the top for a falling cut and under for a rising one, as sprite artists draw it.
  */
 export const cut =
-  (hand: 'main' | 'off', start: { from: number; roll: number; yaw: number }, width: number, alpha = 1): Extra =>
+  (hand: 'main' | 'off', start: { from: number; roll: number; yaw: number }, width: number, alpha = 1, o: Throw = {}): Extra =>
   (x) => {
-    const { c, rig } = x;
+    const { rig, cam } = x;
     const p = rig.pose;
     const off = hand === 'off';
     const sg = off ? -1 : 1;
     const end = off ? { from: p.weaponB ?? 160, roll: p.rollB ?? 0, yaw: p.yawB ?? 0 } : { from: p.weapon, roll: p.roll ?? 0, yaw: p.yaw ?? 0 };
     const g = (off ? rig.offhand : rig.weapon).o;
-    const R = REACH + 2;
-    const G = x.proj(g);
-    // The tip's path through the swing, on screen, a step every 4 degrees.
+    const R = REACH * ((off ? p.bigB : p.big) ?? 1) * (o.reach ?? CUT_REACH);
+    // The blade's direction through the swing, on screen, a step every 4 degrees.
     const steps = Math.max(2, Math.ceil(Math.max(Math.abs(end.from - start.from), Math.abs(end.roll - start.roll), Math.abs(end.yaw - start.yaw)) / 4));
     const vs: Vec[] = [];
     const zs: number[] = [];
     // How far the blade turns in fact (radians), so the arc on screen never turns much farther.
-    let arc = 0;
+    let round = 0;
     let prev: V3 | null = null;
     for (let i = 0; i <= steps; i++) {
       const k = i / steps;
       const d = weaponAxes(lerp(start.from, end.from, k), sg * lerp(start.roll, end.roll, k), sg * lerp(start.yaw, end.yaw, k)).u;
-      if (prev) arc += Math.acos(clamp(prev[0] * d[0] + prev[1] * d[1] + prev[2] * d[2], -1, 1));
+      if (prev) round += Math.acos(clamp(prev[0] * d[0] + prev[1] * d[1] + prev[2] * d[2], -1, 1));
       prev = d;
-      const q = x.proj(add3(g, d, R));
-      vs.push([q[0] - G[0], q[1] - G[1]]);
-      zs.push(x.depth(add3(g, d, R * 0.7)));
+      vs.push(cam.vec(d));
+      zs.push(x.depth(add3(g, d, REACH)));
     }
     const rs = vs.map((v) => Math.hypot(v[0], v[1]));
     const rMax = Math.max(...rs);
-    if (rMax < 2) return;
-    const v0 = vs[0] as Vec;
-    const aS = Math.atan2(v0[1], v0[0]);
-    // How far it turns round the grip, step by step (screen y grows downward).
-    const rel: number[] = [0];
+    if (rMax < 0.05) return;
+    const S = vs[0] as Vec;
+    const E = vs[steps] as Vec;
+    let aS = Math.atan2(S[1], S[0]);
+    // How far it turns round the grip on screen (y grows downward).
+    let turned = 0;
     for (let i = 1; i <= steps; i++) {
       const a = vs[i - 1] as Vec;
       const b = vs[i] as Vec;
-      rel.push((rel[i - 1] as number) + Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
+      turned += Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
     }
-    let sweep = rel[steps] as number;
-    let at: (t: number) => { r: number; z: number };
-    const most = arc * 1.5 + 0.35;
-    if (Math.min(...rs) > rMax * 0.35 && Math.abs(sweep) > 0.4 && Math.abs(sweep) < most) {
-      // It turns round the grip on screen: follow it, opened out a little where it is foreshortened.
-      const sw = sweep;
-      at = (t) => {
-        const want = t * sw;
-        let i = 0;
-        while (i < steps - 1 && ((rel[i + 1] as number) - want) * Math.sign(sw) < 0) i++;
-        const span = (rel[i + 1] as number) - (rel[i] as number);
-        const f = Math.abs(span) > 1e-6 ? clamp((want - (rel[i] as number)) / span, 0, 1) : 0;
-        return { r: Math.max(lerp(rs[i] as number, rs[i + 1] as number, f), rMax * 0.6), z: lerp(zs[i] as number, zs[i + 1] as number, f) };
-      };
+    let sweep = Math.atan2(Math.sin(Math.atan2(E[1], E[0]) - aS), Math.cos(Math.atan2(E[1], E[0]) - aS));
+    const other = sweep - Math.sign(sweep || 1) * Math.PI * 2;
+    const most = round * 1.5 + 0.35;
+    if (o.way) {
+      if (Math.sign(sweep) !== o.way[cam.view]) sweep = other;
+    } else if (Math.min(...rs) > rMax * 0.35 && Math.abs(turned) > 0.4 && Math.abs(turned) < most) {
+      // It turns round the grip on screen: follow it.
+      sweep = turned;
     } else {
       // It comes at the viewer edge on: open it out, over the top for a falling cut, under for a rising one.
-      const E = vs[steps] as Vec;
-      sweep = Math.atan2(Math.sin(Math.atan2(E[1], E[0]) - aS), Math.cos(Math.atan2(E[1], E[0]) - aS));
-      const other = sweep - Math.sign(sweep || 1) * Math.PI * 2;
-      const falling = E[1] > v0[1];
+      const falling = E[1] > S[1];
       const midY = (sw: number): number => Math.sin(aS + sw / 2);
       if (falling === midY(other) < midY(sweep) && Math.abs(other) < most + 1) sweep = other;
-      at = (t) => ({ r: Math.max(lerp(rs[0] as number, rs[steps] as number, t), rMax * (0.55 + 0.45 * Math.sin(Math.PI * t))), z: lerp(zs[0] as number, zs[steps] as number, t) });
     }
     if (Math.abs(sweep) < 0.15) return;
-    const span = Math.min(Math.abs(sweep), Math.PI * 1.95);
-    const dir = Math.sign(sweep);
-    const thick = width * R * CUT_SCALE;
-    const bodyZ = x.depth(rig.pelvis.o);
-    const deep = mixRGB(CUT.core, BLOOD, 0.45);
-    const out = Math.ceil(rMax * CUT_SCALE * 1.02) + 1;
-    for (let py = Math.floor(G[1]) - out; py <= G[1] + out; py++) {
-      for (let px = Math.floor(G[0]) - out; px <= G[0] + out; px++) {
-        const dx = px + 0.5 - G[0];
-        const dy = py + 0.5 - G[1];
-        const rr = Math.hypot(dx, dy);
-        if (rr > out) continue;
-        let a = (Math.atan2(dy, dx) - aS) * dir;
-        a -= Math.floor(a / (Math.PI * 2)) * Math.PI * 2;
-        if (a > span) continue;
-        const t = a / Math.abs(sweep);
-        const s = at(t);
-        const rOut = s.r * CUT_SCALE;
-        const th = thick * Math.pow(Math.sin((Math.min(1, t * 1.15) * Math.PI) / 2), 0.9);
-        const inset = rOut - rr;
-        if (inset < 0 || inset > th) continue;
-        const under = s.z < bodyZ;
-        if (!under && onFace(x, [px, py])) continue;
-        const f = inset / th;
-        const fade = alpha * (0.12 + 0.88 * Math.pow(t, 1.4)) * (t > 0.8 ? 1.3 : 1);
-        // The pale rim and the white-hot line run along its brighter part only, so its tail fades
-        // out crimson rather than grey.
-        const [col, k]: [RGB, number] = f < 0.08 && t > 0.3 ? [CUT.rim, 1] : f < 0.22 && t > 0.4 ? [CUT.hot, 1] : f < 0.78 ? [CUT.core, 1] : [deep, 0.6];
-        c.glow(px, py, col, Math.min(1, k * fade), under);
-      }
+    // The tail of a very long stroke has gone by the time its head arrives.
+    const over = Math.abs(sweep) - CUT_SWEEP;
+    if (over > 0) {
+      aS += Math.sign(sweep) * over;
+      sweep = Math.sign(sweep) * CUT_SWEEP;
     }
+    // Its ends as far out as the blade shows there, opened to full reach between them, and flung outward as it goes.
+    const rS = Math.max(rs[0] as number, rMax * 0.8);
+    const rE = Math.max(rs[steps] as number, rMax * 0.8);
+    const r = (t: number): number => {
+      const e = lerp(rS, rE, t);
+      return R * (e + (rMax - e) * Math.sin(Math.PI * t)) * (0.9 + 0.1 * Math.sqrt(t));
+    };
+    const bodyZ = x.depth(rig.pelvis.o);
+    crescent(x, { P: x.proj(g), va: [1, 0], vb: [0, 1], from: (aS * 180) / Math.PI, sweep: (sweep * 180) / Math.PI, r, rMax: R * rMax, w: width * R, under: (t) => lerp(zs[0] as number, zs[steps] as number, t) < bodyZ }, alpha, o.tones ?? CUT);
   };
+
+/** An arc cut in a plane (`arc`): the plane's middle and its two axes, how far out and how wide, and the angles it runs between. */
+export interface Arc {
+  /** The arc's middle, and the directions of its 0 and 90 degrees (hero space). */
+  at: V3;
+  a: V3;
+  b: V3;
+  /** Its outer edge and its widest point, in pixels. */
+  r: number;
+  w: number;
+  /** From its tail to its head, in degrees. */
+  from: number;
+  to: number;
+  /** Its strength. */
+  k: number;
+  tones?: ArcTones;
+  sparks?: boolean;
+}
+
+/**
+ * An arc of a cut (a `crescent`) in the plane it is given, drawn in its true perspective, so the
+ * arcs of a pair cross where the blades did and a level one lies round her like a ring. The half
+ * behind the body passes behind it.
+ */
+export const arc =
+  (o: Arc): Extra =>
+  (x) => {
+    const zc = x.depth(x.rig.pelvis.o);
+    const za = x.depth(o.a);
+    const zb = x.depth(o.b);
+    const z0 = x.depth(o.at);
+    crescent(x, { P: x.proj(o.at), va: x.cam.vec(o.a), vb: x.cam.vec(o.b), from: o.from, sweep: o.to - o.from, r: (t) => o.r * (0.9 + 0.1 * Math.sqrt(t)), rMax: o.r, w: o.w, under: (_t, u, v) => z0 + za * u + zb * v < zc }, o.k, o.tones ?? CUT, o.sparks);
+  };
+
+/** How a level arc lies (`level`): its height off the floor, how far out its edge runs and how wide it is. */
+export interface Level {
+  height: number;
+  r: number;
+  w: number;
+  /** Tips it on screen: its right side raised by so much of its reach (negative: its left). */
+  tip?: number;
+  /** Opens it to the viewer: its far side raised, its near side lowered, by so much of its reach (default 0.1). */
+  open?: number;
+  /** Moves its middle toward her right (at `turn` 0). */
+  aside?: number;
+  tones?: ArcTones;
+  sparks?: boolean;
+}
+
+/**
+ * A level arc round her, as a blade swung flat leaves it: from `from` to `to` in degrees round her
+ * in the frame `turn` uses (0 ahead, 90 to her right). `tip` and `open` lean it as it is seen,
+ * the same in every view however she has turned.
+ */
+export const level =
+  (from: number, to: number, k: number, o: Level): Extra =>
+  (x) => {
+    const turn = x.rig.pose.turn ?? 0;
+    const way = (deg: number): V3 => {
+      const flat: V3 = [Math.cos(rad(deg - turn)), 0, Math.sin(rad(deg - turn))];
+      const [X, , Z] = x.cam.world(flat);
+      return [flat[0], (o.tip ?? 0) * X - (o.open ?? 0.1) * Z, flat[2]];
+    };
+    const p = x.rig.pelvis.o;
+    const side: V3 = [Math.cos(rad(90 - turn)), 0, Math.sin(rad(90 - turn))];
+    arc({ at: add3([p[0], o.height, p[2]], side, o.aside ?? 0), a: way(0), b: way(90), r: o.r, w: o.w, from, to, k, tones: o.tones, sparks: o.sparks })(x);
+  };
+
+/**
+ * A spin's two arcs: each blade's own, `right` and `left` degrees long behind it, together a ring
+ * all the way round her. Give them unlike lengths (and the left its own lie, `oB`: slimmer, or in
+ * other tones): a ring of two like halves turned a quarter round or so from one frame to the next
+ * would seem to flicker, or to turn backward.
+ */
+export const wheel = (turn: number, [right, left]: readonly [number, number], k: number, o: Level, oB: Level = o): Extra =>
+  both(left ? level(turn - 90 - left, turn - 90, k, oB) : undefined, right ? level(turn + 90 - right, turn + 90, k, o) : undefined);
 
 /**
  * A splash of crimson sparks where a cut lands (`at`, hero space; by default the right sabre's tip):
@@ -272,101 +481,95 @@ export const splash =
   };
 
 /**
- * A crimson X cut into the air where both blades crossed: two strokes, thick in the middle and
- * pointed at their ends, white-hot along their middles, crimson, with a pale pink fringe and a
- * deep crimson shadow under them. `k` 1 is the instant of the cut; toward 0 it thins and fades.
- * Side on it hangs ahead of her (`ahead` px) at `high` (default her chest); toward the viewer it is
- * cut over her (never over her face); away from the viewer it is ahead of her, beyond her, so it
- * lies under her and shows round her. `size` is a stroke's length, `thick` its half-width in the
- * middle, and `flash` (0 to 1) a white-hot burst where the strokes cross.
+ * A giant crimson X cut into the air where both blades crossed: two long strokes, each bowed a
+ * little like the swing that cut it, broad in the middle and drawn out to a point at either end,
+ * white-hot down their middles, hot crimson with a pale pink lip above and a deep crimson shadow
+ * below. `k` 1 is the instant of the cut; toward 0 it thins and fades. It hangs ahead of her
+ * (`ahead` px) with its middle at `high`: over the foe side on; toward the viewer the foe stands in
+ * front of her, so it is low, its upper arms rising either side of her face; away from the viewer it
+ * is beyond her, so it lies under her and stands up round her. `size` is a stroke's length, `thick`
+ * its half-width in the middle, and `flash` (0 to 1) a white-hot burst where the strokes cross.
  */
 export const crossMark =
-  (k: number, size = 40, ahead = 20, o: { high?: number; thick?: number; flash?: number } = {}): Extra =>
+  (k: number, size: number, ahead: number, o: { high: number; thick: number; flash?: number }): Extra =>
   (x) => {
     const { c, cam, rig, aura } = x;
     const fv = cam.vec([1, 0, 0]);
     const side = Math.hypot(fv[0], fv[1]) > 0.45;
     const away = !side && fv[1] < 0;
-    const high = o.high ?? 26;
-    const C = x.proj([rig.pelvis.o[0] + ahead, side ? high : away ? high + 8 : high - 14, rig.pelvis.o[2]]);
-    const half = (size / 2) * (0.75 + 0.25 * k);
-    const thick = (1 + 2.2 * k) * ((o.thick ?? 3.2) / 3.2);
-    for (const s of [1, -1]) {
-      // Each stroke runs corner to corner, a little steeper than 45 degrees.
-      const a: Vec = [C[0] - half * 0.8 * s, C[1] - half * 0.9];
-      const b: Vec = [C[0] + half * 0.8 * s, C[1] + half * 0.9];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const nx = -(b[1] - a[1]) / len;
-      const ny = (b[0] - a[0]) / len;
-      const n = Math.ceil(len * 1.2);
-      for (let i = 0; i <= n; i++) {
-        const t = i / n;
-        const w = thick * Math.pow(Math.sin(Math.PI * t), 0.6);
-        const px = lerp(a[0], b[0], t);
-        const py = lerp(a[1], b[1], t);
-        const bands: [number, RGB, number][] = [
-          [w + 1.6, aura.edge, 0.6],
-          [w + 0.8, aura.core, 1],
-          [w * 0.45, aura.hot, 1],
-        ];
-        for (let q0 = -Math.ceil(w + 2); q0 <= Math.ceil(w + 2); q0++) {
-          const q: Vec = [Math.round(px + nx * q0), Math.round(py + ny * q0)];
-          if (!away && onFace(x, q)) continue;
-          // The shadow side, a deep crimson, under the stroke.
-          let col: RGB | null = null;
-          let al = 0;
-          for (const [r, cc, aa] of bands) if (Math.abs(q0) <= r) [col, al] = [cc, aa];
-          if (q0 > 0 && Math.abs(q0) > w * 0.45 && Math.abs(q0) <= w + 0.8) col = mixRGB(aura.core, BLOOD, 0.45);
-          if (col) c.glow(q[0], q[1], col, al * clamp(k * 1.4, 0, 1), away);
+    const high = side ? o.high : away ? o.high * 0.75 : o.high * 0.14;
+    const C = x.proj([rig.pelvis.o[0] + ahead, high, rig.pelvis.o[2]]);
+    const half = (size / 2) * (0.88 + 0.12 * k) * (side || away ? 1 : 0.88);
+    const thick = o.thick * (0.25 + 0.75 * k);
+    const bow = half * 0.12;
+    const shade = mixRGB(CUT.core, CUT.deep, 0.55);
+    // Each stroke runs corner to corner, a little steeper than 45 degrees: its direction, and the way it bows (up).
+    const n0 = Math.hypot(0.66, 0.75);
+    const strokes = [1, -1].map((s) => ({ d: [(0.66 * s) / n0, 0.75 / n0] as Vec, n: [(0.75 * s) / n0, -0.66 / n0] as Vec }));
+    const ex = Math.ceil(half * 0.76) + 4;
+    for (let py = Math.floor(C[1]) - ex - 8; py <= C[1] + ex + 8; py++) {
+      for (let px = Math.floor(C[0]) - ex; px <= C[0] + ex; px++) {
+        const dx = px + 0.5 - C[0];
+        const dy = py + 0.5 - C[1];
+        // The stroke whose middle is nearest wins, so the two run through each other cleanly.
+        let best = 9;
+        for (const { d, n } of strokes) {
+          const t = (dx * d[0] + dy * d[1]) / half;
+          if (Math.abs(t) >= 1) continue;
+          const w = Math.max(0.6, thick * Math.pow(1 - t * t, 1.15));
+          const q = (dx * n[0] + dy * n[1] - bow * (0.35 - t * t)) / w;
+          if (Math.abs(q) < Math.abs(best)) best = q;
         }
+        if (Math.abs(best) > 1) continue;
+        if (!away && onFace(x, [px, py])) continue;
+        const [col, a]: [RGB, number] = Math.abs(best) < 0.24 ? [CUT.hot, 1] : best > 0.82 ? [CUT.rim, 0.95] : best > -0.5 ? [CUT.core, 1] : [shade, 0.9];
+        c.glow(px, py, col, a * clamp(k * 1.35, 0, 1), away);
       }
     }
     // The white-hot flash where they cross.
     const f = (o.flash ?? 0) * k;
-    if (f > 0) {
-      const r = Math.round(4 + 8 * f);
-      for (let i = -r; i <= r; i++) {
-        const fa = 1 - Math.abs(i) / (r + 1);
-        for (const [dx, dy] of [[i, 0], [0, i], [i * 0.7, i * 0.7], [i * 0.7, -i * 0.7]] as const) {
-          const q: Vec = [Math.round(C[0] + dx), Math.round(C[1] + dy)];
-          if (!away && onFace(x, q)) continue;
-          c.glow(q[0], q[1], Math.abs(i) < r * 0.4 ? aura.hot : aura.edge, fa * f, away);
-        }
-      }
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (dx * dx + dy * dy <= 9) c.glow(C[0] + dx, C[1] + dy, aura.hot, f * (1 - Math.hypot(dx, dy) / 4.2), away);
-    }
+    if (f > 0) starburst(c, C, (size / 60) * f, aura.hot, CUT.rim, f, away);
   };
 
 /**
  * A shockwave rolling out along the floor from `at` (hero space): a level ring `k` of the way out to
- * `r` (0 just struck, 1 spread out and faded), three pixels deep: white-hot along its leading edge,
- * crimson, a deep crimson under it, with flecks thrown up off it. The half behind her passes behind her.
+ * `r` (0 just struck, 1 spread out and faded), a broad band at first, thinning as it goes: white-hot
+ * along its leading edge, crimson, a deep crimson fading out inside it, with flecks thrown up off
+ * it. The half behind her passes behind her.
  */
 export const quake =
   (k: number, at: V3, r = 56): Extra =>
   (x) => {
-    const { c, aura, rig, hash } = x;
-    const R = lerp(6, r, Math.pow(k, 0.7));
-    const a = 1 - k * 0.65;
+    const { c, cam, aura, rig, hash } = x;
+    const R = lerp(8, r, Math.pow(k, 0.7));
+    const a = 1 - k * 0.6;
+    const band = clamp(R * 0.24 * (1 - k * 0.45), 5, 26);
     const zc = x.depth([rig.pelvis.o[0], 0, rig.pelvis.o[2]]);
-    const n = Math.ceil(R * 7);
-    for (let i = 0; i < n; i++) {
-      const th = (i / n) * Math.PI * 2;
-      const p3: V3 = [at[0] + Math.cos(th) * R, 0, at[2] + Math.sin(th) * R];
-      const behind = x.depth(p3) < zc;
+    const z0 = x.depth([at[0], 0, at[2]]);
+    const C = x.proj([at[0], 0, at[2]]);
+    const flat = DEPTH;
+    for (let py = Math.floor(C[1] - R * flat) - 2; py <= C[1] + R * flat + 2; py++) {
+      for (let px = Math.floor(C[0] - R) - 1; px <= C[0] + R + 1; px++) {
+        const dx = px + 0.5 - C[0];
+        const dz = (py + 0.5 - C[1]) / flat;
+        const rr = Math.hypot(dx, dz);
+        const inset = R - rr;
+        if (inset < 0 || inset > band) continue;
+        // On screen the ring's band is as thin as the floor is flat to the view: its hot edge keeps a pixel.
+        const s = Math.hypot(dx, dz * flat) / Math.max(1, rr);
+        const on = inset * s;
+        const [col, al]: [RGB, number] = on < 1.1 ? [aura.hot, 1] : on < 2.2 || inset < band * 0.4 ? [aura.core, 0.85] : [CUT.deep, 0.5];
+        c.glow(px, py, col, a * al, z0 + dz < zc);
+      }
+    }
+    for (let i = 0; i < 36; i++) {
+      const th = (i / 36) * Math.PI * 2 + hash(i, 190);
+      const p3 = add3([at[0], 0, at[2]], cam.local([Math.cos(th) * R, 0, Math.sin(th) * R]));
       const p = x.proj(p3);
-      const X = Math.round(p[0]);
-      const Y = Math.round(p[1]);
-      // The edge nearest the viewer leads; the far edge is the ring's top on screen.
-      c.glow(X, Y - 1, aura.hot, a, behind);
-      c.glow(X, Y, aura.core, a, behind);
-      c.glow(X, Y + 1, BLOOD, a * 0.8, behind);
-      if (i % 9 === 0) c.glow(X, Y - 3 - Math.round(hash(i, 191) * 4 * (1 - k)), i % 2 ? aura.core : aura.edge, a * 0.9, behind);
+      const up = 3 + Math.round(hash(i, 191) * 9 * (1 - k));
+      for (let j = 0; j < 2 + (i % 2); j++) c.glow(p[0], p[1] - up - j, i % 2 ? aura.core : aura.edge, a * 0.9, x.depth(p3) < zc);
     }
   };
-
-/** A blend of two colours. */
-export const mixRGB = (a: RGB, b: RGB, t: number): RGB => [Math.round(lerp(a[0], b[0], t)), Math.round(lerp(a[1], b[1], t)), Math.round(lerp(a[2], b[2], t))];
 
 /**
  * A violet-blue whirlwind round her: a funnel of wind from the floor to well over her head, `k`
@@ -420,10 +623,9 @@ export const vortex =
         const p3: V3 = [g[0] + Math.cos(th) * R, h, g[2] + Math.sin(th) * R];
         const behind = x.depth(p3) < zc;
         const p = x.proj(p3);
-        // Opaque over its leading half, fading back along its tail; thinning to a point at the tail
-        // and rounding off at the head.
+        // Opaque over its leading half, fading back along its tail; drawn out to a point at either end.
         const a = k * (t > 0.5 ? 1 : Math.pow(t / 0.5, 1.3));
-        const w = thick * Math.min(1, 0.25 + t * 1.4) * (t > 0.94 ? 0.55 + 0.45 * ((1 - t) / 0.06) : 1);
+        const w = thick * Math.min(1, 0.12 + t * 1.6) * Math.pow(Math.min(1, (1 - t) / 0.22), 0.7);
         const X = Math.round(p[0]);
         const y0 = Math.round(p[1] - w / 2);
         const y1 = Math.max(y0 + 1, Math.round(p[1] + w / 2));
