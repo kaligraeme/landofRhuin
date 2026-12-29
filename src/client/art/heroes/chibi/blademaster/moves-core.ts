@@ -17,16 +17,20 @@
  *   move    8  a fast, low sprint, both sabres trailing back from her hips like wings, the coat-tails
  *              streaming flat and the upright lock springing
  *
- * A cut leaves a swoosh that starts where the sabre was (`trail`, `trailB`): the frame before on the
- * smear frame, the start of the swing on the hit frame, so the whole stroke shows as one arc that
- * then fades. Raised sword hands go beside her head and out to that side (`handF` about
- * `[-7, -8, 13]`), clear of her face side on and from the front.
+ * Her cuts leave arcs of her own (`cut`, through `smear` and `smearB`, in place of the engine's
+ * smear): giant crescent moons that run more than twice as far out as the steel, pointed at both
+ * ends, a pale pink rim and a white-hot line round hot crimson, darkening to a deep crimson inside.
+ * An arc starts where the sabre was at the start of the swing (`trail`, `trailB`), so the whole
+ * stroke shows as one arc, which then thins and fades. Her blades swell with the blow (`big`,
+ * `bigB`): a little as they are wound up, most at the hit, easing back after it. Raised sword hands
+ * go beside her head and out to that side (`handF` about `[-7, -8, 13]`), clear of her face side on
+ * and from the front.
  *
- * Her effects: her cuts leave arcs of her own (`cut`, through `smear` and `smearB`: wider than
- * her reach, hot crimson with a pale pink rim and a white-hot line, opaque at the blade), crimson
- * splashes of sparks where they land (`splash`), a crimson X where both blades cross (`crossMark`)
- * and a shock rolling along the floor (`quake`); the spins of her skills raise a violet-blue
- * whirlwind of broad bands (`vortex`) with her blade tips' trails (`tipTrails`) inside it.
+ * Her other effects: the same crescents laid in any plane (`arc`), level round her (`level`) and in
+ * pairs for her spins (`wheel`), in crimson (`CUT`), violet-blue wind (`GALE`) or the rose-violet
+ * between them (`DUSK`); crimson splashes of sparks where her cuts land (`splash`), a giant crimson
+ * X where both blades cross (`crossMark`), a shock rolling along the floor (`quake`), and for the
+ * spins of her skills a violet-blue whirlwind (`vortex`) and her blade tips' trails (`tipTrails`).
  */
 import type { RGB, Vec } from '../../paint.js';
 import { glowLine, starburst } from '../fx.js';
@@ -160,6 +164,9 @@ export const CUT: ArcTones = { rim: [255, 184, 200], hot: [255, 244, 246], core:
 /** Her whirlwinds' bands: the same edge in lilac-white over a violet-blue body, a deep violet inside. */
 export const GALE: ArcTones = { rim: [214, 206, 255], hot: WIND.hot, core: [138, 130, 246], thread: [190, 184, 255], deep: WIND.deep };
 
+/** Where her cuts and the wind run together: a deep rose-violet between the two. */
+export const DUSK: ArcTones = { rim: [255, 192, 230], hot: [255, 246, 252], core: [204, 76, 172], thread: [238, 138, 212], deep: [94, 30, 104] };
+
 /** How an arc lies on screen (`crescent`). */
 interface Lie {
   /** Its middle. */
@@ -196,7 +203,10 @@ function crescent(x: FxContext, o: Lie, k: number, tones: ArcTones, sparks = tru
   const dir = Math.sign(o.sweep);
   // A short sweep is a slim one: never wider than about a quarter of its length.
   const belly = Math.min(o.w, o.rMax * rad(span) * 0.27);
-  const wide = (t: number): number => belly * Math.pow(Math.sin(Math.PI * (0.012 + 0.968 * Math.pow(t, 1.35))), 0.8);
+  // A long one is broad nearly up to its head; a short one is an even leaf, or its ends would look cut off.
+  const long = clamp((span - 70) / 120, 0, 1);
+  const [late, full] = [lerp(1.05, 1.35, long), lerp(1.4, 0.8, long)];
+  const wide = (t: number): number => belly * Math.pow(Math.sin(Math.PI * (0.012 + 0.968 * Math.pow(t, late))), full);
   const spot = (deg: number, r: number): Vec => {
     const a = rad(o.from + dir * deg);
     return [P[0] + (va[0] * Math.cos(a) + vb[0] * Math.sin(a)) * r, P[1] + (va[1] * Math.cos(a) + vb[1] * Math.sin(a)) * r];
@@ -217,20 +227,28 @@ function crescent(x: FxContext, o: Lie, k: number, tones: ArcTones, sparks = tru
   y0 = Math.max(0, Math.floor(y0) - 2);
   x1 = Math.min(c.w - 1, Math.ceil(x1) + 2);
   y1 = Math.min(c.h - 1, Math.ceil(y1) + 2);
-  const inner = o.rMax * 0.8 - belly;
+  const inner = Math.max(0, o.rMax * 0.8 - belly);
+  // Everything that turns only on how far along it a pixel lies, looked up in 512 steps.
+  const N = 512;
+  const along = Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N;
+    return { w: wide(t), r: o.r(t), fade: Math.min(1, (0.22 + 0.78 * Math.pow(t, 0.75)) * k) };
+  });
+  const dusky = mixRGB(tones.core, tones.deep, 0.4);
   for (let py = y0; py <= y1; py++) {
     for (let px = x0; px <= x1; px++) {
       const dx = px + 0.5 - P[0];
       const dy = py + 0.5 - P[1];
       const u = (dx * vb[1] - dy * vb[0]) / det;
       const v = (va[0] * dy - va[1] * dx) / det;
-      const rr = Math.hypot(u, v);
-      if (rr > o.rMax || rr < inner) continue;
+      const r2 = u * u + v * v;
+      if (r2 > o.rMax * o.rMax || r2 < inner * inner) continue;
+      const rr = Math.sqrt(r2);
       const turned = ((Math.atan2(v, u) * 180) / Math.PI - o.from) * dir;
       const t = (turned - Math.floor(turned / 360) * 360) / span;
       if (t > 1) continue;
-      const w = wide(t);
-      const inset = o.r(t) - rr;
+      const { w, r, fade } = along[Math.round(t * N)] as { w: number; r: number; fade: number };
+      const inset = r - rr;
       if (inset < 0 || inset > w) continue;
       // Screen pixels to a pixel of the plane here: the rim and the hot line keep a pixel each however flat it lies.
       const s = Math.hypot(va[0] * u + vb[0] * v, va[1] * u + vb[1] * v) / rr;
@@ -241,9 +259,8 @@ function crescent(x: FxContext, o: Lie, k: number, tones: ArcTones, sparks = tru
       const ws = w * s;
       const rim = Math.max(1, ws * 0.06);
       const hot = rim + Math.max(1, ws * 0.13);
-      const [col, a]: [RGB, number] = in1 < rim ? [tones.rim, 0.95] : in1 < hot ? [tones.hot, 1] : f < 0.44 ? [tones.core, 0.92] : f < 0.5 ? [tones.thread, 0.9] : f < 0.72 ? [mixRGB(tones.core, tones.deep, 0.4), 0.7] : [tones.deep, 0.5];
-      const fade = 0.22 + 0.78 * Math.pow(t, 0.75);
-      c.glow(px, py, col, Math.min(1, a * fade * k), under);
+      const [col, a]: [RGB, number] = in1 < rim ? [tones.rim, 0.95] : in1 < hot ? [tones.hot, 1] : f < 0.44 ? [tones.core, 0.92] : f < 0.5 ? [tones.thread, 0.9] : f < 0.72 ? [dusky, 0.7] : [tones.deep, 0.5];
+      c.glow(px, py, col, a * fade, under);
     }
   }
   if (!sparks || k < 0.55) return;
@@ -251,10 +268,10 @@ function crescent(x: FxContext, o: Lie, k: number, tones: ArcTones, sparks = tru
   for (let i = 0; i < 4; i++) {
     const r = o.r(1) * (0.99 - 0.055 * i - 0.02 * hash(i, 131));
     const at = 3 + 8 * hash(i, 132);
-    const long = 7 + 9 * hash(i, 133);
+    const len = 7 + 9 * hash(i, 133);
     const p = spot(span + at, r);
-    const m = spot(span + at + long / 2, r * 1.004);
-    const q = spot(span + at + long, r);
+    const m = spot(span + at + len / 2, r * 1.004);
+    const q = spot(span + at + len, r);
     if ([p, m, q].some((e) => onHead(x, Math.floor(e[0]), Math.floor(e[1])))) continue;
     const a = rad(o.from + dir * (span + at));
     const under = o.under(1, Math.cos(a) * r, Math.sin(a) * r);
@@ -428,8 +445,14 @@ export const level =
     arc({ at: add3([p[0], o.height, p[2]], side, o.aside ?? 0), a: way(0), b: way(90), r: o.r, w: o.w, from, to, k, tones: o.tones, sparks: o.sparks })(x);
   };
 
-/** A spin's two arcs: each blade's own, `len` degrees long behind it, together a ring all the way round her. */
-export const wheel = (turn: number, len: number, k: number, o: Level): Extra => both(level(turn + 90 - len, turn + 90, k, o), level(turn - 90 - len, turn - 90, k, o));
+/**
+ * A spin's two arcs: each blade's own, `right` and `left` degrees long behind it, together a ring
+ * all the way round her. Give them unlike lengths (and the left its own lie, `oB`: slimmer, or in
+ * other tones): a ring of two like halves turned a quarter round or so from one frame to the next
+ * would seem to flicker, or to turn backward.
+ */
+export const wheel = (turn: number, [right, left]: readonly [number, number], k: number, o: Level, oB: Level = o): Extra =>
+  both(left ? level(turn - 90 - left, turn - 90, k, oB) : undefined, right ? level(turn + 90 - right, turn + 90, k, o) : undefined);
 
 /**
  * A splash of crimson sparks where a cut lands (`at`, hero space; by default the right sabre's tip):

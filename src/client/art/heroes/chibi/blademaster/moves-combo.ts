@@ -4,31 +4,35 @@
  * lands a blow as its swing starts, so each clip has one wind-up frame (the finisher two) before
  * the hit shows. Each hit goes another way from its neighbours, and each is stronger than the last:
  *
- *   atk1    7  (1 wind-up) Sabre Slash: the right sabre wound up high behind the right shoulder and
- *              ripped down across the body, a crimson arc, a splash of crimson sparks
- *   atk2    7  (1 wind-up) Backhand Slash: the return cut, the other way: the left sabre drawn down
- *              and back past the hip, then ripped up in a rising reverse diagonal to high in front,
- *              up onto the toes, the body twisting through and the coat swinging the opposite way
- *              from atk1
- *   atk3    7  (1 wind-up) Scissor Slash: both arms flung wide, a blade level out to either side,
- *              then snapped shut across each other ahead like shears, the forearms crossing: two
- *              flat trails crossing ahead with a clash of light where they meet (far flatter than
- *              Executioner's tall crimson X)
+ *   atk1    7  (1 wind-up) Sabre Slash: the right sabre wound up far behind the right shoulder,
+ *              the weight right back, then ripped down across the body in a deep lunge: a giant
+ *              crimson crescent over the top, from high behind to the floor ahead, and a splash of
+ *              crimson sparks
+ *   atk2    7  (1 wind-up) Backhand Slash: the return cut, the other way: coiled low with the left
+ *              sabre drawn down and back past the hip, then ripped up in a rising reverse diagonal
+ *              to high overhead, up onto the ball of one foot, the body twisting through and the
+ *              coat swinging the opposite way from atk1: a giant crescent sweeping up from below
+ *   atk3    7  (1 wind-up) Scissor Slash: both arms flung wide and back, a blade level out to either
+ *              side, then snapped shut across each other in a deep lunge like shears, the forearms
+ *              crossing: two broad level moons that close on each other and cross ahead with a clash
+ *              of light where they meet (far flatter than Executioner's towering crimson X)
  *   atk4    8  (1 wind-up) Cyclone Slash: coiled, then one quick full turn, upright, with both
- *              blades out level and the coat flared: each blade's trail runs half way round, the
- *              two making a flat crimson ring no wider than the blades reach (Whirlwind turns twice,
- *              inside a tall violet-blue wind)
- *   atk5   10  (2 wind-up) Twin Moons: both blades raised high side by side, then brought down
- *              together into a deep crouch, each leaving a tall crescent moon: one either side of
- *              the body toward the viewer and away, one within the other side on; the crouch is
- *              held while the moons fade
+ *              blades out level and the coat flared: two vast flat crimson arcs, one long and broad
+ *              and one slimmer chasing it, that ring the body nearly as far out as the spin hits
+ *              (Whirlwind turns twice, in violet-blue wind)
+ *   atk5   10  (2 wind-up) Twin Moons: both blades raised high side by side in a stretch up off the
+ *              floor, then brought down together into the deepest of crouches, each leaving a giant
+ *              crescent moon from twice the body's height down to the floor: one either side of the
+ *              body toward the viewer and away, one within the other side on; the crouch is held
+ *              while the moons fade
  *
  * Each hit has an anticipation, a smear frame, a hit frame and a recovery into the battle stance,
- * the coat and hair streaming hardest at the blow and floating up as the body stops.
+ * the blades and the body stretched farthest at the hit, the coat and hair streaming hardest there
+ * and floating up as the body stops.
  */
 import { starburst } from '../fx.js';
 import { type ChibiPose, type FxContext, pose, rad, type V3 } from '../rig.js';
-import { arc, both, fromReady, level, READY, settle, smear, smearB, splash, type Throw, wheel } from './moves-core.js';
+import { arc, both, fromReady, type Level, level, READY, settle, smear, smearB, splash, type Throw, wheel } from './moves-core.js';
 
 // ── The trails of the two-bladed hits ────────────────────────────────────────────────────────
 
@@ -141,22 +145,23 @@ const atk3: ChibiPose[] = [
 // blades out level, the coat flared: two vast flat crimson arcs that chase each other round her, a
 // ring nearly as wide as what the spin hits, no wind in it (that is Whirlwind).
 const A4_COIL = pose(READY, { x: -2, y: 13, lean: 18, twist: -34, turn: -46, head: 2, look: 22, footF: [12, 0, 6.6], footB: [-14, 0, 6.2], handF: [10, 11, -5], weapon: 94, roll: 0, yaw: -72, big: 1.12, handB: [-6, 10, 14], weaponB: 100, rollB: 0, yawB: 124, bigB: 1.12, wind: 0.3, sway: 0.5, phase: 0.1, face: 'grit', fx: { rune: 0.9, runeB: 0.9, dust: 0.4 } });
-/** How the cyclone's arcs lie: just inside what it hits. */
-const CYCLONE = { height: 32, r: 150, w: 74 };
-/** Turned `turn` round, both arms flung out, the blades level, `len` degrees of arc behind each. */
-const a4Spin = (turn: number, phase: number, len: number): ChibiPose =>
-  pose(READY, { x: 1, y: 3, lean: 5, twist: 0, turn, head: 0, look: -10, footF: [6, -7, 6], footB: [-3, 0, 4], handF: [3, 6, 17], weapon: 90, roll: 0, yaw: 84, big: 1.35, handB: [3, 6, 17], weaponB: 90, rollB: 0, yawB: 84, bigB: 1.35, wind: 0.6, flare: 1, lift: 0.5, sway: -0.4, phase, face: 'shout', fx: { rune: 1, runeB: 1, dust: 0.8, extra: wheel(turn, len, 1, CYCLONE) } });
+/** How the cyclone's arcs lie, just inside what it hits: the right sabre's long and broad, the left's a slimmer one chasing it. */
+const CYCLONE: Level = { height: 32, r: 152, w: 80 };
+const CYCLONE_B: Level = { ...CYCLONE, r: 144, w: 48 };
+/** Turned `turn` round, both arms flung out, the blades level, `len` degrees of arc behind each (right, left). */
+const a4Spin = (turn: number, phase: number, len: readonly [number, number]): ChibiPose =>
+  pose(READY, { x: 1, y: 3, lean: 5, twist: 0, turn, head: 0, look: -10, footF: [6, -7, 6], footB: [-3, 0, 4], handF: [3, 6, 17], weapon: 90, roll: 0, yaw: 84, big: 1.35, handB: [3, 6, 17], weaponB: 90, rollB: 0, yawB: 84, bigB: 1.35, wind: 0.6, flare: 1, lift: 0.5, sway: -0.4, phase, face: 'shout', fx: { rune: 1, runeB: 1, dust: 0.8, extra: wheel(turn, len, 1, CYCLONE, CYCLONE_B) } });
 /** Round again and braced wide and low, the blades still out to either side. */
-const A4_STOP = pose(READY, { x: 2, y: 14, lean: 14, twist: 0, turn: 372, head: 1, look: -4, footF: [15, 0, 9], footB: [-14, 0, 8.6], handF: [4, 10, 17], weapon: 96, roll: 0, yaw: 84, big: 1.2, handB: [4, 10, 17], weaponB: 96, rollB: 0, yawB: 84, bigB: 1.2, wind: 0.4, flare: 0.9, lift: 0.4, sway: 0.5, phase: 0.75, face: 'grit', fx: { rune: 0.8, runeB: 0.8, dust: 1, extra: wheel(372, 165, 0.6, { ...CYCLONE, height: 26, w: 56 }) } });
+const A4_STOP = pose(READY, { x: 2, y: 14, lean: 14, twist: 0, turn: 372, head: 1, look: -4, footF: [15, 0, 9], footB: [-14, 0, 8.6], handF: [4, 10, 17], weapon: 96, roll: 0, yaw: 84, big: 1.2, handB: [4, 10, 17], weaponB: 96, rollB: 0, yawB: 84, bigB: 1.2, wind: 0.4, flare: 0.9, lift: 0.4, sway: 0.5, phase: 0.75, face: 'grit', fx: { rune: 0.8, runeB: 0.8, dust: 1, extra: wheel(378, [215, 120], 0.6, { ...CYCLONE, height: 26, w: 60 }, { ...CYCLONE_B, height: 26, w: 34 }) } });
 
 const atk4: ChibiPose[] = [
   A4_COIL,
-  a4Spin(64, 0.25, 130),
-  a4Spin(160, 0.4, 172),
-  a4Spin(260, 0.55, 172),
-  a4Spin(345, 0.65, 172),
+  a4Spin(64, 0.25, [150, 90]),
+  a4Spin(160, 0.4, [225, 125]),
+  a4Spin(260, 0.55, [225, 125]),
+  a4Spin(345, 0.65, [225, 125]),
   A4_STOP,
-  settle(A4_STOP, 0.5, { turn: 364, flare: 0.5, wind: 0.35, lift: 0.2, sway: 0.3, phase: 0.9, face: 'stern', fx: { extra: wheel(384, 140, 0.24, { ...CYCLONE, height: 24, w: 34 }) } }),
+  settle(A4_STOP, 0.5, { turn: 364, flare: 0.5, wind: 0.35, lift: 0.2, sway: 0.3, phase: 0.9, face: 'stern', fx: { extra: wheel(390, [190, 100], 0.24, { ...CYCLONE, height: 24, w: 36 }, { ...CYCLONE_B, height: 24, w: 20 }) } }),
   settle(A4_STOP, 0.88, { turn: 360, flare: 0.1, wind: 0.24, lift: 0.05, phase: 1, face: 'smirk' }),
 ];
 
