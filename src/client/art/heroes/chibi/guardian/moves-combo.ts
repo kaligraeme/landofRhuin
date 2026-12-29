@@ -4,36 +4,40 @@
  * Wind-up frames come first (0.06 s each) and the rest share the clip's seconds. The server lands
  * a blow as its swing starts, so each strikes on the first frame after its wind-up.
  *
- *   atk1  7  (1 wind-up) Oath Slash: a diagonal cut over the shield's rim, from high behind
- *            the right shoulder to low in front
- *   atk2  7  (1 wind-up) Rising Edge: from a crouch, a backhand cut back up the same diagonal,
- *            drawn up tall with the sword high at its end
- *   atk3  7  (1 wind-up) Shield Bash: thrown in behind the shield, its face square ahead and
- *            leading, the sword held back low; light bursts off its face and the kite's own shape
- *            in light flies on ahead
- *   atk4  8  (1 wind-up) Halo Sweep: a full turn to the left on the spot, the sword held out
- *            level at the waist, its trail closing into a halo of light that spreads and fades
- *   atk5  9  (2 wind-up) Dawnfall: the sword raised high as light gathers on its point, then
- *            brought down ahead: a half sun of rays rises where it lands and a wide fan of light
- *            breaks along the ground
+ *   atk1  7  (1 wind-up) Oath Slash: a diagonal cut over the shield's rim, from right back behind
+ *            the right shoulder to low in front, thrown in on a long lunge: a great crescent over
+ *            the top and down
+ *   atk2  7  (1 wind-up) Rising Edge: coiled down low with the sword trailing behind her left hip,
+ *            then a backhand cut back up the same diagonal, drawn up tall with the sword high at
+ *            its end: a rising crescent taller than she is
+ *   atk3  7  (1 wind-up) Shield Bash: hurled in behind the shield, which swells as it slams home,
+ *            its face ahead and leading, the sword flung back; a star of beams bursts off it and
+ *            waves of light in the kite's own shape fly on ahead, growing as they go
+ *   atk4  8  (1 wind-up) Halo Sweep: a full turn to the right on the spot, sword and shield flung
+ *            out level either side, a broad arc sweeping right round her as far as the turn hits
+ *            and closing into a halo of light that spreads and fades
+ *   atk5  9  (2 wind-up) Dawnfall: the sword heaved back and up in a leap as light gathers on its
+ *            point, then brought down ahead onto a knee: a towering moon of light falls with it, a
+ *            half sun of rays rises where it lands and a wide fan of light breaks along the ground
  *
- * The cape and hair stream hardest a frame after a blow and float up at the stop, and each clip
- * eases into the battle stance (moves-core's `settle`). A cut leaves a swoosh that starts where
- * the sword was (`trail`): the frame before on the smear frame, the start of the swing on the hit
- * frame, so the whole stroke shows as one arc that then fades. The shield stays in front through
- * the cuts, its face turned toward the viewer (each pose sets its own hand and aim for that, as
- * the body's twist swings the forearm). The chibi head is too big for the hands to get above it, so a
- * raised sword hand goes beside it, out to the right (`handF` about `[-7, -8, 13]`), clear of the
- * face side on and from the front.
+ * Every blow winds up far back and lands at full stretch, the sword (or the shield) painted larger
+ * as it strikes (`big`, `bigB`) and settling after. The cape and hair stream hardest as it lands
+ * and float up at the stop, and each clip eases into the battle stance (moves-core's `settle`). A
+ * cut leaves a crescent that starts soon after where the sword was wound up (`trail`, `smear`), so
+ * every frame of it shows the whole stroke as one arc that then fades. The shield stays in front
+ * through the cuts, its face turned toward the viewer (each pose sets its own hand and aim for
+ * that, as the body's twist swings the forearm). The chibi head is too big for the hands to get
+ * above it, so a raised sword hand goes beside it, out to the right (`handF` about `[-7, -8, 13]`),
+ * clear of the face side on and from the front. The light keeps inside what each blow really hits:
+ * about 9 parts in 10 of its reach in the game.
  */
 import type { RGB, Vec } from '../../paint.js';
-import { glowLine, starburst } from '../fx.js';
+import { glowLine, pierce, starburst } from '../fx.js';
 import { mixc, scanPoly } from '../raster.js';
 import { add3, type ChibiPose, clamp, type FxContext, lerp, lerp3, norm3, pose, rad, solveRig, sub3, type V3 } from '../rig.js';
-import { heaterOutline } from '../shield.js';
-import { GUARDIAN, KITE_SHAPE } from './design.js';
+import { GUARDIAN } from './design.js';
 import { READY, settle, SHIELD_CARRY } from './moves-core.js';
-import { both, type Extra, gather, onHead, SKY, tipRays } from './moves-skills.js';
+import { both, type Extra, gather, kiteWave, onHead, ray, SKY, sunburst } from './moves-skills.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
 
@@ -79,122 +83,188 @@ function trail(a: ChibiPose, b: ChibiPose): { from: number; roll: number; yaw: n
   return { from: best.from, roll: best.roll, yaw: best.yaw };
 }
 
+/** A swing's arc leaves out this share of it at its start, and is at most `LONGEST` degrees long: see `smear`. */
+const LATE = 0.22;
+const LONGEST = 156;
+
+/** How far from her middle the light of the two cuts and of the spin may reach: just short of what each hits (3.35 and 3.4 tiles, 137 and 139 px). */
+const CUT_ENDS = 126;
+const SPIN_ENDS = 128;
+
 /**
- * Adds a smear to a pose's effects, starting where the sword was in pose `start`: the frame before
- * for a smear frame, or the start of the swing so the hit and follow-through frames show the whole
- * stroke as one arc, fading as it goes. `width` is how far down the blade the arc reaches.
+ * Keeps a blow's light inside `r` pixels of her middle, fading it out over the last few: the sparks
+ * thrown off the head of a swing would fly on past what it hits.
  */
-const smear = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1): ChibiPose => ({ ...p, fx: { ...p.fx, smear: { ...trail(start, p), width, alpha } } });
+const within =
+  (r: number): Extra =>
+  ({ c, proj }) => {
+    const [mx, my] = proj([0, 40, 0]);
+    for (let y = 0; y < c.h; y++) {
+      for (let px = 0; px < c.w; px++) {
+        const far = Math.hypot(px - mx, y - my);
+        if (far <= r - 3) continue;
+        const keep = clamp((r - far) / 3, 0, 1);
+        const i = (y * c.w + px) * 4 + 3;
+        c.fx[i] = (c.fx[i] as number) * keep;
+        c.under[i] = (c.under[i] as number) * keep;
+      }
+    }
+  };
+
+/**
+ * Adds a smear to a pose's effects, so the hit and follow-through frames show the whole stroke from
+ * pose `start` as one great crescent, fading as it goes. `width` is how wide its belly is and
+ * `reach` how far out it is thrown, both in lengths of the blade. It begins a little way into the
+ * swing, once the sword has come round out of the wind-up: a sweep of about half a turn has no one
+ * side to show the viewer and could open the wrong way, so none is that long.
+ */
+const smear = (start: ChibiPose, p: ChibiPose, width: number, reach: number, alpha = 1): ChibiPose => {
+  const t = trail(start, p);
+  const late = Math.max(LATE, 1 - LONGEST / Math.abs(p.weapon - t.from));
+  const from = lerp(t.from, p.weapon, late);
+  const roll = lerp(t.roll, p.roll ?? 0, late);
+  const yaw = lerp(t.yaw, p.yaw ?? 0, late);
+  return { ...p, fx: { ...p.fx, smear: { from, roll, yaw, width, reach, alpha }, extra: within(CUT_ENDS) } };
+};
 
 // ── Effects of the combo's own ───────────────────────────────────────────────────────────────
-
-/**
- * A beam of light on screen from `P` to `Q`, `w0` wide at its start and `w1` at its end: white-hot
- * where it starts, gold and fading as it goes, soft where it crosses the figure and never on the
- * face (`under`: behind the figure).
- */
-function ray(x: FxContext, P: Vec, Q: Vec, w0: number, w1: number, k: number, under: boolean): void {
-  const { c, aura } = x;
-  const d: Vec = [Q[0] - P[0], Q[1] - P[1]];
-  const L = Math.hypot(d[0], d[1]);
-  if (L < 1) return;
-  const m: Vec = [-d[1] / L / 2, d[0] / L / 2];
-  const pts: Vec[] = [
-    [P[0] + m[0] * w0, P[1] + m[1] * w0],
-    [Q[0] + m[0] * w1, Q[1] + m[1] * w1],
-    [Q[0] - m[0] * w1, Q[1] - m[1] * w1],
-    [P[0] - m[0] * w0, P[1] - m[1] * w0],
-  ];
-  const put = (px: number, py: number, col: RGB, a: number): void => {
-    if (!under && onHead(x, px, py)) return;
-    c.glow(px, py, col, !under && c.opaque(Math.floor(px), Math.floor(py)) ? a * 0.45 : a, under);
-  };
-  scanPoly(pts, c.w, c.h, (px, py) => {
-    const t = clamp(((px + 0.5 - P[0]) * d[0] + (py + 0.5 - P[1]) * d[1]) / (L * L), 0, 1);
-    put(px, py, t < 0.35 ? mixc(aura.hot, aura.core, t / 0.35) : aura.core, k * 0.7 * (1 - t * 0.75));
-  });
-  for (let i = 0; i <= L * 0.8; i++) put(P[0] + (d[0] * i) / L, P[1] + (d[1] * i) / L, aura.hot, k * 0.85 * (1 - i / L));
-}
 
 /** A beam between two points in hero space: one behind the figure passes behind it. */
 const beam = (x: FxContext, a: V3, b: V3, w0: number, w1: number, k: number): void => ray(x, x.proj(a), x.proj(b), w0, w1, k, x.behind(lerp3(a, b, 0.5)));
 
-/** The kite shield's outline (as design.ts cuts it), for the light it throws off. */
-const KITE = heaterOutline(KITE_SHAPE);
+/** How far ahead of the shield the bash's wave flies: out to just short of what the bash hits. */
+const BASH_FLIES = 84;
 
 /**
- * The light a bash throws off the shield's face (`k` from 0, just struck, to 1, spent): beams
- * bursting off it ahead and to all sides, and the kite's own shape in light driven on ahead,
- * growing as it goes, with a fainter one close behind it. Seen from behind it blazes out round
- * the figure.
+ * The light a bash throws off the shield's face (`k` from 0, just struck, to 1, spent): a great
+ * star and long beams bursting off it ahead and to all sides, a spearhead of light driven out in
+ * front, and waves in the kite's own shape flying on ahead, growing as they go until they stand
+ * taller than she does. Seen from behind it all blazes out round the figure.
  */
 const bashLight =
   (k: number): Extra =>
   (x) => {
-    const { c, rig, tipB, aura, hash } = x;
-    const g = rig.offhand;
-    const fade = 1 - k * 0.75;
-    if (k < 0.7) {
-      const s = 1.5 * (1 - k * 0.6);
-      starburst(c, x.proj(tipB), s, aura.hot, aura.core, 1, x.behind(tipB));
-    }
-    for (let i = 0; i < 14; i++) {
-      const phi = ((i + 0.5) / 14) * Math.PI * 2;
-      const al = rad(i % 2 ? 34 : 62);
+    const { c, tipB, aura, hash } = x;
+    const fade = 1 - k * 0.7;
+    const under = x.behind(tipB);
+    for (let i = 0; i < 16 && k < 0.6; i++) {
+      const phi = ((i + 0.5) / 16) * Math.PI * 2;
+      const al = rad(i % 2 ? 36 : 66);
       const dir: V3 = [Math.cos(al), Math.sin(al) * Math.sin(phi), Math.sin(al) * Math.cos(phi)];
-      const from = 9 + 20 * k;
-      const len = (i % 2 ? 30 : 34) * (0.85 + 0.3 * hash(i, 153)) * (1 - 0.4 * k);
-      beam(x, add3(tipB, dir, from), add3(tipB, dir, from + len), 1.4, i % 2 ? 4 : 5.5, fade * (x.behind(tipB) ? 1.3 : 1));
+      const from = 12 + 34 * k;
+      // Longer up and down than out to the sides, to keep to the width of what the bash hits.
+      const len = (i % 2 ? 54 : 36 + 22 * Math.abs(Math.sin(phi))) * (0.85 + 0.25 * hash(i, 153)) * (1 - 0.45 * k);
+      beam(x, add3(tipB, dir, from), add3(tipB, dir, from + len), 2, i % 2 ? 6 : 8, fade * (under ? 1.3 : 1));
     }
-    for (const [lag, a] of [[10, 0.45], [0, 1]] as const) {
-      const d = 5 + 34 * k - lag;
-      if (d < 2) continue;
-      const outline = (grow: number): Vec[] => {
-        const s = (1 + d * 0.018) * grow;
-        return KITE.map(([u, v]) => x.proj(add3(add3(add3(g.o, [1, 0, 0], d), g.u, u * s), g.v, v * s)));
-      };
-      const under = x.behind(add3(g.o, [1, 0, 0], d));
-      const inner = outline(1);
-      const outer = outline(1.07);
-      scanPoly(inner, c.w, c.h, (px, py) => {
-        if ((px + py) % 2 === 0 && !onHead(x, px, py)) c.glow(px, py, aura.core, 0.4 * a * fade, under);
-      });
-      inner.forEach((q, i) => {
-        const j = (i + 1) % inner.length;
-        glowLine(c, outer[i] as Vec, outer[j] as Vec, aura.core, 0.75 * a * fade, under);
-        glowLine(c, q, inner[j] as Vec, aura.hot, a * fade, under);
-      });
+    if (k < 0.6) pierce(x, add3(tipB, [1, 0, 0], 32), [1, 0, 0], k, { len: 46, width: 50, rings: 1, skip: (px, py) => onHead(x, px, py) });
+    for (const [lag, a] of [[0.56, 0.35], [0.28, 0.6], [0, 1]] as const) {
+      const t = k - lag;
+      if (t < 0) continue;
+      const d = 8 + (BASH_FLIES - 8) * Math.pow(t, 0.85);
+      kiteWave(x, d, 1.45 + 0.016 * d, a * (1 - k * k * 0.6));
     }
+    if (k < 0.7) starburst(c, x.proj(tipB), 2.8 * (1 - k * 0.8), aura.hot, aura.core, 1, under);
   };
 
+/** How far out Halo Sweep's light runs: just short of what the turn hits (3.4 tiles, 139 px). */
+const HALO = 121;
+/** How far the halo is opened toward the viewer (its far side raised, the near side dropped), as the engine's own spinning arcs are. */
+const HALO_OPEN = 0.1;
+
 /**
- * The halo a full turn leaves (`k` from 0, just closed, to 1, spread and gone): a level ring of
- * light at waist height where the blade's point went round, white-hot with a gold sheath and a
- * pale blue fringe, short rays standing out from it. Its far half passes behind the figure.
+ * The halo a full turn leaves (`k` from 0, just closed, to 1, spread and gone): a great level ring
+ * of light at waist height where the arc went round, white-hot at its rim, broad and gold within, a
+ * pale blue fringe without, long and short rays standing in from it as on a painted sun. Its far
+ * half passes behind the figure.
  */
 const halo =
   (k: number, height = 30): Extra =>
   (x) => {
     const { c, cam, rig, aura } = x;
-    const g: V3 = [rig.pelvis.o[0], height, 0];
-    const R = 57 + 6 * k;
-    const fade = 1 - k * 0.8;
-    const n = Math.ceil(R * 8);
+    const g = rig.pelvis.o;
+    const R = HALO + 5 * k;
+    const fade = 1 - Math.pow(k, 1.5) * 0.8;
+    const at = (th: number, r: number): Vec => {
+      const flat: V3 = [Math.cos(th), 0, Math.sin(th)];
+      return x.proj([g[0] + flat[0] * r, height - HALO_OPEN * cam.world(flat)[2] * r, g[2] + flat[2] * r]);
+    };
+    const back = (th: number): boolean => Math.sin(th + cam.yaw) < 0;
+    const thick = 1 - k * 0.35;
+    // From the rim in, in pixels.
+    const bands: readonly [number, number, RGB, number][] = [
+      [-3, -1.5, SKY, 0.5],
+      [0, 5, aura.hot, 1],
+      [5, 11, mixc(aura.hot, aura.core, 0.5), 0.95],
+      [11, 25, aura.core, 0.85],
+      [25, 34, aura.core, 0.45],
+    ];
+    const n = 120;
     for (let i = 0; i < n; i++) {
-      const th = (i / n) * Math.PI * 2;
-      const back = Math.sin(th + cam.yaw) < 0;
-      for (const [dr, col, a] of [[0, aura.hot, 1], [-1.6, aura.hot, 0.7], [-3.4, aura.core, 0.8], [-5.4, aura.core, 0.5], [-7.6, aura.edge, 0.3], [2, SKY, 0.45]] as [number, RGB, number][]) {
-        const p = x.proj([g[0] + Math.cos(th) * (R + dr), g[1], g[2] + Math.sin(th) * (R + dr)]);
-        c.glow(p[0], p[1], col, a * fade, back);
+      const a0 = (i / n) * Math.PI * 2;
+      const a1 = ((i + 1) / n) * Math.PI * 2;
+      const under = back((a0 + a1) / 2);
+      for (const [d0, d1, col, a] of bands) {
+        const pts = [at(a0, R - d0 * thick), at(a1, R - d0 * thick), at(a1, R - d1 * thick), at(a0, R - d1 * thick)];
+        scanPoly(pts, c.w, c.h, (px, py) => {
+          if (under || !onHead(x, px, py)) c.glow(px, py, col, a * fade, under);
+        });
       }
     }
-    // The rays stand out once it has closed.
-    for (let i = 0; i < 20 && k > 0.2; i++) {
-      const th = ((i + 0.5) / 20) * Math.PI * 2;
-      const back = Math.sin(th + cam.yaw) < 0;
-      const at = (r: number): Vec => x.proj([g[0] + Math.cos(th) * r, g[1], g[2] + Math.sin(th) * r]);
-      const len = i % 2 ? 4 : 8;
-      glowLine(c, at(R + 3), at(R + 3 + len), i % 2 ? aura.core : aura.hot, 0.8 * fade, back);
+    // The rays, once it has closed: tapering points, every other one longer.
+    for (let i = 0; i < 16 && k > 0.2; i++) {
+      const th = ((i + 0.5) / 16) * Math.PI * 2;
+      const wide = i % 2 ? 0.1 : 0.14;
+      const from = R - 32.5 * thick;
+      const pts = [at(th - wide, from), at(th + wide, from), at(th, from - (i % 2 ? 18 : 34) * thick)];
+      const under = back(th);
+      scanPoly(pts, c.w, c.h, (px, py) => {
+        if (under || !onHead(x, px, py)) c.glow(px, py, aura.core, 0.62 * fade, under);
+      });
+    }
+  };
+
+/** The falling moon's bands from its edge in, as shares of its width: a loose thread outside it, then white-hot through gold to nothing. */
+const MOON: readonly [number, number, RGB, number][] = [
+  [-0.11, -0.065, GUARDIAN.aura.hot, 0.9],
+  [0, 0.14, GUARDIAN.aura.hot, 1],
+  [0.14, 0.27, mixc(GUARDIAN.aura.hot, GUARDIAN.aura.core, 0.5), 0.96],
+  [0.27, 0.56, GUARDIAN.aura.core, 0.88],
+  [0.56, 0.6, mixc(GUARDIAN.aura.core, [255, 255, 255], 0.35), 0.6],
+  [0.6, 0.82, GUARDIAN.aura.core, 0.5],
+  [0.82, 1, GUARDIAN.aura.core, 0.24],
+];
+
+/** How far out Dawnfall's light runs: just short of what the blow hits (3.65 tiles, 150 px). */
+const DAWN = 134;
+
+/**
+ * Dawnfall's falling moon: a crescent far taller than she is, swept about her chest rather than her
+ * hand, from high behind her over the top and down to the floor ahead, where the dawn breaks (`k` its
+ * strength). Toward and away from the viewer, where the cut runs straight in or out of the picture,
+ * it opens out to her left, as a cut from her right shoulder falls. All of it passes behind her.
+ */
+const moonfall =
+  (k: number): Extra =>
+  (x) => {
+    const { c, cam, rig } = x;
+    const view = cam.view;
+    const o: V3 = [rig.pelvis.o[0] * 0.3, 44, 0];
+    const e: V3 = view === 'side' ? [1, 0, 0] : [0, 0, view === 'front' ? -0.88 : -0.94];
+    // It comes down to where the floor ahead is in each view: level with her, nearer, or farther off.
+    const [from, to] = view === 'side' ? [-58, 108] : view === 'front' ? [-52, 128] : [-52, 100];
+    const thick = DAWN * 0.58;
+    const n = 48;
+    const at = (t: number, f: number): Vec => {
+      const th = rad(lerp(from, to, t));
+      const wide = thick * Math.pow(Math.sin(Math.PI * (0.012 + 0.955 * Math.pow(t, 1.35))), 0.85);
+      const r = DAWN * (0.92 + 0.08 * Math.sqrt(t)) - f * wide;
+      return x.proj(add3(add3(o, e, Math.sin(th) * r), [0, 1, 0], Math.cos(th) * r));
+    };
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n;
+      const t1 = (i + 1) / n;
+      const fade = 0.3 + 0.7 * Math.pow(t1, 0.8);
+      for (const [f0, f1, col, a] of MOON) scanPoly([at(t0, f0), at(t1, f0), at(t1, f1), at(t0, f1)], c.w, c.h, (px, py) => c.glow(px, py, col, a * k * fade, true));
     }
   };
 
@@ -202,51 +272,60 @@ const halo =
 const FAN = 80;
 
 /**
- * The dawn that breaks where Dawnfall lands (`k` from 0, just struck, to 1, spent): a starburst
- * and a half sun of rays rising from the blade's point, behind the figure in every view; and along
- * the ground ahead a fan of beams 160 degrees wide, behind a bright front with a pale blue fringe,
- * spikes of light breaking up out of the floor all along it.
+ * The dawn that breaks where Dawnfall lands (`k` from 0, just struck, to 1, spent): a great
+ * starburst and a towering half sun of rays rising from the blade's point, behind the figure in
+ * every view; and along the ground ahead a fan of beams 160 degrees wide, out to the end of the
+ * blow's reach, behind a broad bright front with a pale blue fringe, tall spikes of light breaking
+ * up out of the floor all along it.
  */
 const dawn =
   (k: number): Extra =>
   (x) => {
     const { c, cam, rig, tip, aura, hash } = x;
-    const o: V3 = [rig.pelvis.o[0] - 4, 0, 0];
-    const R = 34 + 30 * Math.pow(k, 0.7);
-    const fade = 1 - Math.pow(k, 2) * 0.75;
+    const o: V3 = [Math.min(4, rig.pelvis.o[0]), 0, 0];
+    const R = 62 + (DAWN - 68) * Math.pow(k, 0.7);
+    const fade = 1 - Math.pow(k, 2) * 0.7;
     const at = (deg: number, r: number, h = 0): V3 => [o[0] + Math.cos(rad(deg)) * r, h, o[2] + Math.sin(rad(deg)) * r];
     // The rays: gone before the fan is.
     const rise = clamp(1 - k * 1.15, 0, 1);
     // Toward the viewer they rise from under the feet, not from the point ahead, to stand clear of the figure.
     const P = x.proj(Math.sin(cam.yaw) > 0.8 ? o : [tip[0], 0, tip[2]]);
-    if (k < 0.4) starburst(c, x.proj(tip), 1.7 - 1.6 * k, aura.hot, aura.core, 1, x.behind(tip));
-    for (let i = 0; i < 11 && rise > 0; i++) {
-      const th = rad(lerp(-72, 72, i / 10));
-      const L = (i % 2 ? 32 : 46) * (0.8 + 0.4 * Math.min(1, k * 3)) * (1 + 0.35 * Math.abs(Math.sin(cam.yaw))) * (0.92 + 0.16 * hash(i, 164));
-      ray(x, P, [P[0] + Math.sin(th) * L, P[1] - Math.cos(th) * L], 1.6, i % 2 ? 4.5 : 7, rise, true);
+    if (k < 0.4) starburst(c, x.proj(tip), 2.3 - 2.4 * k, aura.hot, aura.core, 1, x.behind(tip));
+    for (let i = 0; i < 13 && rise > 0; i++) {
+      const th = rad(lerp(-76, 76, i / 12));
+      const tall = (i % 2 ? 62 : 88) * (0.8 + 0.4 * Math.min(1, k * 3)) * (1 + 0.15 * Math.abs(Math.sin(cam.yaw))) * (0.92 + 0.16 * hash(i, 164));
+      // None leans out past the blow's reach.
+      const L = Math.min(tall, (DAWN * 0.86 - Math.sign(th) * (P[0] - cam.ax)) / Math.max(0.1, Math.abs(Math.sin(th))));
+      ray(x, P, [P[0] + Math.sin(th) * L, P[1] - Math.cos(th) * L], 2.4, i % 2 ? 8 : 13, rise, true);
     }
     // The light on the floor inside the front, every other pixel so the floor shows through.
-    const front = Array.from({ length: 21 }, (_, i) => x.proj(at(lerp(-FAN, FAN, i / 20), R)));
+    const front = Array.from({ length: 31 }, (_, i) => x.proj(at(lerp(-FAN, FAN, i / 30), R)));
     scanPoly([x.proj(o), ...front], c.w, c.h, (px, py) => {
       if ((px + py) % 2 === 0) c.glow(px, py, aura.core, 0.4 * fade, true);
     });
-    for (let i = 0; i < 11; i++) {
-      const deg = lerp(-FAN + 4, FAN - 4, i / 10);
-      beam(x, at(deg, 12), at(deg, R * (i % 2 ? 0.82 : 0.97)), 1.4, i % 2 ? 4 : 6, fade);
+    for (let i = 0; i < 13; i++) {
+      const deg = lerp(-FAN + 4, FAN - 4, i / 12);
+      beam(x, at(deg, 16), at(deg, R * (i % 2 ? 0.8 : 0.95)), 2, i % 2 ? 6 : 10, fade);
     }
-    for (let i = 0; i <= R * 6; i++) {
-      const deg = lerp(-FAN, FAN, i / (R * 6));
-      for (const [dr, col, a] of [[0, aura.hot, 1], [-1.4, aura.hot, 0.6], [-2.8, aura.core, 0.7], [2, SKY, 0.5]] as [number, RGB, number][]) {
-        const p3 = at(deg, R + dr);
-        const p = x.proj(p3);
-        c.glow(p[0], p[1], col, a * fade, x.behind(p3));
+    // The front: a broad band pointed at both ends, white-hot at its edge.
+    const m = 40;
+    for (let i = 0; i < m; i++) {
+      const d0 = lerp(-FAN, FAN, i / m);
+      const d1 = lerp(-FAN, FAN, (i + 1) / m);
+      const w = 0.25 + 0.75 * Math.sin((Math.PI * (i + 0.5)) / m);
+      const under = x.behind(at((d0 + d1) / 2, R));
+      for (const [r0, r1, col, a] of [[-3.5, -1.5, SKY, 0.5], [0, 4, aura.hot, 1], [4, 9, mixc(aura.hot, aura.core, 0.5), 0.9], [9, 19, aura.core, 0.7]] as [number, number, RGB, number][]) {
+        const pts = [at(d0, R - r0 * w), at(d1, R - r0 * w), at(d1, R - r1 * w), at(d0, R - r1 * w)].map((p) => x.proj(p));
+        scanPoly(pts, c.w, c.h, (px, py) => {
+          if (under || !onHead(x, px, py)) c.glow(px, py, col, a * fade, under);
+        });
       }
     }
-    for (let i = 0; i < 11; i++) {
-      const deg = lerp(-FAN + 4, FAN - 4, i / 10) + (hash(i, 161) - 0.5) * 8;
-      const r = R * (0.72 + 0.24 * hash(i, 162));
-      const tall = (18 + 12 * hash(i, 163)) * Math.sin(Math.PI * clamp(k * 0.75 + 0.2, 0, 1));
-      beam(x, at(deg, r), at(deg, r + tall * 0.3, tall), 5, 0.8, fade);
+    for (let i = 0; i < 13; i++) {
+      const deg = lerp(-FAN + 4, FAN - 4, i / 12) + (hash(i, 161) - 0.5) * 8;
+      const r = R * (0.74 + 0.22 * hash(i, 162));
+      const tall = (34 + 22 * hash(i, 163)) * Math.sin(Math.PI * clamp(k * 0.75 + 0.2, 0, 1));
+      if (tall > 14) beam(x, at(deg, r), at(deg, r + tall * 0.12, tall), 8, 0.8, fade);
     }
   };
 
@@ -255,93 +334,97 @@ const dawn =
 /** The shield kept in front through a cut. */
 const TUCK = SHIELD_CARRY;
 
-// atk1: high behind the right shoulder, down across to low in front, over the shield's rim.
-const A1_COCK = pose(READY, { x: -2, y: 4, lean: -4, twist: -24, head: -2, look: 2, footF: [9, -1, 5], footB: [-9, 0, 4.6], handF: [-7, -8, 12.5], weapon: -42, roll: 44, yaw: -6, ...TUCK, wind: 0.25, lift: 0.2, sway: 0.3, phase: 0.1, face: 'grit', fx: { rune: 0.3 } });
-const A1_SWING = pose(READY, { x: 3, y: 4, lean: 10, twist: -4, head: 2, footF: [12, 0, 5.2], handF: [11, 3, 8], weapon: 68, roll: 44, yaw: 0, ...TUCK, handB: [8, 16, 14], yawB: -30, wind: 0.45, lift: 0, phase: 0.25, face: 'shout', fx: { rune: 0.5 } });
-const A1_HIT = pose(READY, { x: 5, y: 7, lean: 20, twist: 14, head: 1, look: -4, footF: [14, 0, 5.4], footB: [-11, 0, 4.6], handF: [15, 13, -2], weapon: 116, roll: 40, yaw: 0, ...TUCK, handB: [10, 14, 14], yawB: -30, wind: 0.8, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 0.8, dust: 0.6, rune: 0.6 } });
-const A1_FOLLOW = pose(A1_HIT, { y: 8, lean: 22, twist: 18, head: 2, handF: [14, 15, -3], weapon: 126, wind: 0.9, lift: 0.15, phase: 0.55, face: 'grit', fx: { dust: 0.3, rune: 0.4 } });
+// atk1: right back behind the right shoulder, the chest thrown open, then down across to low in
+// front, over the shield's rim, on a long lunge. The sword crosses her to the left as it falls (its
+// `yaw`), so front on and from behind the arc goes over the top as it does side on.
+const A1_COCK = pose(READY, { x: -7, y: 7, lean: -15, twist: 34, head: 2, look: -14, footF: [14, -3, 5.6], footB: [-15, 0, 5], handF: [-11, -6, 14], weapon: -66, roll: 45, yaw: -20, big: 1.12, ...TUCK, handB: [8, 14, 6], wind: 0.1, lift: 0.3, sway: 0.4, phase: 0.1, face: 'grit', fx: { rune: 0.5 } });
+const A1_SWING = pose(READY, { x: 9, y: 8, lean: 20, twist: 4, head: 0, look: -2, footF: [23, 0, 5.4], footB: [-14, 0, 4.8], handF: [17, 5, 3], weapon: 114, roll: 46, yaw: -20, big: 1.35, ...TUCK, handB: [5, 14, 13], yawB: -30, wind: 0.7, lift: 0, phase: 0.25, face: 'shout', fx: { dust: 0.8, rune: 1 } });
+const A1_HIT = pose(READY, { x: 13, y: 12, lean: 32, twist: -26, head: -6, look: 14, footF: [24, 0, 5.6], footB: [-15, 0, 4.8], handF: [18, 14, -4], weapon: 126, roll: 44, yaw: -20, big: 1.3, ...TUCK, handB: [4, 12, 16], yawB: -30, rollB: 0, wind: 1.1, lift: -0.1, phase: 0.4, face: 'shout', fx: { impact: 1.3, dust: 1, rune: 1 } });
+const A1_FOLLOW = pose(A1_HIT, { y: 13, lean: 35, twist: -34, head: -6, look: 18, handF: [15, 17, -7], weapon: 150, big: 1.15, wind: 1.05, lift: 0.12, phase: 0.55, face: 'grit', fx: { dust: 0.6, rune: 0.6 } });
 
 const atk1: ChibiPose[] = [
   A1_COCK,
-  smear(A1_COCK, A1_SWING, 0.7),
-  smear(A1_COCK, A1_HIT, 0.55),
-  smear(A1_COCK, A1_FOLLOW, 0.5, 0.4),
-  pose(A1_FOLLOW, { y: 7, lean: 20, twist: 14, head: 1, handF: [13, 14, -1], weapon: 120, wind: 0.6, lift: 0.2, phase: 0.7, face: 'stern', fx: { rune: 0.2 } }),
-  settle(A1_FOLLOW, 0.55, { wind: 0.35, lift: 0.12, phase: 0.85, face: 'stern', fx: undefined }),
-  settle(A1_FOLLOW, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
+  smear(A1_COCK, A1_SWING, 0.9, 1.65),
+  smear(A1_COCK, A1_HIT, 1, 1.55),
+  smear(A1_COCK, A1_FOLLOW, 0.8, 1.72, 0.45),
+  pose(A1_FOLLOW, { y: 12, lean: 29, twist: -26, head: -3, look: 12, handF: [14, 15, -4], weapon: 136, big: 1.05, wind: 0.8, lift: 0.22, phase: 0.7, face: 'stern', fx: { rune: 0.3 } }),
+  settle(A1_FOLLOW, 0.5, { big: 1, wind: 0.4, lift: 0.25, phase: 0.85, face: 'stern', fx: undefined }),
+  settle(A1_FOLLOW, 0.88, { big: 1, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
-// atk2: from low on the left, up across the body to high on the right: a rising backhand.
-const A2_COCK = pose(READY, { x: 1, y: 9, lean: 10, twist: 26, head: 0, look: -6, footF: [11, 0, 5.2], handF: [7, 13, -3], weapon: 154, roll: 30, yaw: 0, ...TUCK, handB: [10, 14, 12], rollB: 0, wind: 0.25, lift: 0.1, sway: -0.3, phase: 0.1, face: 'grit', fx: { rune: 0.3 } });
-const A2_SWING = pose(READY, { x: 3, y: 5, lean: 12, twist: 6, head: 2, footF: [13, 0, 5.2], handF: [12, 5, 4], weapon: 68, roll: 30, yaw: 0, ...TUCK, handB: [8, 16, 14], rollB: 10, wind: 0.45, lift: -0.2, phase: 0.25, face: 'shout', fx: { rune: 0.5 } });
-const A2_HIT = pose(READY, { x: 5, y: 1, lean: -2, twist: -22, head: -4, look: 2, footF: [13, 0, 5.4], footB: [-4, 0, 4.6], handF: [-5, -9, 13], weapon: -10, roll: 30, yaw: 0, ...TUCK, wind: 0.75, lift: 0.1, phase: 0.4, face: 'shout', fx: { impact: 0.7, rune: 0.6 } });
-const A2_FOLLOW = pose(A2_HIT, { y: 0.5, lean: -4, twist: -26, head: -5, handF: [-6, -8, 13], weapon: -14, wind: 0.9, lift: 0.25, phase: 0.55, face: 'grit', fx: { rune: 0.4 } });
+// atk2: from low behind the left hip, up across the body to high on the right: a rising backhand.
+const A2_COCK = pose(READY, { x: -3, y: 14, lean: 24, twist: -36, head: -4, look: 18, footF: [13, 0, 5.4], footB: [-13, 0, 5], handF: [-3, 13, -3], weapon: 262, roll: 34, yaw: 16, big: 1.12, ...TUCK, handB: [4, 14, 17], yawB: -30, rollB: 0, wind: 0.15, lift: -0.1, sway: -0.4, phase: 0.1, face: 'grit', fx: { rune: 0.5, dust: 0.4 } });
+const A2_SWING = pose(READY, { x: 8, y: 7, lean: 14, twist: -4, head: 0, look: 4, footF: [21, 0, 5.4], footB: [-12, 0, 4.8], handF: [18, 1, 8], weapon: 36, roll: 34, yaw: 0, big: 1.35, ...TUCK, handB: [4, 14, 15], yawB: -30, wind: 0.6, lift: -0.4, phase: 0.25, face: 'shout', fx: { dust: 0.8, rune: 1 } });
+const A2_HIT = pose(READY, { x: 11, y: -1, lean: -12, twist: 26, head: -8, look: -12, footF: [18, 0, 5.4], footB: [0, 0, 4.6], handF: [-3, -11, 13], weapon: -14, roll: 32, yaw: 0, big: 1.32, ...TUCK, handB: [5, 15, 11], wind: 0.9, lift: -0.3, phase: 0.4, face: 'shout', fx: { impact: 1.2, dust: 0.5, rune: 1 } });
+const A2_FOLLOW = pose(A2_HIT, { y: -1.5, lean: -17, twist: 34, head: -10, look: -16, handF: [-8, -9, 14], weapon: -40, big: 1.18, wind: 0.7, lift: 0, phase: 0.55, face: 'grit', fx: { rune: 0.6 } });
 /** The way down from the high finish: the hand dropped to the right side, the sword tipped out that way, clear of the face. */
-const A2_DOWN = pose(READY, { x: 3, y: 4, lean: 6, twist: -12, head: 0, footF: [12, 0, 5.2], handF: [7, 7, 9.5], weapon: 8, roll: 50, yaw: -8, ...TUCK, handB: [4, 16, 12], yawB: -30, rollB: 10, wind: 0.35, lift: 0.15, phase: 0.85, face: 'stern' });
+const A2_DOWN = pose(READY, { x: 5, y: 4, lean: 4, twist: 4, head: 0, footF: [13, 0, 5.2], handF: [5, 6, 10.5], weapon: -10, roll: 50, yaw: -8, ...TUCK, handB: [4, 16, 12], yawB: -30, rollB: 10, wind: 0.35, lift: 0.2, phase: 0.85, face: 'stern' });
 
 const atk2: ChibiPose[] = [
   A2_COCK,
-  smear(A2_COCK, A2_SWING, 0.7),
-  smear(A2_COCK, A2_HIT, 0.6),
-  smear(A2_COCK, A2_FOLLOW, 0.5, 0.4),
-  pose(A2_FOLLOW, { y: 1.5, lean: -2, twist: -22, handF: [-5, -7, 13], weapon: -22, wind: 0.55, lift: 0.3, phase: 0.7, face: 'stern', fx: { rune: 0.2 } }),
+  smear(A2_COCK, A2_SWING, 0.9, 1.6),
+  smear(A2_COCK, A2_HIT, 0.95, 1.75),
+  smear(A2_COCK, A2_FOLLOW, 0.8, 1.95, 0.45),
+  pose(A2_FOLLOW, { y: 0, lean: -12, twist: 26, look: -10, handF: [-7, -8, 13.5], weapon: -44, big: 1.06, wind: 0.5, lift: 0.15, phase: 0.7, face: 'stern', fx: { rune: 0.3 } }),
   A2_DOWN,
   settle(A2_DOWN, 0.9, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
-// atk3: coiled behind the shield, then the whole body thrown in behind it, the shield square
-// ahead and leading, the sword held back low out of the way.
-const A3_COIL = pose(READY, { x: -4, y: 9, lean: 2, twist: -20, head: 4, look: 10, footF: [9, 0, 5.4], footB: [-12, 0, 4.8], handF: [-4, 13, 11], weapon: -100, roll: 0, yaw: -24, handB: [4, 18, 0], elbowB: [1, 0.4, 0], yawB: -25, rollB: 0, weaponB: 0, wind: 0.2, sway: -0.2, phase: 0.05, face: 'grit', fx: { runeB: 0.3, aura: 0.25 } });
-/** The bash: up off the back foot, the shield's shoulder leading. */
-const A3_BASH = pose(READY, { x: 11, y: 8, lean: 26, twist: 28, head: -10, look: -10, footF: [24, 0, 5.4], footB: [-7, 0, 4.8], handF: [-6, 13, 11], weapon: -104, roll: 0, yaw: -24, handB: [7, 15, -2], elbowB: [1, 0, 1], yawB: -40, rollB: 0, weaponB: 0, wind: 1, phase: 0.25, face: 'shout' });
+// atk3: coiled low with the shield drawn in, then the whole body thrown in behind it, the shield
+// ahead and leading, held to her left of her face, the sword flung back low out of the way.
+const A3_COIL = pose(READY, { x: -8, y: 13, lean: 4, twist: -40, head: 2, look: 22, footF: [10, 0, 5.4], footB: [-17, 0, 4.8], handF: [-9, 12, 13], weapon: -84, roll: 0, yaw: -30, handB: [2, 14, 4], elbowB: [0.5, -0.2, 0.6], yawB: -10, rollB: 0, weaponB: 0, bigB: 1.12, wind: 0.1, sway: -0.3, phase: 0.05, face: 'grit', fx: { runeB: 0.4, aura: 0.4, dust: 0.4 } });
+/** The bash: hurled up off the back foot into a long lunge, the shield swollen and leading, the sword flung back. */
+const A3_BASH = pose(READY, { x: 17, y: 8, lean: 24, twist: 36, head: -10, look: -16, footF: [31, 0, 5.4], footB: [-8, 0, 4.8], handF: [-10, 11, 13], weapon: -98, roll: 0, yaw: -30, handB: [10, 13, 9], elbowB: [1, 0, 1], yawB: -36, rollB: 6, weaponB: 22, bigB: 1.4, wind: 1.05, phase: 0.25, face: 'shout' });
 /** Drawn back up behind the shield, on the way into the battle stance. */
-const A3_BACK = pose(A3_BASH, { weapon: -70, handB: [8, 14, 12], elbowB: [0.5, -0.2, 0.4], yawB: -34, rollB: 6 });
+const A3_BACK = pose(A3_BASH, { weapon: -70, handB: [8, 14, 12], elbowB: [0.5, -0.2, 0.4], yawB: -34, rollB: 6, weaponB: 4, bigB: 1 });
 
 const atk3: ChibiPose[] = [
   A3_COIL,
-  pose(A3_BASH, { fx: { runeB: 0.6, aura: 0.5, ghosts: { k: 0.8 }, dust: 1, extra: bashLight(0.05) } }),
-  pose(A3_BASH, { x: 13, y: 8, lean: 28, footB: [-5, 0, 4.8], phase: 0.4, fx: { runeB: 0.5, ghosts: { k: 0.4 }, dust: 0.8, extra: bashLight(0.35) } }),
-  pose(A3_BASH, { x: 13, y: 8, lean: 27, footB: [-5, 0, 4.8], wind: 0.8, phase: 0.55, face: 'grit', fx: { runeB: 0.35, dust: 0.4, extra: bashLight(0.68) } }),
-  pose(A3_BASH, { x: 11, y: 8, lean: 22, twist: 20, footF: [22, 0, 5.4], wind: 0.5, lift: 0.1, phase: 0.7, face: 'stern', fx: { runeB: 0.2, extra: bashLight(1) } }),
-  settle(A3_BACK, 0.5, { wind: 0.35, lift: 0.12, phase: 0.85, face: 'stern', fx: undefined }),
+  pose(A3_BASH, { fx: { runeB: 0.8, aura: 0.7, ghosts: { k: 1, n: 3, gap: 13 }, speed: 1, dust: 1, extra: bashLight(0.04) } }),
+  pose(A3_BASH, { x: 19, lean: 27, footB: [-6, 0, 4.8], bigB: 1.36, wind: 1.15, phase: 0.4, fx: { runeB: 0.6, aura: 0.3, ghosts: { k: 0.6, n: 3, gap: 13 }, dust: 1, extra: bashLight(0.36) } }),
+  pose(A3_BASH, { x: 19, y: 9, lean: 26, footB: [-6, 0, 4.8], bigB: 1.25, wind: 0.9, phase: 0.55, face: 'grit', fx: { runeB: 0.4, dust: 0.6, extra: bashLight(0.68) } }),
+  pose(A3_BASH, { x: 15, lean: 21, twist: 24, footF: [27, 0, 5.4], bigB: 1.1, weaponB: 12, wind: 0.6, lift: 0.1, phase: 0.7, face: 'stern', fx: { runeB: 0.2, extra: bashLight(1) } }),
+  settle(A3_BACK, 0.5, { wind: 0.4, lift: 0.12, phase: 0.85, face: 'stern', fx: undefined }),
   settle(A3_BACK, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
-// atk4: the sword drawn back level on the right, then a full turn to the left on the spot,
-// the blade held out level at the waist, cutting across the front first and all the way round.
-const A4_COCK = pose(READY, { x: -1, y: 7, lean: 6, twist: 30, turn: 14, head: 2, look: -16, footF: [9, 0, 5.8], footB: [-9, 0, 5.4], handF: [-6, 14, 13], weapon: -96, roll: 0, yaw: -46, handB: [5, 13, 8], elbowB: [0.5, -0.2, 0.4], yawB: -20, rollB: 0, wind: 0.2, sway: 0.4, phase: 0.05, face: 'grit', fx: { rune: 0.6 } });
-/** The turn: `turn` degrees round, the blade held out level to the right, the halo from `tail` degrees up to it. */
+// atk4: coiled right round to the left, the sword drawn across her, then a full turn to the right
+// on the spot, sword and shield flung out level either side, the blade cutting across the front
+// first and all the way round.
+const A4_COCK = pose(READY, { x: -1, y: 11, lean: 12, twist: -34, turn: -40, head: 2, look: 34, footF: [10, 0, 6.4], footB: [-10, 0, 6], handF: [1, 12, -10], weapon: 94, roll: 0, yaw: -134, big: 1.12, ...TUCK, handB: [0, 15, 14], yawB: -20, rollB: 0, wind: 0.2, flare: 0.2, sway: -0.5, phase: 0.05, face: 'grit', fx: { rune: 0.7, dust: 0.5 } });
+/** The turn: `turn` degrees round, the blade held out level to the right and the shield to the left, the arc `tail` degrees long behind the blade. */
 const a4Spin = (turn: number, tail: number, phase: number, over: Partial<ChibiPose> = {}): ChibiPose =>
-  pose(READY, { x: 1, y: 5, lean: 6, twist: 0, turn, head: 0, look: 0, footF: [8, 0, 5.6], footB: [-8, 0, 5.4], handF: [4, 15, 15], weapon: 90, roll: 0, yaw: 86, handB: [5, 14, 9], elbowB: [0.5, -0.2, 0.4], yawB: 0, rollB: 0, wind: 0.5, flare: 0.9, lift: 0.2, sway: 0.4, phase, face: 'shout', fx: { ring: { from: tail, to: turn + 90 }, rune: 1, dust: 0.5 }, ...over });
-const A4_END = a4Spin(0, 0, 0.7, { x: 2, y: 6, lean: 8, footF: [11, 0, 5.8], footB: [-10, 0, 5.4], face: 'grit', fx: { rune: 0.8 } });
+  pose(READY, { x: 0, y: 7, lean: 6, twist: 12, tilt: -6, turn, head: 0, look: 0, footF: [9, 0, 7.5], footB: [-9, 0, 7], handF: [3, 12, 17], weapon: 90, roll: 0, yaw: 86, big: 1.35, handB: [3, 12, 17], elbowB: [0.3, -0.2, 0.8], yawB: 30, rollB: 0, weaponB: 0, bigB: 1.1, wind: 0.6, flare: 1, lift: 0.25, sway: -0.5, phase, face: 'shout', fx: { ring: { from: turn + 90 - tail, to: turn + 90, height: 30, radius: HALO, band: 0.56 }, rune: 1.2, dust: 0.8, extra: within(SPIN_ENDS) }, ...over });
+const A4_END = a4Spin(360, 0, 0.7, { x: 2, y: 9, lean: 10, twist: 24, tilt: 0, footF: [15, 0, 6.4], footB: [-13, 0, 6], handF: [-2, 13, 17], yaw: 104, big: 1.2, bigB: 1, handB: [5, 14, 10], yawB: -30, face: 'grit', fx: { rune: 1 } });
 
 const atk4: ChibiPose[] = [
   A4_COCK,
-  a4Spin(-80, 150, 0.2),
-  a4Spin(-170, 130, 0.35),
-  a4Spin(-265, 90, 0.5),
-  pose(A4_END, { fx: { ring: { from: 420, to: 90 }, rune: 1, dust: 0.8, extra: halo(0.05) } }),
-  pose(A4_END, { yaw: 60, handF: [8, 14, 13], twist: -8, flare: 0.6, phase: 0.8, fx: { rune: 0.6, extra: halo(0.5) } }),
-  settle(pose(A4_END, { handF: [2, 9, 14], weapon: -5, roll: 75, yaw: 0 }), 0.5, { flare: 0.3, wind: 0.35, lift: 0.15, phase: 0.9, face: 'stern', fx: { rune: 0.3, extra: halo(0.95) } }),
-  settle(A4_END, 0.9, { flare: 0, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
+  a4Spin(48, 210, 0.2),
+  a4Spin(160, 290, 0.35),
+  a4Spin(265, 330, 0.5),
+  pose(A4_END, { fx: { ring: { from: 130, to: 458, height: 30, radius: HALO, band: 0.56, alpha: 0.54 }, rune: 1.2, dust: 1, extra: halo(0.05) } }),
+  pose(A4_END, { y: 8, twist: 18, flare: 0.7, big: 1.1, phase: 0.8, fx: { rune: 0.7, dust: 0.4, extra: halo(0.45) } }),
+  settle(pose(A4_END, { handF: [2, 9, 14], weapon: -5, roll: 75, yaw: 0 }), 0.5, { turn: 360, big: 1, flare: 0.35, wind: 0.35, lift: 0.15, phase: 0.9, face: 'stern', fx: { rune: 0.3, extra: halo(0.85) } }),
+  settle(A4_END, 0.9, { turn: 360, big: 1, flare: 0, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
-// atk5: the sword raised high beside the head, light gathering on its point, then brought down
-// ahead with the whole body's weight; dawn breaks over the floor ahead from where it lands.
-const A5_RAISE = pose(READY, { x: -1, y: 4, lean: -4, twist: -10, head: -4, look: 2, footF: [9, 0, 5.6], footB: [-9, 0, 5], handF: [-5, -6, 13], weapon: -16, roll: 18, yaw: -4, ...TUCK, handB: [5, 15, 13], rollB: 5, wind: 0.2, lift: 0.25, phase: 0.05, face: 'grit', fx: { rune: 0.9, aura: 0.4, extra: gather(0.6) } });
-const A5_PEAK = pose(A5_RAISE, { x: 0, y: 1, lean: -10, footF: [7, 0, 5.6], footB: [-7, 0, 5], twist: -14, head: -8, handF: [-5, -10, 12.5], weapon: -10, roll: 12, lift: 0.4, phase: 0.15, face: 'shout', fx: { rune: 1.3, aura: 0.7, extra: both(gather(1), tipRays(0.8, 0, 20)) } });
-const A5_FALL = pose(READY, { x: 9, y: 12, lean: 34, twist: 10, head: -14, look: -4, footF: [19, 0, 5.8], footB: [-10, 0, 5], handF: [16, 13, 2], weapon: 122, roll: 16, yaw: 0, ...TUCK, handB: [2, 7.5, 19], elbowB: [0, 0, 1], yawB: -20, rollB: 0, wind: 0.9, lift: 0.1, phase: 0.3, face: 'shout' });
+// atk5: heaved back and up as light gathers on the sword's point, a leap at full stretch with it
+// blazing behind her head, then brought down ahead with the whole body's weight, onto a knee; dawn
+// breaks over the floor ahead from where it lands.
+const A5_RAISE = pose(READY, { x: -5, y: 11, lean: -8, twist: 26, head: 2, look: -12, footF: [12, 0, 5.8], footB: [-14, 0, 5], handF: [-10, -3, 14], weapon: -52, roll: 22, yaw: -10, big: 1.12, ...TUCK, handB: [6, 14, 9], rollB: 5, wind: 0.15, lift: -0.2, phase: 0.05, face: 'grit', fx: { rune: 1, aura: 0.5, dust: 0.6, extra: gather(0.6) } });
+const A5_PEAK = pose(READY, { x: 1, y: -11, lean: -16, twist: 24, head: -8, look: -10, footF: [9, -16, 5.8], footB: [-9, -8, 5], handF: [-7, -12, 12.5], weapon: -26, roll: 14, yaw: -6, big: 1.22, ...TUCK, handB: [6, 13, 11], rollB: 0, wind: 0.2, lift: 0.4, phase: 0.15, face: 'shout', fx: { rune: 1.4, aura: 1, extra: both(gather(1), sunburst('main', 1.15, 6, 12, 46)) } });
+const A5_FALL = pose(READY, { x: 13, y: 15, lean: 38, twist: -18, head: -16, look: 8, footF: [25, 0, 5.8], footB: [-4, 0, 5], kneel: 'B', handF: [18, 15, 1], weapon: 105, roll: 14, yaw: 0, big: 1.4, ...TUCK, handB: [-1, 10, 18], elbowB: [-0.3, 0, 1], yawB: -20, rollB: 0, wind: 0.75, lift: 0.05, phase: 0.3, face: 'shout' });
 
 const atk5: ChibiPose[] = [
   A5_RAISE,
   A5_PEAK,
-  smear(A5_PEAK, pose(A5_FALL, { fx: { dust: 1, rune: 1.3, aura: 0.5, extra: dawn(0.08) } }), 0.75),
-  smear(A5_PEAK, pose(A5_FALL, { y: 13, lean: 36, handF: [16, 14, 2], weapon: 124, wind: 0.8, phase: 0.42, fx: { dust: 0.8, rune: 1.1, aura: 0.35, extra: dawn(0.3) } }), 0.6, 0.5),
-  smear(A5_PEAK, pose(A5_FALL, { y: 13, lean: 36, handF: [16, 14, 2], weapon: 125, wind: 0.65, phase: 0.54, face: 'grit', fx: { dust: 0.5, rune: 0.9, aura: 0.2, extra: dawn(0.55) } }), 0.5, 0.2),
-  pose(A5_FALL, { y: 12.5, lean: 35, handF: [16, 14, 2], weapon: 124, wind: 0.5, phase: 0.66, face: 'grit', fx: { rune: 0.6, extra: dawn(0.8) } }),
-  pose(A5_FALL, { y: 11, lean: 30, handF: [15, 13, 3], weapon: 120, wind: 0.4, phase: 0.78, face: 'stern', fx: { rune: 0.4, extra: dawn(1) } }),
-  settle(A5_FALL, 0.5, { wind: 0.32, lift: 0.12, phase: 0.9, face: 'stern', fx: { rune: 0.2 } }),
-  settle(A5_FALL, 0.88, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
+  pose(A5_FALL, { fx: { dust: 1, rune: 1.4, aura: 0.6, extra: both(moonfall(1), dawn(0.06)) } }),
+  pose(A5_FALL, { y: 16, lean: 41, handF: [18, 16, 1], weapon: 106, big: 1.36, wind: 0.7, lift: 0.12, phase: 0.42, fx: { dust: 1, rune: 1.2, aura: 0.4, extra: both(moonfall(0.62), dawn(0.3)) } }),
+  pose(A5_FALL, { y: 16, lean: 41, handF: [18, 16, 1], weapon: 107, big: 1.28, wind: 0.58, lift: 0.16, phase: 0.54, face: 'grit', fx: { dust: 0.6, rune: 0.9, aura: 0.2, extra: both(moonfall(0.26), dawn(0.55)) } }),
+  pose(A5_FALL, { y: 15.5, lean: 39, handF: [18, 16, 1], weapon: 108, big: 1.18, wind: 0.45, lift: 0.1, phase: 0.66, face: 'grit', fx: { rune: 0.6, extra: dawn(0.8) } }),
+  pose(A5_FALL, { y: 14, lean: 34, twist: -12, handF: [16, 14, 2], weapon: 110, big: 1.08, wind: 0.4, lift: 0, phase: 0.78, face: 'stern', fx: { rune: 0.4, extra: dawn(1) } }),
+  settle(A5_FALL, 0.5, { kneel: undefined, big: 1, wind: 0.32, lift: 0.12, phase: 0.9, face: 'stern', fx: { rune: 0.2 } }),
+  settle(A5_FALL, 0.88, { kneel: undefined, big: 1, wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
 
 /** The combo's poses, by clip. */

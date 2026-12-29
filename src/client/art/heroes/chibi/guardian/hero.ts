@@ -44,20 +44,21 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of her for the sword's reach and the shield's bash, and
- * behind for the cape, the afterimages of her dash and Luminaire's rays; toward and away from the
- * viewer she stands centred, with room either side for the rays and the light flooding over the
- * floor, which rolls out toward the viewer below the ground point. The game crops every frame to
- * what is painted, so the spare room costs nothing there. She stands about 84 px tall, just over two tiles.
+ * Frames: she stands near the middle in every view, with room for the biggest of her light: Halo
+ * Sweep's halo right round her (128 px to either side), Dawnfall's moon falling from 180 px above
+ * the floor, the waves of the shield's bash ahead of her, the streaks and afterimages of her dash
+ * behind, and Luminaire's rays and its flood over the floor, the widest (135 px to either side) and
+ * the lowest (80 px below the ground point). The game crops every frame to what is painted, so the
+ * spare room costs nothing there. She stands about 84 px tall, just over two tiles.
  */
 export const GUARDIAN_HERO: ChibiHero = chibiHero(
   GUARDIAN,
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 256, h: 232, ax: 120, ay: 176 },
-    front: { w: 224, h: 232, ax: 112, ay: 172 },
-    back: { w: 224, h: 232, ax: 112, ay: 172 },
+    side: { w: 284, h: 272, ax: 142, ay: 186 },
+    front: { w: 280, h: 276, ax: 140, ay: 190 },
+    back: { w: 280, h: 276, ax: 140, ay: 190 },
   },
   2.05 / 84,
   84,

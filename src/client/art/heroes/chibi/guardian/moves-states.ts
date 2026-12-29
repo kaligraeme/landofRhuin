@@ -348,9 +348,9 @@ const victory: ChibiPose[] = [
   // A breath first: the sword swung down out of her guard, on its way round behind her.
   fromReady(pose(S, { y: 6, lean: 8, twist: -10, head: 2, look: 4, handF: [2, 14, 11], weapon: 250, roll: 0, yaw: 0, ...PROUD_SHIELD, face: 'smirk', wind: 0.25 }), 0.5),
   // The sword wheels up behind her, over the top...
-  pose(TWIRL, { weapon: 372, phase: 0.1, fx: { smear: { from: 250, roll: 0, width: 0.5 }, rune: 0.6 } }),
+  pose(TWIRL, { weapon: 372, phase: 0.1, fx: { smear: { from: 250, roll: 0, width: 0.45, reach: 1.25 }, rune: 0.6 } }),
   // ...and round again.
-  pose(TWIRL, { weapon: 650, yaw: -30, phase: 0.25, wind: 0.6, fx: { smear: { from: 372, width: 0.5 }, rune: 0.8 } }),
+  pose(TWIRL, { weapon: 650, yaw: -30, phase: 0.25, wind: 0.6, fx: { smear: { from: 372, width: 0.45, reach: 1.25 }, rune: 0.8 } }),
   // Raised high and out beside her, a glint at the point, the cape thrown wide.
   pose(PROUD, { y: 1, lean: -5, head: -8, handF: [-6, -9, 17.5], weapon: -6, wind: 0.65, lift: 0.3, flare: 0.3, phase: 0.4, fx: { rune: 1, extra: glint(1) } }),
   pose(PROUD, { y: 1.2, handF: [-6, -8.5, 17.2], weapon: -4, wind: 0.65, lift: 0.25, phase: 0.55, fx: { rune: 0.7, extra: glint(0.6) } }),
