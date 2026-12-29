@@ -1,0 +1,188 @@
+/** The Tanks' skills on screen: which effect is whose, how auras fade, how hot a parry burns, and what the client keeps of it all. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { EntitySnap, EntitySpawn, InstanceStart } from '../src/shared/protocol.js';
+import { SKILLS } from '../src/shared/content/classes.js';
+import { STATUSES } from '../src/shared/content/statuses.js';
+import { createMap, encodeTiles } from '../src/shared/map.js';
+import { auraStrength, BLAZE_WASH, blazeWash, countUp, DEATHLESS_SECS, FLICKER, LOOK_LIFE, parryHeat, SHIELDS_UP_SECS, statusLeft, tankLook } from '../src/client/game/tankFx.js';
+import { type Act, World } from '../src/client/game/world.js';
+
+const act = (s: string, at: number): Act => ({ at, k: 'sk', d: SKILLS[s]?.windup ?? 0, s });
+
+describe('the look of a skill going off', () => {
+  it('knows each of the skills by the hero who has just used it', () => {
+    expect(tankLook('burst', 4.5, act('gravebreaker', 10), 10.6)).toBe('crater');
+    expect(tankLook('burst', 4.5, act('dawnbreak', 10), 10)).toBe('dawn');
+    expect(tankLook('burst', 8, act('flash', 10), 10)).toBe('blaze');
+    expect(tankLook('arc', 4.95, act('parry', 10), 13)).toBe('reprisal');
+    expect(tankLook('dash', undefined, act('dreadLeap', 10), 10)).toBe('comet');
+    expect(tankLook('dash', undefined, act('dawnglide', 10), 10)).toBe('glide');
+  });
+
+  it('knows the wider landing of a gleaming Gravebreaker too', () => {
+    const wide = SKILLS.gravebreaker?.gleam?.delivery;
+    expect(wide?.kind).toBe('self');
+    expect(tankLook('burst', wide?.kind === 'self' ? wide.radius : 0, act('gravebreaker', 10), 10.6)).toBe('crater');
+  });
+
+  it("does not take another skill's burst for it: Ruination raining down while its caster is in the air", () => {
+    expect(tankLook('burst', 6, act('gravebreaker', 10), 10.6)).toBeNull();
+    expect(tankLook('burst', 4.5, act('gravebreaker', 10), 9.2)).toBeNull();
+    expect(tankLook('burst', 4.5, act('gravebreaker', 10), 12)).toBeNull();
+    expect(tankLook('arc', 4.95, act('parry', 10), 11)).toBeNull();
+  });
+
+  it('leaves everyone else with the effects they had', () => {
+    expect(tankLook('burst', 4.5, undefined, 10)).toBeNull();
+    expect(tankLook('dash', undefined, { at: 10, d: 0, s: 'dodge' }, 10)).toBeNull();
+    expect(tankLook('burst', 4.5, { at: 10, d: 0, s: 'toString' }, 10)).toBeNull();
+    expect(tankLook('burst', 4.5, { at: 10, d: 0 }, 10)).toBeNull();
+  });
+
+  it('is over within two seconds, every one of them', () => {
+    for (const secs of Object.values(LOOK_LIFE)) expect(secs).toBeLessThan(2);
+  });
+});
+
+describe('auras', () => {
+  it('last as long as the skills say', () => {
+    expect(DEATHLESS_SECS).toBe(5);
+    expect(SHIELDS_UP_SECS).toBe(5);
+    for (const id of ['airborne', 'aloft', 'parry', 'deathless', 'shieldsUp', 'sheltered', 'blinded']) expect(STATUSES[id], id).toBeDefined();
+  });
+
+  it('come up at once, hold steady, and end at nothing', () => {
+    expect(auraStrength(0, 5)).toBe(0);
+    expect(auraStrength(0.2, 4.8)).toBe(1);
+    for (let left = 4.7; left >= FLICKER; left -= 0.1) expect(auraStrength(5 - left, left)).toBe(1);
+    expect(auraStrength(5, 0)).toBe(0);
+  });
+
+  it('flicker through the last second, no faster than three times a second, and never go out before the end', () => {
+    let dips = 0;
+    const at = (i: number) => auraStrength(4 + i / 200, 1 - i / 200);
+    for (let i = 1; i < 176; i++) {
+      if (at(i) < at(i - 1) && at(i) <= at(i + 1)) dips++;
+      expect(at(i)).toBeGreaterThan(0.35);
+    }
+    expect(dips).toBeGreaterThanOrEqual(2);
+    expect(dips).toBeLessThanOrEqual(3);
+  });
+
+  it('count from the snapshot that told of them, however old it is', () => {
+    const snap = { s: [['blinded', 6, 1], ['deathless', 3, 1]] } as unknown as EntitySnap;
+    expect(statusLeft(snap, 'deathless', 0.5)).toBe(2.5);
+    expect(statusLeft(snap, 'deathless', -0.2)).toBe(3);
+    expect(statusLeft(snap, 'deathless', 9)).toBe(0);
+    expect(statusLeft(snap, 'shieldsUp', 0)).toBe(-1);
+    expect(statusLeft({} as EntitySnap, 'shieldsUp', 0)).toBe(-1);
+  });
+});
+
+describe('light', () => {
+  it('a parry burns hotter with all it keeps off, and never past white', () => {
+    expect(parryHeat(0, 16000)).toBe(0);
+    let last = 0;
+    for (let kept = 500; kept <= 40000; kept += 500) {
+      const heat = parryHeat(kept, 16000);
+      expect(heat).toBeGreaterThan(last);
+      expect(heat).toBeLessThan(1);
+      last = heat;
+    }
+    // A few ordinary blows show; a quarter of a health bar is well alight.
+    expect(parryHeat(1000, 16000)).toBeGreaterThan(0.15);
+    expect(parryHeat(4000, 16000)).toBeGreaterThan(0.6);
+  });
+
+  it('a Flash never comes near whiting out the screen, brightens once and is gone in half a second', () => {
+    expect(BLAZE_WASH).toBeLessThanOrEqual(0.35);
+    let falling = false;
+    for (let i = 1; i <= 200; i++) {
+      const [was, is] = [blazeWash((i - 1) / 200), blazeWash(i / 200)];
+      expect(is).toBeLessThanOrEqual(BLAZE_WASH);
+      if (is < was) falling = true;
+      else if (falling) expect(is).toBeLessThanOrEqual(was);
+    }
+    expect(blazeWash(0.5)).toBe(0);
+    expect(blazeWash(-1)).toBe(0);
+  });
+
+  it('the count of what a parry keeps off climbs to the true total and stops there', () => {
+    let shown = 0;
+    let frames = 0;
+    while (shown < 2340 && frames++ < 200) {
+      const next = countUp(shown, 2340, 1 / 60);
+      expect(next).toBeGreaterThan(shown);
+      expect(next).toBeLessThanOrEqual(2340);
+      shown = next;
+    }
+    expect(shown).toBe(2340);
+    expect(frames / 60).toBeLessThan(1);
+    expect(countUp(500, 300, 0.1)).toBe(300);
+  });
+});
+
+describe('what the client keeps of them', () => {
+  let ms = 0;
+  const clock = (secs: number) => (ms = secs * 1000);
+  const stage = () => {
+    vi.spyOn(performance, 'now').mockImplementation(() => ms);
+    clock(100);
+    const hero: EntitySpawn = { id: 1, kind: 'player', team: 'party', name: 'Rowan', radius: 0.45, hero: 'darkKnight' };
+    const foe: EntitySpawn = { id: 2, kind: 'mob', team: 'enemy', name: 'Raider', radius: 0.5, mob: 'skirmisher' };
+    const map = { w: 2, h: 2, tiles: encodeTiles(createMap(2, 2)) };
+    const world = new World({ instanceId: 'i', map, theme: 'orc', lights: [], gates: [], duty: {}, you: 1, hotbar: [], entities: [hero, foe], time: 0 } as unknown as InstanceStart);
+    const snap = (id: number, s: [string, number, number][] = []): EntitySnap => ({ i: id, x: 0, y: 0, f: 0, hp: 10, mh: 10, s });
+    return { world, snap };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('a Gravebreaker takes its user into the air for exactly its wind-up, and a roll out of it brings them down', () => {
+    const { world } = stage();
+    world.actBegan(1, act('gravebreaker', 100));
+    expect(world.flights.get(1)).toMatchObject({ kind: 'aloft', at: 100, secs: SKILLS.gravebreaker?.windup });
+    expect(world.windupBroken(1, 100.3)).toBe(true);
+    expect(world.flights.has(1)).toBe(false);
+    expect(world.acts.has(1)).toBe(false);
+  });
+
+  it('a wind-up that has gone off cannot be broken any more', () => {
+    const { world } = stage();
+    world.actBegan(1, act('gravebreaker', 100));
+    expect(world.windupBroken(1, 100.7)).toBe(false);
+    expect(world.acts.has(1)).toBe(true);
+  });
+
+  it('a Parry raises a guard, and the next thing its holder does lowers it', () => {
+    const { world } = stage();
+    world.actBegan(1, act('parry', 100));
+    expect(world.guards.get(1)).toMatchObject({ at: 100, kept: 0 });
+    world.actBegan(1, act('dreadLeap', 103.4));
+    expect(world.guards.has(1)).toBe(false);
+  });
+
+  it('a foe thrown into the air goes up once, however many snapshots tell of it, and is forgotten when it is down', () => {
+    const { world, snap } = stage();
+    world.applySnapshot(1, [snap(1), snap(2, [['airborne', 1, 1]])], []);
+    const flight = world.flights.get(2);
+    expect(flight).toMatchObject({ kind: 'thrown', at: 100, secs: 1 });
+    for (let i = 1; i < 10; i++) {
+      clock(100 + i / 10);
+      world.applySnapshot(1 + i / 10, [snap(1), snap(2, [['airborne', 1 - i / 10, 1]])], []);
+      world.interpolate(0.1);
+    }
+    expect(world.flights.get(2)).toBe(flight);
+    clock(102);
+    world.applySnapshot(3, [snap(1), snap(2)], []);
+    world.interpolate(0.1);
+    expect(world.flights.size).toBe(0);
+  });
+
+  it('thrown again while still in the air, it goes up again', () => {
+    const { world, snap } = stage();
+    world.applySnapshot(1, [snap(2, [['airborne', 1, 1]])], []);
+    clock(100.8);
+    world.applySnapshot(1.8, [snap(2, [['airborne', 1, 1]])], []);
+    expect(world.flights.get(2)?.at).toBeCloseTo(100.8, 5);
+  });
+});
