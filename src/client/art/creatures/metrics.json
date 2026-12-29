@@ -4,98 +4,112 @@
     "h": 114,
     "ax": 47.65,
     "ay": 109.32,
-    "height": 2.487
+    "height": 2.487,
+    "eyes": [55.4, 14.8, 11]
   },
   "dragon-skirmisher": {
     "w": 172,
     "h": 114,
     "ax": 78.93,
     "ay": 104.42,
-    "height": 1.451
+    "height": 1.451,
+    "eyes": [146.2, 40.5, 15]
   },
   "dragon-archer": {
     "w": 99,
     "h": 114,
     "ax": 39.41,
     "ay": 109.53,
-    "height": 2.228
+    "height": 2.228,
+    "eyes": [52.5, 17.1, 11]
   },
   "dragon-caster": {
     "w": 82,
     "h": 114,
     "ax": 37.01,
     "ay": 109.66,
-    "height": 2.384
+    "height": 2.384,
+    "eyes": [46.7, 23.9, 10]
   },
   "dragon-elite": {
     "w": 137,
     "h": 114,
     "ax": 75.77,
     "ay": 105.73,
-    "height": 2.902
+    "height": 2.902,
+    "eyes": [115.1, 26.8, 14]
   },
   "dragon-sentry": {
     "w": 73,
     "h": 114,
     "ax": 37.15,
     "ay": 109.42,
-    "height": 2.695
+    "height": 2.695,
+    "eyes": [48.9, 20.5, 12]
   },
   "dragon-boss-juggernaut": {
     "w": 163,
     "h": 168,
     "ax": 78.39,
     "ay": 163.41,
-    "height": 5.122
+    "height": 5.122,
+    "eyes": [92.9, 21.8, 14]
   },
   "dragon-boss-hexer": {
     "w": 124,
     "h": 168,
     "ax": 60.24,
     "ay": 163.47,
-    "height": 4.917
+    "height": 4.917,
+    "eyes": [68.2, 35.3, 10]
   },
   "dragon-boss-beast": {
     "w": 168,
     "h": 168,
     "ax": 92.78,
     "ay": 151.45,
-    "height": 4.302
+    "height": 4.302,
+    "eyes": [148.7, 54.6, 15]
   },
   "dragon-boss-warden": {
     "w": 170,
     "h": 168,
     "ax": 89.05,
     "ay": 161.51,
-    "height": 5.122
+    "height": 5.122,
+    "eyes": [98.6, 16.8, 15]
   },
   "dragon-boss-sovereign": {
     "w": 176,
     "h": 168,
     "ax": 107.34,
     "ay": 150.15,
-    "height": 5.941
+    "height": 5.941,
+    "eyes": [153.1, 33.6, 16]
   },
   "undead-brute": {
     "w": 109,
     "h": 114,
     "ax": 68.04,
     "ay": 110.44,
-    "height": 2.487
+    "height": 2.487,
+    "eyes": [79.6, 13.7, 12]
   },
   "undead-skirmisher": {
     "w": 92,
     "h": 114,
     "ax": 42.18,
     "ay": 110.42,
-    "height": 1.658
+    "height": 1.658,
+    "eyes": [81.9, 19.4, 10]
   },
   "undead-archer": {
     "w": 105,
     "h": 114,
     "ax": 43.19,
     "ay": 107.59,
-    "height": 2.228
+    "height": 2.228,
+    "eyes": [60.4, 20.5, 11]
   },
   "undead-caster": {
     "w": 117,
@@ -103,42 +117,48 @@
     "ax": 57.33,
     "ay": 104.66,
     "height": 2.384,
-    "floats": true
+    "floats": true,
+    "eyes": [73.7, 22.8, 11]
   },
   "undead-elite": {
     "w": 112,
     "h": 114,
     "ax": 53.84,
     "ay": 110.95,
-    "height": 3.42
+    "height": 3.42,
+    "eyes": [82.9, 13.7, 11]
   },
   "undead-sentry": {
     "w": 70,
     "h": 114,
     "ax": 34.3,
     "ay": 110.69,
-    "height": 2.695
+    "height": 2.695,
+    "eyes": [39.2, 38.8, 11]
   },
   "undead-boss-juggernaut": {
     "w": 166,
     "h": 168,
     "ax": 83.04,
     "ay": 163.55,
-    "height": 5.122
+    "height": 5.122,
+    "eyes": [104.6, 28.6, 13]
   },
   "undead-boss-hexer": {
     "w": 164,
     "h": 168,
     "ax": 84.24,
     "ay": 164.06,
-    "height": 4.917
+    "height": 4.917,
+    "eyes": [96.8, 25.2, 11]
   },
   "undead-boss-beast": {
     "w": 217,
     "h": 168,
     "ax": 113.45,
     "ay": 164.07,
-    "height": 4.302
+    "height": 4.302,
+    "eyes": [193.1, 52.1, 18]
   },
   "undead-boss-warden": {
     "w": 141,
@@ -146,90 +166,103 @@
     "ax": 68.49,
     "ay": 160.82,
     "height": 5.122,
-    "floats": true
+    "floats": true,
+    "eyes": [104.3, 19.3, 14]
   },
   "undead-boss-sovereign": {
     "w": 192,
     "h": 168,
     "ax": 111.72,
     "ay": 162.82,
-    "height": 5.941
+    "height": 5.941,
+    "eyes": [115.2, 27.7, 10]
   },
   "orc-brute": {
     "w": 107,
     "h": 114,
     "ax": 37.42,
     "ay": 106.5,
-    "height": 2.487
+    "height": 2.487,
+    "eyes": [66.3, 22.2, 12]
   },
   "orc-skirmisher": {
     "w": 112,
     "h": 114,
     "ax": 48.96,
     "ay": 109.08,
-    "height": 1.658
+    "height": 1.658,
+    "eyes": [81.8, 26.2, 13]
   },
   "orc-archer": {
     "w": 98,
     "h": 114,
     "ax": 46.94,
     "ay": 110.36,
-    "height": 2.228
+    "height": 2.228,
+    "eyes": [62.2, 21.7, 11]
   },
   "orc-caster": {
     "w": 108,
     "h": 114,
     "ax": 42.0,
     "ay": 105.82,
-    "height": 2.384
+    "height": 2.384,
+    "eyes": [59.4, 23.9, 12]
   },
   "orc-elite": {
     "w": 120,
     "h": 114,
     "ax": 47.57,
     "ay": 106.17,
-    "height": 3.42
+    "height": 3.42,
+    "eyes": [66.0, 17.1, 12]
   },
   "orc-sentry": {
     "w": 72,
     "h": 114,
     "ax": 37.41,
     "ay": 110.48,
-    "height": 2.695
+    "height": 2.695,
+    "eyes": [42.5, 31.4, 11]
   },
   "orc-boss-juggernaut": {
     "w": 128,
     "h": 168,
     "ax": 64.39,
     "ay": 158.93,
-    "height": 5.122
+    "height": 5.122,
+    "eyes": [101.1, 32.8, 14]
   },
   "orc-boss-hexer": {
     "w": 174,
     "h": 168,
     "ax": 83.51,
     "ay": 157.94,
-    "height": 4.917
+    "height": 4.917,
+    "eyes": [99.2, 42.0, 14]
   },
   "orc-boss-beast": {
     "w": 218,
     "h": 168,
     "ax": 111.13,
     "ay": 152.63,
-    "height": 4.302
+    "height": 4.302,
+    "eyes": [167.9, 80.6, 20]
   },
   "orc-boss-warden": {
     "w": 163,
     "h": 168,
     "ax": 61.67,
     "ay": 156.04,
-    "height": 5.122
+    "height": 5.122,
+    "eyes": [97.8, 26.0, 15]
   },
   "orc-boss-sovereign": {
     "w": 170,
     "h": 168,
     "ax": 89.74,
     "ay": 156.4,
-    "height": 5.941
+    "height": 5.941,
+    "eyes": [100.3, 26.9, 14]
   }
 }

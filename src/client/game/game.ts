@@ -143,7 +143,9 @@ export class Game {
   /** Puts something off for `wait` seconds (or not at all), to be done on the first frame after. `of`: whom it befalls. */
   private later(wait: number, run: () => void, of?: number): void {
     if (wait <= 0.01) return run();
-    this.due.push({ at: performance.now() / 1000 + wait, run, of });
+    const now = performance.now() / 1000;
+    if (of !== undefined) this.world.holdBack(of, now + wait, now);
+    this.due.push({ at: now + wait, run, of });
     this.due.sort((a, b) => a.at - b.at);
   }
   private due: { at: number; run: () => void; of?: number }[] = [];
@@ -407,6 +409,11 @@ export class Game {
         this.fx.add(fx);
         quake(0.6);
         break;
+      case 'blaze':
+        this.fx.add(fx);
+        // Nobody is dazzled before the light is seen.
+        for (const e of w.enemies()) if (dist(e, p) < fx.r + e.spawn.radius) w.holdBack(e.id, fx.born, now);
+        break;
       case 'reprisal': {
         // As hot as all the parry kept off: what the client saw land on the guard, or what the server said of yours.
         const kept = Math.max(w.guards.get(id)?.kept ?? 0, mine ? (w.me?.absorbed ?? 0) : 0);
@@ -652,9 +659,9 @@ export class Game {
     if (roots(id) && cooldown <= 0) {
       const wait = Math.max((this.world.me?.lock ?? 0) - this.world.serverNow(), this.lockedUntil - now);
       if (wait > 0.01) {
-        if (!this.waiting) this.later(wait + 0.02, () => { this.waiting = false; this.useSlot(index); });
-        this.waiting = true;
-        return;
+        this.forget();
+        this.waiting = () => { this.waiting = null; this.useSlot(index); };
+        return this.later(wait + 0.02, this.waiting);
       }
     }
     // Where you plant your feet is where you are now, not where you were when you last told the
@@ -670,8 +677,14 @@ export class Game {
   }
   /** Until when the last skill sent keeps the server from taking another (client seconds). */
   private lockedUntil = 0;
-  /** A skill is waiting for that. */
-  private waiting = false;
+  /** A skill waiting for that. */
+  private waiting: (() => void) | null = null;
+
+  /** Whatever skill is waiting its turn is not wanted any more: something pressed since comes first. */
+  private forget(): void {
+    this.due = this.due.filter((x) => x.run !== this.waiting);
+    this.waiting = null;
+  }
 
   /** Whether the server could let you begin a wind-up now: you are up, free to act, and not in one already. */
   private canWindUp(): boolean {
@@ -698,7 +711,8 @@ export class Game {
     dx /= len;
     dy /= len;
     this.roll = { dx, dy, until: performance.now() / 1000 + ROLL_TIME };
-    // A roll breaks out of a wind-up.
+    // A roll breaks out of a wind-up, and comes before one that has yet to begin.
+    this.forget();
     this.rooted.rolled(this.world.meEntity()?.snap.c, performance.now() / 1000);
     this.windupBroken(this.world.meId);
     me.stamina -= ROLL_STAMINA; // Predicted; the next snapshot corrects it.

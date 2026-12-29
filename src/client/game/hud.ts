@@ -498,9 +498,10 @@ export class Hud {
     const enemy = t.spawn.team === 'enemy';
     this.tName.textContent = t.spawn.name;
     this.tSub.textContent = t.spawn.kind === 'boss' ? `Boss ${t.spawn.bossNumber ?? ''}` : enemy ? (t.spawn.mob === 'elite' ? 'Elite' : '') : `${ROLES[(t.spawn.role ?? 'tank') as RoleId].name}${t.spawn.bot ? ' · AI' : ''}`;
-    this.tPct.textContent = `${((s.hp / s.mh) * 100).toFixed(1)}%`;
+    const hp = this.world.hpShown(t, performance.now() / 1000);
+    this.tPct.textContent = `${((hp / s.mh) * 100).toFixed(1)}%`;
     this.tBar.className = enemy ? 'bar enemy' : 'bar';
-    this.tFill.style.width = `${(s.hp / s.mh) * 100}%`;
+    this.tFill.style.width = `${(hp / s.mh) * 100}%`;
     this.tGhost.style.width = `${(t.ghostHp / s.mh) * 100}%`;
     if (s.g) {
       const staggered = (s.s ?? []).some(([id]) => id === 'staggered');

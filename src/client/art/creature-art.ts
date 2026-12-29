@@ -17,13 +17,15 @@ interface SpriteMetrics {
   /** How tall it stands in game, in tiles. */
   height: number;
   floats?: boolean;
+  /** The point between its eyes, and about half as far as its face is wide, in artwork pixels. */
+  eyes?: readonly [number, number, number];
 }
 
 export interface CreatureArt extends SpriteMetrics {
   url: string;
 }
 
-const catalog: Record<CreatureId, SpriteMetrics> = metrics;
+const catalog = metrics as unknown as Record<CreatureId, SpriteMetrics>;
 
 export function creatureArt(id: CreatureId): CreatureArt {
   const url = urls[`./creatures/${id}.png`];

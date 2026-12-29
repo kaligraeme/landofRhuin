@@ -422,7 +422,7 @@ export function useSkill(inst: Instance, p: Player, skillId: string, aim: Vec): 
   if (lit) p.gleamUntil = -1;
   const g = lit ? { g: 1 as const } : {};
   if (skill.windup > 0) {
-    const length = skill.commit ? skill.windup - ON_TIME : skill.windup * hasteMult(p);
+    const length = skill.windup * (skill.commit ? 1 : hasteMult(p)) - ON_TIME;
     p.cast = { skillId, aim: { ...aim }, start: inst.now, end: inst.now + length, x: p.x, y: p.y, lit };
     if (skill.commit) paySkill(inst, p, skill);
     for (const s of skill.during ?? []) applyStatus(inst, p, s.status, length, p.id);

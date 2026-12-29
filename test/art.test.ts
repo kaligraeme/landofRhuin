@@ -22,4 +22,16 @@ describe('creature art', () => {
     expect(sprite.ay).toBeLessThanOrEqual(sprite.h);
     expect(sprite.height).toBeGreaterThan(1);
   });
+
+  it.each(roster)('%s has its eyes marked: in its upper half or near it, and a face no wider than a third of it', (id) => {
+    const { eyes, w, ay, h } = creatureArt(id);
+    expect(eyes).toBeDefined();
+    const [x, y, half] = eyes!;
+    expect(x - half).toBeGreaterThan(0);
+    expect(x + half).toBeLessThan(w);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(ay * 0.55);
+    expect(half).toBeGreaterThan(h * 0.05);
+    expect(half * 2).toBeLessThan(w * 0.34);
+  });
 });

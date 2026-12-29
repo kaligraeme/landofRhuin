@@ -12,7 +12,7 @@ import { formSprite, spriteFor, type ChibiAnim, type ChibiFrame, type Facing, ty
 import type { Clip } from '../art/animation.js';
 import { actClip, formShow, shownClip, type ChibiPick, type FormShow } from './chibiState.js';
 import { dropping, flightPose, LANDING_DUST, shadowScale, sinceTouchdown, type FlightPose } from './flight.js';
-import type { Effects, Fx } from './fx.js';
+import { slotAt, type Effects, type Fx } from './fx.js';
 import { fillMoon } from './moon.js';
 import { swingTurn } from './swing.js';
 import { auraStrength, DEATHLESS_SECS, drawBlinded, drawComet, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawStunned, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft, stunLeft } from './tankFx.js';
@@ -47,6 +47,8 @@ const TAKEOFF_DUST = 0.4;
 const DOME = STATUSES.shieldsUp?.aura?.radius ?? 8;
 /** A hero whose facing has a sine below this shows us their back. */
 const AWAY = -0.35;
+/** A monster whose facing has a cosine below this is drawn mirrored. */
+const FLIPS = -0.05;
 
 /** Whether an effect lies on the ground under everyone's feet: a lance of light behind a hero (a dash's) or beyond them (a thrust up the screen), which over them would hide the hero whose it is. */
 const grounded = (f: Fx): boolean => f.kind === 'dash' || (f.kind === 'thrust' && Math.sin(f.d ?? 0) < AWAY);
@@ -96,6 +98,13 @@ function mulberry(seed: number): () => number {
   };
 }
 
+/** Whether a mark that is `on` someone shows: a new one waits while a blow on them is `pending`, one already in `shown` stays. */
+function marked(shown: Set<number>, id: number, on: boolean, pending: boolean): boolean {
+  if (!on) shown.delete(id);
+  else if (!pending) shown.add(id);
+  return shown.has(id);
+}
+
 export class Renderer {
   readonly canvas: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
@@ -130,6 +139,8 @@ export class Renderer {
   private flashCanvas: HTMLCanvasElement | null = null;
   /** Top of each sprite (world y), for nameplates and markers. */
   private tops = new Map<number, number>();
+  /** How tall each hero was last drawn, from the feet to the top of the head (tiles). Unlike `tops` it holds when they are carried off between two frames. */
+  private heights = new Map<number, number>();
   /** Clickable sprite bounds (world units), for picking. */
   readonly hitBoxes = new Map<number, { x0: number; y0: number; x1: number; y1: number }>();
   /**
@@ -1105,8 +1116,10 @@ export class Renderer {
         g.arc(e.x, e.y, e.spawn.radius * (e.spawn.kind === 'boss' ? 0.95 : 1.05), 0, Math.PI * 2);
         g.fill();
       }
-      if (!player && !e.diedAt && statusLeft(e.snap, 'blinded', age) > 0) this.drawDazed(e, sprite, now);
-      if (!e.diedAt && !e.snap.d) this.drawHeld(e, sprite, age, now);
+      // What a blow leaves on them shows once the blow is seen to land.
+      const pending = world.heldBack(e.id, now);
+      if (marked(this.dazed, e.id, !player && !e.diedAt && statusLeft(e.snap, 'blinded', age) > 0, pending)) this.drawDazed(e, sprite, now);
+      if (marked(this.starred, e.id, !e.diedAt && !e.snap.d && stunLeft(e.snap, age) > 0, pending)) this.drawHeld(e, sprite, age, now);
       if (lifted) {
         g.restore();
         // Its name and health go up with it. It can be picked where it is seen, and where it stands.
@@ -1147,17 +1160,22 @@ export class Renderer {
     if (landed >= 0) drawDust(this.g, e.x, e.y + 0.1, Math.max(0.6, footW * 1.35), landed, LANDING_DUST, e.id);
   }
 
-  /** Sparks before the eyes of a blinded foe. */
+  /** Those seen with a band of light over their eyes, and those with stars over their heads. */
+  private dazed = new Set<number>();
+  private starred = new Set<number>();
+
+  /** Light and sparks over the eyes of a blinded foe. */
   private drawDazed(e: ClientEntity, sprite: Sprite, now: number): void {
-    const H = sprite.ready ? sprite.def.height : e.spawn.radius * 2;
-    const top = sprite.ready ? (this.tops.get(e.id) ?? e.y - H) : e.y - e.spawn.radius;
-    drawBlinded(this.g, e.x + Math.cos(e.f) * e.spawn.radius * 0.3, top + H * 0.2, Math.max(0.42, e.spawn.radius * 0.8), now, e.id);
+    const { eyes, ax, h, height } = sprite.def;
+    if (!sprite.ready || !eyes) return drawBlinded(this.g, e.x + Math.cos(e.f) * e.spawn.radius * 0.3, e.y - e.spawn.radius * 0.6, clamp(e.spawn.radius * 0.8, 0.42, 0.9), now, e.id);
+    const k = height / h;
+    const top = this.tops.get(e.id) ?? e.y - height;
+    drawBlinded(this.g, e.x + (Math.cos(e.f) < FLIPS ? -1 : 1) * (eyes[0] - ax) * k, top + eyes[1] * k, clamp(eyes[2] * k * 1.25, 0.42, 0.9), now, e.id);
   }
 
   /** Stars going round over someone stunned (or a boss staggered). One thrown into the air shows it well enough. */
   private drawHeld(e: ClientEntity, sprite: Sprite, age: number, now: number): void {
     const left = stunLeft(e.snap, age);
-    if (left <= 0) return;
     const top = this.tops.get(e.id) ?? e.y - (sprite.ready ? sprite.def.height : e.spawn.radius);
     drawStunned(this.g, e.x, top + 0.1, Math.max(0.5, e.spawn.radius * 0.85), now, e.id, left);
   }
@@ -1174,7 +1192,7 @@ export class Renderer {
     if (flight?.kind === 'aloft' && layer === 'back') drawPlunge(g, e.x, e.y, this.aloft.get(e.id)?.z ?? 0, flight.high, (now - flight.at) / flight.secs, mine ? 1 : OTHERS);
     if (deathless > 0) drawDeathless(g, e.x, e.y, layer, DEATHLESS_SECS - deathless, now, e.id, statusLeft(e.snap, 'unbound', age) > 0, auraStrength(DEATHLESS_SECS - deathless, deathless) * (mine ? 1 : 0.8));
     const shield = statusLeft(e.snap, 'shieldsUp', age);
-    if (shield > 0) drawWard(g, e.x, e.y + 0.15, e.y + 0.15 - (this.tops.get(e.id) ?? e.y - 2), layer, SHIELDS_UP_SECS - shield, now, auraStrength(SHIELDS_UP_SECS - shield, shield) * (mine ? 1 : 0.8));
+    if (shield > 0) drawWard(g, e.x, e.y + 0.15, this.heights.get(e.id) ?? 2.15, layer, SHIELDS_UP_SECS - shield, now, auraStrength(SHIELDS_UP_SECS - shield, shield) * (mine ? 1 : 0.8));
     if (layer === 'front' && statusLeft(e.snap, 'sheltered', age) >= 0) drawSheltered(g, e.x, e.y, now, e.id, mine ? 1 : 0.7);
   }
 
@@ -1294,7 +1312,7 @@ export class Renderer {
     if (sp.chibi?.views.side) return this.drawChibi(view, e, sp, sp.chibi, m, now);
     const moving = m.speed > 0.6;
     const anim = sp.anim;
-    const flip = Math.cos(e.f) < -0.05;
+    const flip = Math.cos(e.f) < FLIPS;
     const sink = e.diedAt ? clamp((now - e.diedAt) / 0.7, 0, 1) : 0;
     const hitAt = view.world.lastHit.get(e.id);
     const flash = hitAt !== undefined && now - hitAt < 0.1 && !e.diedAt ? (e.spawn.kind === 'boss' ? 0.35 : 0.6) * (1 - (now - hitAt) / 0.1) : 0;
@@ -1450,6 +1468,7 @@ export class Renderer {
     const body = (dead ? f : sheet.frames.idle[0]) ?? f;
     const left = flip ? -(body.ox + body.w) : body.ox;
     this.tops.set(e.id, feetY + body.oy * k);
+    this.heights.set(e.id, -body.oy * k);
     this.hitBoxes.set(e.id, { x0: e.x + left * k, x1: e.x + (left + body.w) * k, y0: feetY + body.oy * k, y1: e.y + 0.3 });
   }
 
@@ -2367,7 +2386,7 @@ export class Renderer {
         g.fillStyle = 'rgba(0,0,0,0.7)';
         g.fillRect(s.x - w / 2 - 1, top - 2, w + 2, 6);
         g.fillStyle = '#e5573e';
-        g.fillRect(s.x - w / 2, top - 1, (w * e.snap.hp) / e.snap.mh, 4);
+        g.fillRect(s.x - w / 2, top - 1, (w * world.hpShown(e, now)) / e.snap.mh, 4);
       }
       if (boss && e.snap.g) {
         // Stagger meter under the boss's name.
@@ -2399,7 +2418,7 @@ export class Renderer {
       const k = (now - t.born) / t.life;
       const at = t.follow != null ? this.entityPos(view, t.follow) : { x: 0, y: 0 };
       if (!at) continue;
-      const s = this.worldToScreen(at.x + t.x + t.dx, at.y + t.y);
+      const s = this.worldToScreen(at.x + t.x, at.y + t.y);
       if (t.above) {
         const top = this.tops.get(t.follow as number);
         s.y = (top === undefined ? s.y - 2 * this.zoom : this.worldToScreen(at.x, top).y) - 4;
@@ -2408,6 +2427,11 @@ export class Renderer {
       const pop = k < 0.12 && !t.quiet ? 1 + (0.12 - k) * 4 : 1;
       g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       g.font = `${t.quiet ? 600 : 800} ${Math.round(t.size * pop)}px Inter, system-ui, sans-serif`;
+      if (t.slot) {
+        const off = slotAt(t.slot, g.measureText(t.text).width, t.size);
+        s.x += off.x;
+        s.y += off.y;
+      }
       g.lineWidth = t.quiet ? 2.5 : 3.5;
       g.strokeStyle = 'rgba(0,0,0,0.85)';
       g.strokeText(t.text, s.x, s.y - rise);

@@ -47,7 +47,8 @@ export interface FlyText {
   size: number;
   born: number;
   life: number;
-  dx: number;
+  /** Its place among the numbers that came to the same spot at about the same time (`text`): 0 has the spot itself. */
+  slot: number;
   /** A word that should not shout (a miss): lighter, and it does not pop. */
   quiet?: boolean;
   /** Goes with this entity, x and y then being offsets from it, rather than staying where it appeared. */
@@ -58,6 +59,16 @@ export interface FlyText {
 
 /** Seconds before the same word is said again of the same entity: a crowd's blows come faster than anyone could read. */
 const SAY_AGAIN = 0.9;
+
+/** Seconds before a number has risen clear of the place it took. */
+const CROWDED = 0.5;
+/** Places round a spot: three abreast, four lines high. */
+const SLOTS = 12;
+
+/** How far from its spot (screen pixels) a number in place `slot` stands, if it is `wide` across and `size` high. */
+export function slotAt(slot: number, wide: number, size: number): { x: number; y: number } {
+  return { x: [0, 1, -1][slot % 3] as number * (wide + 5), y: -Math.floor(slot / 3) * (size + 2) };
+}
 
 export class Effects {
   fx: Fx[] = [];
@@ -70,21 +81,23 @@ export class Effects {
 
   /** A word over an entity that goes with it, through a dash too. */
   textOver(text: string, id: number, dy: number, color: string, size: number): void {
-    this.texts.push({ text, x: 0, y: dy, color, size, born: performance.now() / 1000, life: 1.25, dx: 0, follow: id });
+    this.texts.push({ text, x: 0, y: dy, color, size, born: performance.now() / 1000, life: 1.25, slot: 0, follow: id });
   }
 
   text(text: string, x: number, y: number, color: string, size = 14, quiet = false): void {
-    // Spread simultaneous numbers on the same spot so they stay readable.
+    // Numbers that come to the same spot together take the free places round it, so each can be read.
     const now = performance.now() / 1000;
-    const crowd = this.texts.filter((t) => now - t.born < 0.35 && Math.hypot(t.x - x, t.y - y) < 1).length;
-    this.texts.push({ text, x, y, color, size, born: now, life: 1.25, dx: (crowd % 2 ? 1 : -1) * Math.min(crowd, 4) * 0.35, ...(quiet ? { quiet } : {}) });
+    const taken = new Set(this.texts.filter((t) => t.follow === undefined && now - t.born < CROWDED && Math.hypot(t.x - x, t.y - y) < 1).map((t) => t.slot));
+    let slot = 0;
+    while (taken.has(slot) && slot < SLOTS - 1) slot++;
+    this.texts.push({ text, x, y, color, size, born: now, life: 1.25, slot, ...(quiet ? { quiet } : {}) });
     if (this.texts.length > 120) this.texts.shift();
   }
 
   /** A word for what became of a blow on someone, over their name. Said once for all that come together. */
   said(text: string, id: number, color: string, size: number): void {
     if (this.lately(text, id)) return;
-    this.texts.push({ text, x: 0, y: 0, color, size, born: performance.now() / 1000, life: 1.1, dx: 0, follow: id, above: true, quiet: true });
+    this.texts.push({ text, x: 0, y: 0, color, size, born: performance.now() / 1000, life: 1.1, slot: 0, follow: id, above: true, quiet: true });
   }
 
   /** Whether a word was said of someone only just now; if not, it counts as said now. */

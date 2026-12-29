@@ -377,7 +377,10 @@ describe('Gravebreaker', () => {
     expect(STATUSES.airborne).toMatchObject({ airborne: true, stun: true, debuff: true });
     expect(f.foe.cast).toBeNull();
     expect(f.inst.telegraphs.size).toBe(0);
-    expect(f.inst.drainEvents()).toContainEqual({ e: 'interrupt', i: f.foe.id });
+    const told = f.inst.drainEvents();
+    expect(told).toContainEqual({ e: 'interrupt', i: f.foe.id });
+    // A crowd's plain swings are not worth a line each.
+    expect(told.filter((ev) => ev.e === 'log')).toEqual([]);
     const { x, y } = f.foe;
     f.foe.autoNext = 0;
     ticks(f, 19);
@@ -1131,6 +1134,17 @@ describe('AI tanks', () => {
       falling.p.hp = falling.p.maxHp * 0.3;
       for (const id of falling.p.hotbar) if (id !== guard) falling.p.cooldowns.set(id, 1e9);
       expect(watch(falling, 0.5).map((u) => u.id), weapon).toEqual([guard]);
+    }
+  });
+
+  it('reckon with the shelter another Guardian gives them: what is halved is no such danger', () => {
+    for (const sheltered of [false, true]) {
+      const f = fight(DK, PACK);
+      rouse(f);
+      for (const id of f.p.hotbar) if (id !== 'deathless') f.p.cooldowns.set(id, 1e9);
+      if (sheltered) applyStatus(f.inst, f.p, 'sheltered', 60, f.others[0]!.id);
+      const used = watch(f, 0.5, () => void (f.p.hp = f.p.maxHp * 0.5));
+      expect(used.map((u) => u.id), sheltered ? 'sheltered' : 'alone').toEqual(sheltered ? [] : ['deathless']);
     }
   });
 

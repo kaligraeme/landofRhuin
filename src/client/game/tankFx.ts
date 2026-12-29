@@ -53,15 +53,14 @@ export function tankLook(k: string, r: number | undefined, act: { at: number; d:
 /**
  * Seconds from the word that a blow of one of these skills hit until it is seen to: the server
  * strikes at once, but a Dread Leap strikes as its user comes down (`sinceAct` seconds after it
- * began), Dawnbreak as the blade does (`painted` seconds from now), and a Dawnglide as they sweep
- * by, `far` tiles from where they set out.
+ * began), a Dawnglide as they sweep by, `far` tiles from where they set out, and the others as the
+ * blade does (`painted` seconds from now).
  */
 export function blowSeen(skill: string, sinceAct: number, painted: number, far: number): number {
   const look = Object.hasOwn(LOOKS, skill) ? LOOKS[skill]?.look : undefined;
   if (look === 'comet') return Math.max(0, DREAD_LEAP_SECS - sinceAct);
-  if (look === 'dawn') return Math.max(0, painted);
   if (look === 'glide') return Math.min(0.2, -Math.log(1 - Math.min(0.94, far / GLIDE_REACH)) / EASE);
-  return 0;
+  return look ? Math.max(0, painted) : 0;
 }
 
 /** How long a skill puts a status on its user (seconds). */
@@ -831,7 +830,7 @@ export function drawBlinded(g: G, x: number, y: number, size: number, now: numbe
     // Those behind the head are fainter.
     const near = 0.5 + 0.5 * Math.sin(a);
     g.fillStyle = i % 2 ? `rgba(255, 255, 250, ${0.45 + 0.55 * near})` : `rgba(255, 240, 180, ${0.45 + 0.55 * near})`;
-    star(g, x + Math.cos(a) * size * 1.1, y + Math.sin(a) * size * 0.36, (0.13 + 0.09 * near) * (0.8 + 0.3 * Math.sin(now * 9 + i * 2)), a, 0.24);
+    star(g, x + Math.cos(a) * size * 1.1, y + Math.sin(a) * size * 0.36, (0.13 + 0.09 * near) * Math.max(1, size / 0.5) * (0.8 + 0.3 * Math.sin(now * 9 + i * 2)), a, 0.24);
   }
 }
 
@@ -1240,6 +1239,7 @@ const WINGS = 0.55;
 
 /** The Guardian under Shield's Up!: a bubble of gold about them that says nothing gets through. All but the glints on its skin is behind them. */
 export function drawWard(g: G, x: number, y: number, tall: number, layer: 'back' | 'front', age: number, now: number, strength: number): void {
+  tall = Math.max(1.2, tall);
   const ry = tall * 0.6;
   const rx = Math.max(1.15, ry * 0.86) * out((age - WINGS) / 0.2, 3);
   if (rx < 0.05) return;

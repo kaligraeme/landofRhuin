@@ -78,6 +78,8 @@ export class World {
   /** Projectiles from the latest snapshot, with the server time they were sampled at. */
   projectiles: ProjectileSnap[] = [];
   projectileTime = 0;
+  /** Those the server has said were struck before the blow is seen to land: until when (client seconds), and the health they had. */
+  private held = new Map<number, { until: number; hp: number }>();
   /** When each entity was last hit (client seconds), for hit flashes. */
   lastHit = new Map<number, number>();
   /**
@@ -126,6 +128,24 @@ export class World {
     this.hotbar = start.hotbar;
     for (const s of start.entities) this.addEntity(s);
     this.syncClock(start.time);
+  }
+
+  /** A blow on someone is seen to land only at `until`: what it does to them is not to show before (client seconds). */
+  holdBack(id: number, until: number, now: number): void {
+    for (const [other, h] of this.held) if (h.until <= now) this.held.delete(other);
+    const was = this.held.get(id);
+    const hp = was?.hp ?? this.ents.get(id)?.snap.hp;
+    if (hp !== undefined) this.held.set(id, { until: Math.max(until, was?.until ?? 0), hp });
+  }
+
+  /** Whether a blow on someone has yet to be seen to land. */
+  heldBack(id: number, now: number): boolean {
+    return now < (this.held.get(id)?.until ?? 0);
+  }
+
+  /** The health someone is seen to have. */
+  hpShown(e: ClientEntity, now: number): number {
+    return this.heldBack(e.id, now) ? (this.held.get(e.id)?.hp ?? e.snap.hp) : e.snap.hp;
   }
 
   /** Estimated current server time (seconds since the instance began). */
@@ -275,7 +295,8 @@ export class World {
       e.x = lerp(e.x, tx, ease);
       e.y = lerp(e.y, ty, ease);
       e.f = this.travels.get(e.id)?.d ?? lerpAngle(a.f, b.f, k);
-      e.ghostHp = e.snap.hp >= e.ghostHp ? e.snap.hp : Math.max(e.snap.hp, e.ghostHp - e.snap.mh * dt * 0.5);
+      const hp = this.hpShown(e, performance.now() / 1000);
+      e.ghostHp = hp >= e.ghostHp ? hp : Math.max(hp, e.ghostHp - e.snap.mh * dt * 0.5);
     }
   }
 

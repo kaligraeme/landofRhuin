@@ -1,7 +1,10 @@
 /** The Tanks' skills on screen: which effect is whose, how auras fade, how hot a parry burns, and what the client keeps of it all. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useSkill } from '../src/server/sim/combat.js';
+import { Instance } from '../src/server/sim/instance.js';
+import { SNAPSHOT_EVERY, TICK_DT } from '../src/shared/constants.js';
 import type { EntitySnap, EntitySpawn, InstanceStart } from '../src/shared/protocol.js';
-import { SKILLS } from '../src/shared/content/classes.js';
+import { SKILLS, WEAPONS } from '../src/shared/content/classes.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
 import { createMap, encodeTiles } from '../src/shared/map.js';
 import { CHIBI_HEROES } from '../src/client/art/heroes/chibi/index.js';
@@ -49,17 +52,34 @@ describe('the look of a skill going off', () => {
 });
 
 describe('a blow and the picture of it', () => {
-  it('come together after a wind-up, whichever ticks the words of its start and its end go out on', () => {
-    // The server ticks twenty times a second and tells of every other one.
-    for (const [secs, name] of [[0.6, 'Gravebreaker'], [3, 'Parry'], [0.45, 'one that haste hurries']] as const) {
-      for (let press = 0; press < 40; press++) {
-        const sent = (tick: number): number => (Math.ceil(tick / 2) * 2) / 20;
-        // It begins on the clock of the tick before the press is heard, and ends on the first tick that is not too soon.
-        const start = (press + 100) / 20;
-        const began = sent(press + 101);
-        const over = sent(Math.ceil((start + secs) * 20 - 1e-6));
-        const end = Math.round((start + secs) * 100) / 100;
-        expect(windupLeft(end, began), `${name}, pressed on tick ${press}`).toBeCloseTo(over - began, 5);
+  it('come together after every wind-up, whichever ticks the words of its start and its end go out on', () => {
+    const windups = Object.values(WEAPONS).flatMap((w) => [...w.skills].filter((id) => (SKILLS[id]?.windup ?? 0) > 0).map((id) => ({ weapon: w, id })));
+    expect(windups.map((w) => w.id)).toEqual(expect.arrayContaining(['parry', 'gravebreaker', 'luminaire']));
+    for (const { weapon, id } of windups) {
+      const inst = new Instance('windups', [{ ownerId: 'h', name: 'H', role: weapon.role, weapon: weapon.id }], { seed: 7, countdown: 0 });
+      inst.tick();
+      const p = inst.players[0]!;
+      let tick = 0;
+      /** Plays on to the next message, and says when it was sent (in seconds of ticks, exact) with what it tells. */
+      const message = (): { at: number; time: number; cast: number | undefined } => {
+        do inst.tick(); while (++tick % SNAPSHOT_EVERY);
+        const c = inst.takeSnapshot().ents.find((e) => e.i === p.id)?.c;
+        return { at: tick * TICK_DT, time: Math.round(inst.now * 1000) / 1000, cast: c?.[4] === id ? c[2] : undefined };
+      };
+      for (let press = 0; press < 60; press++) {
+        // On odd ticks and even ones, as the clock's fractions fall now this way and now that.
+        for (let i = 0; i < 1 + (press * 7) % 5; i++) {
+          inst.tick();
+          tick++;
+        }
+        Object.assign(p, { lockUntil: 0, hp: p.maxHp, mp: p.maxMp });
+        p.cooldowns.clear();
+        expect(useSkill(inst, p, id, { x: p.x + 3, y: p.y }), id).toBeNull();
+        const began = message();
+        if (began.cast === undefined) throw new Error(`${id} was over before it was told of`);
+        let over = began;
+        while (over.cast !== undefined) over = message();
+        expect(windupLeft(began.cast, began.time), `${id}, pressed the ${press}th time`).toBeCloseTo(over.at - began.at, 5);
       }
     }
   });
@@ -73,11 +93,11 @@ describe('a blow and the picture of it', () => {
     expect(actFrame(timing.e, DREAD_LEAP_SECS + 0.005, 0)).toBe(5);
   });
 
-  it('wait for the blade of Dawnbreak, and for a Dawnglide to sweep by, the nearest first', () => {
+  it('wait for the blade of Dawnbreak, Gravebreaker and Parry, and for a Dawnglide to sweep by, the nearest first', () => {
     const guardian = CHIBI_HEROES['hero-guardian']!;
     const falls = blowDelay(guardian, 'q', 0);
     expect(falls).toBeGreaterThan(0.05);
-    expect(blowSeen('dawnbreak', 0, falls, 2)).toBe(falls);
+    for (const id of ['dawnbreak', 'gravebreaker', 'parry']) expect(blowSeen(id, 0, falls, 2), id).toBe(falls);
     let last = 0;
     for (let far = 0.5; far <= 9; far += 0.5) {
       const at = blowSeen('dawnglide', 0, 0, far);
@@ -89,7 +109,7 @@ describe('a blow and the picture of it', () => {
   });
 
   it('are left as they were for every other skill', () => {
-    for (const id of Object.keys(SKILLS)) if (!['dreadLeap', 'dawnbreak', 'dawnglide'].includes(id)) expect(blowSeen(id, 0, 0.1, 5), id).toBe(0);
+    for (const id of Object.keys(SKILLS)) if (!['dreadLeap', 'dawnbreak', 'dawnglide', 'gravebreaker', 'parry', 'flash'].includes(id)) expect(blowSeen(id, 0, 0.1, 5), id).toBe(0);
     expect(blowSeen('toString', 0, 0.1, 5)).toBe(0);
   });
 });
