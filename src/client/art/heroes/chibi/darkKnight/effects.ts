@@ -45,57 +45,90 @@ export interface Tongue {
   wave?: number;
 }
 
+/** `f` from 0 to 1 worked out at `n` steps, to be read off between them: for curves asked for at every pixel. */
+function curve(n: number, f: (t: number) => number): (t: number) => number {
+  const at = Float64Array.from({ length: n + 2 }, (_, i) => f(Math.min(1, i / n)));
+  return (t) => {
+    const s = t * n;
+    const i = Math.floor(s);
+    return (at[i] as number) + ((at[i + 1] as number) - (at[i] as number)) * (s - i);
+  };
+}
+
+/** How far a tongue wavers from side to side. */
+const waver = (g: Tongue): number => g.wave ?? Math.min(3.5, g.w * 0.4);
+
 /**
  * Tongues of black fire, melted together: each pixel takes its colour from how deep it lies in the
  * nearest of them, so any number make one clean flame with one bright edge. `a` is the strength.
  */
-export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, under = true, skip?: (px: number, py: number) => boolean): void {
+export function blackFire(x: FxContext, tongues: readonly Tongue[], a: number, under = true): void {
   const { c, aura } = x;
   if (a <= 0 || !tongues.length) return;
-  const depth = new Float32Array(c.w * c.h).fill(-9);
-  let x0 = c.w;
-  let y0 = c.h;
-  let x1 = 0;
-  let y1 = 0;
-  for (const g of tongues) {
+  // The box each tongue lies in, and all of them.
+  const boxes = tongues.map((g) => {
+    const aside = g.w + Math.abs(g.bend ?? 0) + waver(g) + 3;
+    const ex = g.at[0] + Math.cos(rad(g.dir)) * g.len;
+    const ey = g.at[1] + Math.sin(rad(g.dir)) * g.len;
+    return {
+      aside,
+      x0: Math.max(0, Math.floor(Math.min(g.at[0], ex) - aside)),
+      x1: Math.min(c.w - 1, Math.ceil(Math.max(g.at[0], ex) + aside)),
+      y0: Math.max(0, Math.floor(Math.min(g.at[1], ey) - aside)),
+      y1: Math.min(c.h - 1, Math.ceil(Math.max(g.at[1], ey) + aside)),
+    };
+  });
+  const x0 = Math.min(...boxes.map((b) => b.x0));
+  const x1 = Math.max(...boxes.map((b) => b.x1));
+  const y0 = Math.min(...boxes.map((b) => b.y0));
+  const y1 = Math.max(...boxes.map((b) => b.y1));
+  if (x1 < x0 || y1 < y0) return;
+  const w = x1 - x0 + 1;
+  const depth = new Float32Array(w * (y1 - y0 + 1)).fill(-9);
+  tongues.forEach((g, j) => {
+    const box = boxes[j] as (typeof boxes)[number];
     const ux = Math.cos(rad(g.dir));
     const uy = Math.sin(rad(g.dir));
     const bend = g.bend ?? 0;
-    const wave = g.wave ?? Math.min(3.5, g.w * 0.4);
-    const m = g.w + Math.abs(bend) + wave + 3;
-    const ex = g.at[0] + ux * g.len;
-    const ey = g.at[1] + uy * g.len;
-    const bx0 = Math.max(0, Math.floor(Math.min(g.at[0], ex) - m));
-    const bx1 = Math.min(c.w - 1, Math.ceil(Math.max(g.at[0], ex) + m));
-    const by0 = Math.max(0, Math.floor(Math.min(g.at[1], ey) - m));
-    const by1 = Math.min(c.h - 1, Math.ceil(Math.max(g.at[1], ey) + m));
-    x0 = Math.min(x0, bx0);
-    x1 = Math.max(x1, bx1);
-    y0 = Math.min(y0, by0);
-    y1 = Math.max(y1, by1);
-    for (let py = by0; py <= by1; py++) {
-      for (let px = bx0; px <= bx1; px++) {
+    const wave = waver(g);
+    const taper = g.taper ?? 1.45;
+    const steps = Math.ceil(g.len * 2);
+    // A leaf: rounded at the root, broadest a fifth of the way along, drawn out to a point; and where its middle runs.
+    const wide = curve(steps, (t) => g.w * (t < 0.2 ? 0.8 + 0.2 * Math.sin((t / 0.2) * (Math.PI / 2)) : Math.pow((1 - t) / 0.8, taper)));
+    const middle = curve(steps, (t) => bend * t * t + Math.sin(t * 5.5 + g.len) * wave * t);
+    for (let py = box.y0; py <= box.y1; py++) {
+      const ry = py + 0.5 - g.at[1];
+      // Only as far along the row as it can reach: no further aside than its bend, no further along than its length.
+      let from = box.x0;
+      let to = box.x1;
+      if (Math.abs(uy) > 0.02) {
+        const p = (ry * ux - box.aside) / uy;
+        const q = (ry * ux + box.aside) / uy;
+        from = Math.max(from, Math.floor(g.at[0] + Math.min(p, q)) - 1);
+        to = Math.min(to, Math.ceil(g.at[0] + Math.max(p, q)) + 1);
+      }
+      for (let px = from; px <= to; px++) {
         const rx = px + 0.5 - g.at[0];
-        const ry = py + 0.5 - g.at[1];
         const u = rx * ux + ry * uy;
         if (u < -g.w || u > g.len) continue;
         const v = -rx * uy + ry * ux;
-        const t = u / g.len;
-        // A leaf: rounded at the root, broadest a fifth of the way along, drawn out to a point.
-        const half = u < 0 ? g.w * 0.8 * Math.sqrt(Math.max(0, 1 - (u / g.w) ** 2)) : g.w * (t < 0.2 ? 0.8 + 0.2 * Math.sin((t / 0.2) * (Math.PI / 2)) : Math.pow((1 - t) / 0.8, g.taper ?? 1.45));
-        const d = half - Math.abs(v - bend * Math.max(0, t) ** 2 - Math.sin(t * 5.5 + g.len) * wave * Math.max(0, t));
-        const i = py * c.w + px;
+        const d = u < 0 ? g.w * 0.8 * Math.sqrt(1 - (u / g.w) ** 2) - Math.abs(v) : wide(u / g.len) - Math.abs(v - middle(u / g.len));
+        const i = (py - y0) * w + px - x0;
         if (d > (depth[i] as number)) depth[i] = d;
       }
     }
-  }
+  });
   const warm = mixc(aura.hot, aura.core, 0.45);
   for (let py = y0; py <= y1; py++) {
     for (let px = x0; px <= x1; px++) {
-      const d = depth[py * c.w + px] as number;
-      if (d <= -1.6 || skip?.(px, py)) continue;
-      const [col, k]: [RGB, number] = d <= 0 ? [aura.edge, 0.4] : d <= 1.1 ? [aura.core, 0.95] : d <= 2.3 ? [warm, 1] : d <= 4 ? [aura.core, 0.95] : d <= 6.4 ? [CLOT, 0.93] : [VOID, 0.9];
-      c.glow(px, py, col, k * a, under);
+      const d = depth[(py - y0) * w + px - x0] as number;
+      if (d <= -1.6) continue;
+      if (d <= 0) c.glow(px, py, aura.edge, 0.4 * a, under);
+      else if (d <= 1.1) c.glow(px, py, aura.core, 0.95 * a, under);
+      else if (d <= 2.3) c.glow(px, py, warm, a, under);
+      else if (d <= 4) c.glow(px, py, aura.core, 0.95 * a, under);
+      else if (d <= 6.4) c.glow(px, py, CLOT, 0.93 * a, under);
+      else c.glow(px, py, VOID, 0.9 * a, under);
     }
   }
 }
@@ -204,27 +237,37 @@ export function moon(x: FxContext, m: Moon, under = true): void {
   const warm = mixc(aura.hot, aura.core, 0.5);
   const wine = mixc(aura.core, CLOT, 0.55);
   const dusk = mixc(aura.edge, VOID, 0.45);
-  const out = m.rx * 1.02 + thick * 0.12;
-  const outY = m.ry * 1.02 + thick * 0.12;
-  for (let py = Math.floor(m.at[1] - outY); py <= m.at[1] + outY; py++) {
-    for (let px = Math.floor(m.at[0] - out); px <= m.at[0] + out; px++) {
-      if (px < 0 || py < 0 || px >= c.w || py >= c.h) continue;
+  const belly = curve(400, (t) => thick * Math.pow(Math.sin(Math.PI * (0.01 + 0.97 * Math.pow(t, 1.45))), 0.75));
+  const fading = curve(400, (t) => 0.3 + 0.7 * Math.pow(t, 0.7));
+  // How each of its flames is cut and each of its lanes streaked, worked out once.
+  const cut = new Map<number, number>();
+  const lanes = Array.from({ length: 34 }, (_, i) => ({ from: 0.12 + 0.5 * hash(i, 301), len: 0.18 + 0.3 * hash(i, 302), lit: hash(i, 303) < 0.45 }));
+  const kept = Array.from({ length: 26 }, (_, i) => hash(i, 311) * 0.75);
+  // Nothing of it lies nearer in, or further out, than this (as shares of the ellipse of its edge).
+  const share = Math.max(1, thick) / Math.min(m.rx, m.ry);
+  const near = Math.max(0.3, 0.9 - (TORN + 0.42) * share);
+  const beyond = 1 + 0.085 * share;
+  for (let py = Math.max(0, Math.floor(m.at[1] - m.ry * beyond)); py <= Math.min(c.h - 1, m.at[1] + m.ry * beyond); py++) {
+    const dy = py + 0.5 - m.at[1];
+    const sy = dy / m.ry;
+    for (let px = Math.max(0, Math.floor(m.at[0] - m.rx * beyond)); px <= Math.min(c.w - 1, m.at[0] + m.rx * beyond); px++) {
       const dx = px + 0.5 - m.at[0];
-      const dy = py + 0.5 - m.at[1];
-      const rr = Math.hypot(dx / m.rx, dy / m.ry);
-      if (rr < 0.3 || rr > 1.12) continue;
+      const sx = dx / m.rx;
+      const r2 = sx * sx + sy * sy;
+      if (r2 < near * near || r2 > beyond * beyond) continue;
+      const rr = Math.sqrt(r2);
       // How far round it is, 0 where the swing began to 1 at the blade.
-      let ang = (Math.atan2(dy / m.ry, dx / m.rx) * 180) / Math.PI - m.from;
+      let ang = (Math.atan2(sy, sx) * 180) / Math.PI - m.from;
       if (span > 0) while (ang < -20) ang += 360;
       else while (ang > 20) ang -= 360;
       const t = ang / span;
       if (t <= 0 || t >= 1) continue;
-      const R = Math.hypot(dx, dy) / rr;
+      const R = Math.sqrt(dx * dx + dy * dy) / rr;
       const edge = 0.9 + 0.1 * Math.sqrt(t);
       const deep = (edge - rr) * R;
-      const wide = thick * Math.pow(Math.sin(Math.PI * (0.01 + 0.97 * Math.pow(t, 1.45))), 0.75);
-      const f = deep / Math.max(1, wide);
-      const fade = 0.3 + 0.7 * Math.pow(t, 0.7);
+      const f = deep / Math.max(1, belly(t));
+      if (f < -0.085) continue;
+      const fade = fading(t);
       if (f < 0) {
         // A loose thread of light flung off outside it.
         if (f < -0.05 && f > -0.085 && shed < 0.6) c.glow(px, py, aura.hot, 0.85 * a * fade * (1 - shed), under);
@@ -234,7 +277,9 @@ export function moon(x: FxContext, m: Moon, under = true): void {
       const e0 = Math.max(0, f - TORN);
       const s = (t + e0 * 0.16) * LICKS + 0.4 * Math.sin(t * 17 + 1);
       const lick = Math.floor(s);
-      const e = e0 / (0.12 + 0.3 * hash(lick, 305));
+      let long = cut.get(lick);
+      if (long === undefined) cut.set(lick, (long = 0.12 + 0.3 * hash(lick, 305)));
+      const e = e0 / long;
       if (e >= 1) continue;
       const room = Math.pow(1 - e, 0.7);
       const across = s - lick;
@@ -243,26 +288,21 @@ export function moon(x: FxContext, m: Moon, under = true): void {
       const cell = (rad(Math.abs(span)) * (R - deep)) / LICKS;
       if (e0 > 0 && room * cell < 2.5) continue;
       const rim = e0 > 0 ? Math.min(across, room - across) * cell : 99;
-      let col: RGB;
-      let k: number;
-      if (f < 0.1) [col, k] = [aura.hot, 1];
-      else if (f < 0.17) [col, k] = [warm, 1];
-      else if (f < 0.33) [col, k] = [aura.core, 0.96];
-      else if (f < 0.4) [col, k] = [wine, 0.95];
-      else if (rim < 1.3) [col, k] = [aura.core, 0.9];
-      else if (rim < 2.8) [col, k] = [CLOT, 0.92];
+      // Broken up: only some lanes left, each shrinking toward the head.
+      if (shed > 0 && (kept[Math.floor(f * 22)] as number) + 0.35 * t < shed * 0.95) continue;
+      let col: RGB = VOID;
+      let k = 0.92;
+      if (f < 0.1) (col = aura.hot), (k = 1);
+      else if (f < 0.17) (col = warm), (k = 1);
+      else if (f < 0.33) (col = aura.core), (k = 0.96);
+      else if (f < 0.4) (col = wine), (k = 0.95);
+      else if (rim < 1.3) (col = aura.core), (k = 0.9);
+      else if (rim < 2.8) col = CLOT;
       else {
-        [col, k] = [VOID, 0.92];
         // Streaks of light running along the dark: some lanes have one, somewhere along the sweep.
-        const lane = Math.floor(f * 30);
-        const s0 = 0.12 + 0.5 * hash(lane, 301);
-        if (hash(lane, 303) < 0.45 && t > s0 && t < s0 + 0.18 + 0.3 * hash(lane, 302)) col = lane % 2 ? CLOT : dusk;
-      }
-      if (shed > 0) {
-        // Broken up: only some lanes left, each shrinking toward the head.
-        const lane = Math.floor(f * 22);
-        const keep = hash(lane, 311) * 0.75 + 0.35 * t;
-        if (keep < shed * 0.95) continue;
+        const i = Math.floor(f * 30);
+        const lane = lanes[i] as (typeof lanes)[number];
+        if (lane.lit && t > lane.from && t < lane.from + lane.len) col = i % 2 ? CLOT : dusk;
       }
       c.glow(px, py, col, k * a * fade, under);
     }
@@ -327,9 +367,10 @@ export function upheaval(x: FxContext, o: Upheaval): void {
 
   // The floor darkens inside it.
   const o0 = x.proj(at);
+  const scorched = mixc(VOID, CLOT, 0.35);
   for (let py = -Math.ceil(R * 0.32); py <= R * 0.32; py++) {
     for (let px = -Math.ceil(R); px <= R; px++) {
-      const d = Math.hypot(px / R, py / (R * 0.32));
+      const d = Math.sqrt((px / R) ** 2 + (py / (R * 0.32)) ** 2);
       if (d > 0.93) continue;
       let e = 1;
       if (!whole) {
@@ -337,7 +378,7 @@ export function upheaval(x: FxContext, o: Upheaval): void {
         const deg = (Math.atan2(l[2], l[0]) * 180) / Math.PI;
         e = deg < th0 || deg > th1 ? 0 : ends(deg);
       }
-      c.glow(o0[0] + px, o0[1] + py, d < 0.55 ? mixc(VOID, CLOT, 0.35) : VOID, (0.5 - 0.25 * k) * a * e, true);
+      c.glow(o0[0] + px, o0[1] + py, d < 0.55 ? scorched : VOID, (0.5 - 0.25 * k) * a * e, true);
     }
   }
 
@@ -361,17 +402,18 @@ export function upheaval(x: FxContext, o: Upheaval): void {
   // The front: a white-hot lip, crimson behind it, dying away inward.
   const n = Math.ceil((R * 7 * span) / 360);
   const lip = 1 - k * 0.5;
+  const bands: [number, RGB, number][] = [[0, aura.hot, 1], [2.2, aura.hot, 0.95], [4.6, mixc(aura.hot, aura.core, 0.6), 0.9], [7, aura.core, 0.85], [9.5, aura.core, 0.7], [12.5, CLOT, 0.6], [16, aura.edge, 0.34], [20, aura.edge, 0.2]];
   for (let i = 0; i <= n; i++) {
     const th = th0 + (i / n) * span;
     const under = far(R, th);
     const e = ends(th) * fade;
-    for (const [r, col, al] of [[0, aura.hot, 1], [2.2, aura.hot, 0.95], [4.6, mixc(aura.hot, aura.core, 0.6), 0.9], [7, aura.core, 0.85], [9.5, aura.core, 0.7], [12.5, CLOT, 0.6], [16, aura.edge, 0.34], [20, aura.edge, 0.2]] as [number, RGB, number][]) {
-      const p = x.proj(on(R - r * (0.6 + 0.6 * lip), th));
-      c.glow(p[0], p[1], col, al * e, under);
+    const p = x.proj(on(R, th));
+    for (const [r, col, al] of bands) {
+      const f = 1 - (r * (0.6 + 0.6 * lip)) / R;
+      c.glow(lerp(o0[0], p[0], f), lerp(o0[1], p[1], f), col, al * e, under);
     }
     // It stands up off the floor as a low wall of light.
     const wall = 7 * lip * (0.6 + 0.4 * Math.sin(th * 0.21 + hash(Math.floor(th / 9), 331) * 6));
-    const p = x.proj(on(R, th));
     for (let u = 1; u <= wall; u++) c.glow(p[0], p[1] - u, u < wall * 0.4 ? aura.hot : aura.core, (0.8 - (u / wall) * 0.5) * e, under);
   }
 
