@@ -79,21 +79,23 @@ function trail(a: ChibiPose, b: ChibiPose): { from: number; roll: number; yaw: n
   return { from: best.from, roll: best.roll, yaw: best.yaw };
 }
 
-/** How far into a swing its arc begins, as a share of it: see `smear`. */
+/** A swing's arc leaves out this share of it at its start, and is at most `LONGEST` degrees long: see `smear`. */
 const LATE = 0.22;
+const LONGEST = 156;
 
 /**
  * Adds a smear to a pose's effects, so the hit and follow-through frames show the whole stroke from
  * pose `start` as one great crescent, fading as it goes. `width` is how wide its belly is and
  * `reach` how far out it is thrown, both in lengths of the blade. It begins a little way into the
- * swing (`LATE`), once the sword has come round out of the wind-up: a sweep of about half a turn has
- * no one side to show the viewer and could open the wrong way, so none is that long.
+ * swing, once the sword has come round out of the wind-up: a sweep of about half a turn has no one
+ * side to show the viewer and could open the wrong way, so none is that long.
  */
 const smear = (start: ChibiPose, p: ChibiPose, width: number, reach: number, alpha = 1): ChibiPose => {
   const t = trail(start, p);
-  const from = lerp(t.from, p.weapon, LATE);
-  const roll = lerp(t.roll, p.roll ?? 0, LATE);
-  const yaw = lerp(t.yaw, p.yaw ?? 0, LATE);
+  const late = Math.max(LATE, 1 - LONGEST / Math.abs(p.weapon - t.from));
+  const from = lerp(t.from, p.weapon, late);
+  const roll = lerp(t.roll, p.roll ?? 0, late);
+  const yaw = lerp(t.yaw, p.yaw ?? 0, late);
   return { ...p, fx: { ...p.fx, smear: { from, roll, yaw, width, reach, alpha } } };
 };
 
@@ -283,19 +285,19 @@ const atk1: ChibiPose[] = [
 ];
 
 // atk2: from low on the left, up across the body to high on the right: a rising backhand.
-const A2_COCK = pose(READY, { x: 1, y: 9, lean: 10, twist: 26, head: 0, look: -6, footF: [11, 0, 5.2], handF: [7, 13, -3], weapon: 154, roll: 30, yaw: 0, ...TUCK, handB: [10, 14, 12], rollB: 0, wind: 0.25, lift: 0.1, sway: -0.3, phase: 0.1, face: 'grit', fx: { rune: 0.3 } });
-const A2_SWING = pose(READY, { x: 3, y: 5, lean: 12, twist: 6, head: 2, footF: [13, 0, 5.2], handF: [12, 5, 4], weapon: 68, roll: 30, yaw: 0, ...TUCK, handB: [8, 16, 14], rollB: 10, wind: 0.45, lift: -0.2, phase: 0.25, face: 'shout', fx: { rune: 0.5 } });
-const A2_HIT = pose(READY, { x: 5, y: 1, lean: -2, twist: -22, head: -4, look: 2, footF: [13, 0, 5.4], footB: [-4, 0, 4.6], handF: [-5, -9, 13], weapon: -10, roll: 30, yaw: 0, ...TUCK, wind: 0.75, lift: 0.1, phase: 0.4, face: 'shout', fx: { impact: 0.7, rune: 0.6 } });
-const A2_FOLLOW = pose(A2_HIT, { y: 0.5, lean: -4, twist: -26, head: -5, handF: [-6, -8, 13], weapon: -14, wind: 0.9, lift: 0.25, phase: 0.55, face: 'grit', fx: { rune: 0.4 } });
+const A2_COCK = pose(READY, { x: -3, y: 14, lean: 24, twist: -36, head: -4, look: 18, footF: [13, 0, 5.4], footB: [-13, 0, 5], handF: [-3, 13, -3], weapon: 262, roll: 34, yaw: 16, big: 1.12, ...TUCK, handB: [4, 14, 17], yawB: -30, rollB: 0, wind: 0.15, lift: -0.1, sway: -0.4, phase: 0.1, face: 'grit', fx: { rune: 0.5, dust: 0.4 } });
+const A2_SWING = pose(READY, { x: 8, y: 7, lean: 14, twist: -4, head: 0, look: 4, footF: [21, 0, 5.4], footB: [-12, 0, 4.8], handF: [18, 1, 8], weapon: 36, roll: 34, yaw: 0, big: 1.35, ...TUCK, handB: [4, 14, 15], yawB: -30, wind: 0.6, lift: -0.4, phase: 0.25, face: 'shout', fx: { dust: 0.8, rune: 1 } });
+const A2_HIT = pose(READY, { x: 11, y: -1, lean: -12, twist: 26, head: -8, look: -12, footF: [18, 0, 5.4], footB: [0, 0, 4.6], handF: [-3, -11, 13], weapon: -14, roll: 32, yaw: 0, big: 1.32, ...TUCK, handB: [5, 15, 11], wind: 0.9, lift: -0.3, phase: 0.4, face: 'shout', fx: { impact: 1.2, dust: 0.5, rune: 1 } });
+const A2_FOLLOW = pose(A2_HIT, { y: -1.5, lean: -17, twist: 34, head: -10, look: -16, handF: [-8, -9, 14], weapon: -40, big: 1.18, wind: 0.7, lift: 0, phase: 0.55, face: 'grit', fx: { rune: 0.6 } });
 /** The way down from the high finish: the hand dropped to the right side, the sword tipped out that way, clear of the face. */
-const A2_DOWN = pose(READY, { x: 3, y: 4, lean: 6, twist: -12, head: 0, footF: [12, 0, 5.2], handF: [7, 7, 9.5], weapon: 8, roll: 50, yaw: -8, ...TUCK, handB: [4, 16, 12], yawB: -30, rollB: 10, wind: 0.35, lift: 0.15, phase: 0.85, face: 'stern' });
+const A2_DOWN = pose(READY, { x: 5, y: 4, lean: 4, twist: 4, head: 0, footF: [13, 0, 5.2], handF: [5, 6, 10.5], weapon: -10, roll: 50, yaw: -8, ...TUCK, handB: [4, 16, 12], yawB: -30, rollB: 10, wind: 0.35, lift: 0.2, phase: 0.85, face: 'stern' });
 
 const atk2: ChibiPose[] = [
   A2_COCK,
-  smear(A2_COCK, A2_SWING, 0.7, 1.45),
-  smear(A2_COCK, A2_HIT, 0.6, 1.45),
-  smear(A2_COCK, A2_FOLLOW, 0.5, 1.45, 0.4),
-  pose(A2_FOLLOW, { y: 1.5, lean: -2, twist: -22, handF: [-5, -7, 13], weapon: -22, wind: 0.55, lift: 0.3, phase: 0.7, face: 'stern', fx: { rune: 0.2 } }),
+  smear(A2_COCK, A2_SWING, 0.9, 1.6),
+  smear(A2_COCK, A2_HIT, 0.95, 1.75),
+  smear(A2_COCK, A2_FOLLOW, 0.8, 1.95, 0.45),
+  pose(A2_FOLLOW, { y: 0, lean: -12, twist: 26, look: -10, handF: [-7, -8, 13.5], weapon: -44, big: 1.06, wind: 0.5, lift: 0.15, phase: 0.7, face: 'stern', fx: { rune: 0.3 } }),
   A2_DOWN,
   settle(A2_DOWN, 0.9, { wind: 0.24, lift: 0.05, phase: 1, fx: undefined }),
 ];
