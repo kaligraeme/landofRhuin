@@ -10,17 +10,20 @@
  *                 view), the off fist flung out, a roar rolling off him, an aura burst across a
  *                 rune circle
  *   q charge   8  (1 wind-up) Stalwart Charge: a coiled crouch, an explosive shoulder-first dash
- *                 in bounding strides, the blade low and forward, crimson afterimages trailing
- *                 him (streaks bursting round him toward or away from the viewer), then a
- *                 skidding braced stop with the blade's point scraping sparks off the floor
+ *                 in bounding strides, the blade couched low and driving a long spearhead of light
+ *                 before it, a bow wave parting round him, crimson afterimages trailing him
+ *                 (streaks bursting round him toward or away from the viewer), then a skidding
+ *                 braced stop with the blade's point scraping sparks off the floor
  *   e eclipse 10  (1 wind-up) Eclipse: coiled to his left, then a full turn with the blade held
- *                 out level and a ring of steel growing round him, a slowing shockwave at the end
+ *                 out level and a vast ring of light sweeping round him, the widest of all his
+ *                 arcs, a slowing shockwave at the end
  *   r drain   10  (2 wind-up) Drain: the blade plunged into the ground beside him, a shockwave
  *                 rolling out all round, then wisps and motes of stolen life drawn in from all
  *                 around and up the blade into him as his body glows
  *   ult       16  (2 wind-up) Ruination: a mist of blood, a leap about 40 px high with the blade
- *                 blazing, then four blows as he falls, each sending a shockwave over the ground
- *                 ahead; the blows land on frames 4, 7 and 10 and the ground slam on 13 (they
+ *                 blazing, then four blows as he falls, each a greater crescent than the last and
+ *                 each bursting the ground ahead, the last a slam that throws up a crown of
+ *                 shards; the blows land on frames 4, 7 and 10 and the ground slam on 13 (they
  *                 show from 0.33, 0.66, 0.98 and 1.30 s; the server lands them at 0.4, 0.7, 1.0
  *                 and 1.3 s)
  *
@@ -31,6 +34,7 @@
  */
 import type { RGB, Vec } from '../../paint.js';
 import { afterimages, DUST, DUST_DARK, glowLine, puff } from '../fx.js';
+import { both, quake, turnPoint } from './moves-combo.js';
 import { fromReady, GUARD_STANCE, settle } from './moves-core.js';
 import { add3, at3, type ChibiPose, clamp, type FxContext, lerp, type P2, pose, rad, rotate, SIDE_LOOK, type V3 } from '../rig.js';
 
@@ -39,13 +43,6 @@ const S = GUARD_STANCE;
 // ── Effects of the skills' own ───────────────────────────────────────────────────────────────
 
 type Extra = (x: FxContext) => void;
-
-/** Runs several extra painters in turn. */
-const both =
-  (...fs: Extra[]): Extra =>
-  (x) => {
-    for (const f of fs) f(x);
-  };
 
 /**
  * A roar: arcs of crimson force rolling off his face, `k` from 0 (just let out) to 1 (spread out).
@@ -82,6 +79,7 @@ const roar =
 
 /** The farther of a charge's afterimages. */
 const GHOST_FAR: RGB = [118, 14, 36];
+const GHOST_LAST: RGB = [74, 16, 44];
 
 /**
  * The rush of a charge (strength k). Side on, crimson afterimages of him trail behind (copies of
@@ -95,24 +93,66 @@ const rush =
     const fv = cam.vec([1, 0, 0]);
     if (Math.abs(fv[0]) > 0.4) {
       const dir = fv[0] >= 0 ? 1 : -1;
-      // The far ghost a deep blood red, the near one the aura's crimson: violet stays a faint edge.
+      // The far ghosts a deep blood red, the near one the aura's crimson: violet stays a faint edge.
       const ghosts: [number, RGB, number][] = [
-        [20, GHOST_FAR, 0.4],
-        [10, aura.core, 0.5],
+        [44, GHOST_LAST, 0.35],
+        [28, GHOST_FAR, 0.42],
+        [13, aura.core, 0.5],
       ];
       afterimages(
         c,
         ghosts.map(([off, colour, a]) => ({ dx: -dir * Math.round(off * k), dy: 0, colour, alpha: a * k })),
       );
     } else {
-      for (let i = 0; i < 14; i++) {
-        const th = (i / 14) * Math.PI * 2 + hash(i, 71) * 0.3;
-        const r0 = 21 + hash(i, 72) * 7;
-        const r1 = r0 + (7 + hash(i, 73) * 9) * k;
+      for (let i = 0; i < 18; i++) {
+        const th = (i / 18) * Math.PI * 2 + hash(i, 71) * 0.3;
+        const r0 = 26 + hash(i, 72) * 9;
+        const r1 = r0 + (14 + hash(i, 73) * 22) * k;
         const a: Vec = [C[0] + Math.cos(th) * r0, C[1] + 6 + Math.sin(th) * r0 * 1.15];
         const b: Vec = [C[0] + Math.cos(th) * r1, C[1] + 6 + Math.sin(th) * r1 * 1.15];
         glowLine(x.c, a, b, i % 2 ? aura.core : aura.hot, 0.8 * k, true);
         glowLine(x.c, [a[0] + 1, a[1]], [b[0] + 1, b[1]], aura.edge, 0.35 * k, true);
+      }
+    }
+  };
+
+/**
+ * The bow wave of the charge (strength k): force parting round him from a point `ahead` of the
+ * blade's tip, two long wings of light swept back past his head and his heels, thick at the point
+ * and drawn out to nothing. It lies under the figure, so he runs inside it.
+ */
+const bowWave =
+  (k: number, ahead: number): Extra =>
+  (x) => {
+    const { c, cam, aura } = x;
+    const side = cam.view === 'side';
+    // Along the blade as the light before it runs (fx.ts `pierce`): never shorter on screen than 0.6 of its length.
+    const v = cam.vec(x.dir);
+    const seen = Math.max(0.6, Math.hypot(v[0], v[1]));
+    const w = Math.hypot(v[0], v[1]) / seen;
+    const v1 = v[1] * w + (cam.view === 'back' ? -1 : 1) * (1 - w);
+    const vl = Math.hypot(v[0] * w, v1);
+    const d: Vec = [(v[0] * w) / vl, v1 / vl];
+    const n: Vec = [-d[1], d[0]];
+    const T = x.proj(x.tip);
+    const A: Vec = [T[0] + d[0] * ahead * seen, T[1] + d[1] * ahead * seen];
+    const L = (side ? 236 : 140) * (0.6 + 0.4 * k);
+    const W = side ? 56 : 62;
+    const at = (t: number, o: number, s: number): Vec => {
+      const along = -L * Math.pow(t, 1.5);
+      const off = s * (W * Math.pow(t, 0.62) - o);
+      return [A[0] + d[0] * along + n[0] * off, A[1] + d[1] * along + n[1] * off];
+    };
+    const steps = Math.ceil(L * 1.3);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps;
+        const thick = 9 * Math.sin(Math.PI * Math.pow(t, 0.6)) + 0.6;
+        for (let o = 0; o < thick; o++) {
+          const f = o / thick;
+          const [col, a]: [RGB, number] = f < 0.25 ? [aura.hot, 0.95] : f < 0.6 ? [aura.core, 0.8] : [aura.edge, 0.5];
+          glowLine(c, at(t, o, s), at((i + 1) / steps, o, s), col, a * k * (1 - t * 0.6), true);
+        }
       }
     }
   };
@@ -271,7 +311,7 @@ const cast: ChibiPose[] = [
   fromReady(pose(S, { y: 7, lean: 14, twist: 8, head: 6, ...PLANT, handF: [0, 15, 10], handB: [6, 10, 4], weapon: 252, roll: 8, yaw: -50, face: 'grit', wind: 0.2, fx: { aura: 0.3, circle: 0.3, rune: 0.4 } }), 0.55),
   pose(S, { y: 9, lean: 18, twist: 12, head: 9, ...PLANT, handF: [-2, 16, 10], handB: [5, 11, 4], weapon: -114, roll: 8, yaw: -50, face: 'grit', lift: 0.2, wind: 0.15, fx: { aura: 0.6, circle: 0.55, rune: 0.8 } }),
   // The blade thrown up high, the roar let loose: an aura burst across the circle.
-  pose(ROAR, { y: 2, lean: -6, head: -10, phase: 0.1, fx: { smear: { from: -114, roll: 8, yaw: -50, width: 0.7 }, impact: 1.1, aura: 1, circle: 1, rune: 1, shock: 0.12, shockAt: [0, 0, 0], extra: roar(0) } }),
+  pose(ROAR, { y: 2, lean: -6, head: -10, phase: 0.1, fx: { smear: { from: -114, roll: 8, yaw: -50, width: 0.4, reach: 1.25 }, impact: 1.1, aura: 1, circle: 1, rune: 1, shock: 0.12, shockAt: [0, 0, 0], extra: roar(0) } }),
   pose(ROAR, { y: 3, lean: -9, head: -13, phase: 0.3, lift: 0.95, fx: { aura: 1, circle: 1, rune: 1, shock: 0.45, shockAt: [0, 0, 0], extra: roar(0.5) } }),
   pose(ROAR, { y: 3, lean: -8, head: -11, phase: 0.5, lift: 0.8, fx: { aura: 0.85, circle: 1, rune: 1, shock: 0.8, shockAt: [0, 0, 0], extra: roar(1) } }),
   // Settle back into the guard, the circle fading.
@@ -282,47 +322,53 @@ const cast: ChibiPose[] = [
 
 // ── Charge ───────────────────────────────────────────────────────────────────────────────────
 
-/** The dash: left shoulder first, low, the blade held low and forward in both hands. */
+/** The dash: left shoulder first, low, the blade couched low and driven ahead in both hands. */
 const DASH: ChibiPose = pose(S, {
-  x: 10,
-  y: 4,
-  lean: 36,
-  twist: 32,
-  head: -16,
+  x: 14,
+  y: 5,
+  lean: 44,
+  twist: 34,
+  head: -22,
   look: -6,
-  handF: [12, 17, 10],
-  handB: [7, 13, 2],
-  weapon: 93,
+  handF: [14, 16, 10],
+  handB: [9, 12, 2],
+  weapon: 91,
   roll: -12,
-  yaw: -12,
+  yaw: -6,
+  big: 1.28,
   face: 'shout',
-  wind: 1.1,
-  lift: 0.1,
+  wind: 1.3,
+  lift: 0.15,
 });
 
+/** The great spearhead of light he drives before him: `k` how far spent, `len` how far ahead of the blade's point it runs. */
+const lance = (k: number, len: number, width: number): ChibiPose['fx'] => ({ pierce: { k, len, width, rings: 2 } });
+
 const charge: ChibiPose[] = [
-  // Coiled low, the leading shoulder turned to the foe, the blade low and back.
-  pose(S, { x: -3, y: 11, lean: 24, twist: 30, head: -4, footF: [10, 0, 5.6], footB: [-13, 0, 5.2], handF: [3, 17, 5], weapon: 122, roll: -10, yaw: -40, face: 'grit', wind: 0.3, fx: { aura: 0.6, dust: 0.5, rune: 0.6 } }),
+  // Coiled low, the leading shoulder turned to the foe, the blade drawn right back past his hip.
+  pose(S, { x: -9, y: 13, lean: 28, twist: 44, head: -8, look: -4, footF: [11, 0, 5.6], footB: [-18, 0, 5.2], handF: [-3, 17, 7], weapon: 108, roll: -10, yaw: -34, big: 1.1, face: 'grit', wind: 0.2, lift: 0.2, fx: { aura: 0.6, dust: 0.8, rune: 0.6 } }),
   // Launch: the back leg drives off the ground, the front knee comes through.
-  pose(DASH, { x: 6, y: 5, footF: [14, -7, 5], footB: [-16, 0, 5], phase: 0.1, fx: { aura: 1, dust: 1, speed: 0.8, extra: rush(0.6) } }),
+  pose(DASH, { x: 9, y: 7, footF: [18, -8, 5], footB: [-20, 0, 5], phase: 0.1, fx: { ...lance(0, 74, 46), aura: 1, dust: 1, speed: 1, rune: 1, extra: both(rush(0.6), bowWave(0.6, 74)) } }),
   // The dash: long bounding strides, barely touching the ground.
-  pose(DASH, { y: 0, footF: [25, -4, 5], footB: [-14, -10, 5], phase: 0.3, fx: { aura: 1, speed: 1, extra: rush(1) } }),
-  pose(DASH, { y: 5, footF: [8, 0, 5], footB: [13, -12, 5], phase: 0.5, fx: { aura: 1, speed: 1, dust: 0.7, extra: rush(0.9) } }),
-  pose(DASH, { y: 0, footF: [-15, -10, 5], footB: [24, -4, 5], phase: 0.7, fx: { aura: 0.9, speed: 1, extra: rush(1) } }),
+  pose(DASH, { y: 1, footF: [30, -5, 5], footB: [-19, -12, 5], phase: 0.3, fx: { ...lance(0, 108, 58), aura: 1, speed: 1.4, rune: 1, extra: both(rush(1), bowWave(1, 107)) } }),
+  pose(DASH, { y: 6, footF: [11, 0, 5], footB: [15, -14, 5], phase: 0.5, fx: { ...lance(0.12, 108, 60), aura: 1, speed: 1.4, dust: 0.8, rune: 1, extra: both(rush(0.9), bowWave(1, 107)) } }),
+  pose(DASH, { y: 1, footF: [-18, -12, 5], footB: [29, -5, 5], phase: 0.7, fx: { ...lance(0.32, 106, 58), aura: 0.9, speed: 1.4, rune: 1, extra: both(rush(1), bowWave(0.8, 105)) } }),
   // The braced stop: the lead leg thrust out straight, heel dug in, the other folded under him,
-  // the body thrown back and the blade's point dragged scraping along the floor.
-  pose(S, { x: 12, y: 12, lean: -6, twist: 10, head: -2, look: -4, footF: [28, 0, 6], footB: [4, 0, 5.6], handF: [2, 14, 11], handB: [9, 9, 4], weapon: -122, roll: 0, yaw: -28, face: 'grit', wind: 0, lift: 0.4, sway: 0.4, phase: 0.85, fx: { aura: 0.6, dust: 1, speed: 0.3, extra: skid(1) } }),
+  // the body thrown back and the blade's point dragged scraping along the floor; the last of the
+  // light flies on ahead.
+  pose(S, { x: 14, y: 13, lean: -12, twist: 14, head: -2, look: -4, footF: [32, 0, 6], footB: [4, 0, 5.6], handF: [1, 14, 12], handB: [9, 9, 4], weapon: -120, roll: 0, yaw: -28, big: 1.12, face: 'grit', wind: -0.3, lift: 0.6, sway: 0.4, phase: 0.85, fx: { pierce: { k: 0.7, len: 90, width: 46, rings: 2, from: [102, 36, 0], dir: [1, 0, 0] }, aura: 0.6, dust: 1, speed: 0.5, extra: skid(1) } }),
   pose(S, { x: 9, y: 8, lean: 6, twist: 4, head: 1, footF: [20, 0, 6], footB: [-4, 0, 5.6], handF: [8, 12, 10], weapon: 56, roll: 26, face: 'stern', wind: 0.15, phase: 1, fx: { aura: 0.25, dust: 0.5, extra: skid(0.4) } }),
   settle(pose(S, { x: 3, y: 5, lean: 12, handF: [8, 11, 9], weapon: 52 }), 0.85, { grip: -8, phase: 1.1 }),
 ];
 
 // ── Eclipse ──────────────────────────────────────────────────────────────────────────────────
 
-/** Where the turn starts (the wind-up's turn) and how far round each spin frame is. */
+/** Where the turn starts (the wind-up's turn), which way the blade points then, and how far round each spin frame is. */
 const SPIN_FROM = -40;
-const SPIN_TURNS = [40, 85, 130, 175, 220, 265, 310, 350];
+const SPIN_BLADE = SPIN_FROM - 62;
+const SPIN_TURNS = [52, 92, 130, 178, 226, 268, 310, 350];
 
-/** Eclipse: frame i of the turn, the blade level out to his right, the ring growing behind it. */
+/** Eclipse: frame i of the turn, the blade level out to his right, the ring behind it running back to where it set off and at last nearly right round him. */
 function spin(i: number): ChibiPose {
   const turn = SPIN_TURNS[i - 1] as number;
   const to = turn + 90;
@@ -345,13 +391,13 @@ function spin(i: number): ChibiPose {
     flare: 1,
     phase: i / 8,
     big: 1.35,
-    fx: { ring: { from: Math.max(SPIN_FROM + 90, to - 320), to, height: 34, radius: 190, band: 0.56 }, rune: 1, aura: 0.45 },
+    fx: { ring: { from: Math.max(SPIN_BLADE, to - 320), to, height: 34, radius: 181, band: 0.56 }, rune: 1, aura: 0.45 },
   });
 }
 
 const eclipse: ChibiPose[] = [
   // Wind-up: coiled to his left, the blade drawn level across in front of him.
-  pose(S, { y: 8, lean: 10, twist: -24, turn: SPIN_FROM, head: 3, look: 14, footF: [9, 0, 6.5], footB: [-9, 0, 6], handF: [9, 12, -2], handB: [6, 12, -6], weapon: 90, roll: 0, yaw: -62, face: 'grit', wind: 0.3, sway: -0.4, fx: { rune: 0.7, aura: 0.35 } }),
+  pose(S, { y: 8, lean: 10, twist: -24, turn: SPIN_FROM, head: 3, look: 14, footF: [9, 0, 6.5], footB: [-9, 0, 6], handF: [9, 12, -2], handB: [6, 12, -6], weapon: 90, roll: 0, yaw: SPIN_BLADE - SPIN_FROM, face: 'grit', wind: 0.3, sway: -0.4, fx: { rune: 0.7, aura: 0.35 } }),
   spin(1),
   spin(2),
   spin(3),
@@ -360,7 +406,7 @@ const eclipse: ChibiPose[] = [
   spin(6),
   spin(7),
   // The ring closes; the slowing field rolls out over the floor.
-  pose(spin(8), { fx: { ring: { from: SPIN_TURNS[7]! + 90 - 330, to: SPIN_TURNS[7]! + 90, height: 34, radius: 190, band: 0.56, alpha: 0.7 }, rune: 0.8, aura: 0.4, shock: 0.2, shockAt: [0, 0, 0] } }),
+  pose(spin(8), { fx: { ring: { from: SPIN_TURNS[7]! + 90 - 330, to: SPIN_TURNS[7]! + 90, height: 34, radius: 181, band: 0.56, alpha: 0.7 }, rune: 0.8, aura: 0.4, shock: 0.2, shockAt: [0, 0, 0] } }),
   settle(pose(S, { y: 6, lean: 10, twist: 4, turn: 360, handF: [8, 11, 8], weapon: 70, roll: 10, flare: 0.4, wind: 0.3 }), 0.75, { turn: 360, grip: -7, flare: 0.4, wind: 0.3, fx: { shock: 0.6, shockAt: [0, 0, 0], aura: 0.15 } }),
 ];
 
@@ -429,39 +475,45 @@ const AIR = (y: number, phase: number, turn: number): ChibiPose =>
   });
 
 /** Where each blow strikes the ground ahead of him (hero space, so it turns with him). */
-const AIM: V3 = [70, 0, -12];
+const AIM: V3 = [84, 0, -12];
+/** Where the last blow bursts the floor. */
+const SLAM: V3 = [104, 0, 0];
 
-/** A blow lands: the blade has cut down from high over his right shoulder to low in front. */
-const strike = (y: number, phase: number, turn: number): ChibiPose =>
+/** A blow lands: the blade has cut down from high over his right shoulder to low in front, a great crescent behind it; `size` swells it, blow by blow. */
+const strike = (y: number, phase: number, turn: number, size: number): ChibiPose =>
   pose(AIR(y, phase, turn), {
-    lean: 30,
-    twist: 16,
-    head: 6,
-    handF: [15, 10, 3],
-    weapon: 124,
-    roll: 28,
-    footF: [11, y - 7, 5],
-    footB: [-9, y - 5, 5],
-    wind: 0.7,
-    fx: { smear: { from: -48, roll: 36, yaw: -20, width: 0.42 }, impact: 1.1, shock: 0.04, shockAt: AIM, rune: 1, aura: 1, blood: 0.4, extra: flames(1, phase * 10) },
+    lean: 40,
+    twist: 24,
+    head: 2,
+    handF: [17, 11, 2],
+    weapon: 126,
+    roll: 46,
+    // Turned to his right the cut is steered a little left, so that every view sees the arc's face.
+    yaw: turn > 0 ? -6 : 0,
+    footF: [15, y - 5, 5],
+    footB: [-14, y - 6, 5],
+    wind: 1,
+    big: size,
+    fx: { smear: { from: -56, roll: turn > 0 ? 24 : 36, yaw: turn > 0 ? -20 : -10, width: 0.7 }, impact: 1.6, rune: 1, aura: 1, blood: 0.4, extra: both(quake(0.04, AIM, 64, 26), flames(1, phase * 10)) },
   });
 
 /**
  * Swinging back up after a blow (k 0) to cocked high over his right shoulder (k 1). Just after a
- * blow, the blow's shockwave spreads on the ground ahead.
+ * blow (`struck`, the way he was turned as it landed), its shockwave spreads on the ground ahead.
  */
-const recock = (y: number, phase: number, turn: number, k: number, after = false): ChibiPose =>
+const recock = (y: number, phase: number, turn: number, k: number, struck?: number): ChibiPose =>
   pose(AIR(y, phase, turn), {
-    lean: lerp(12, -8, k),
-    twist: lerp(4, -16, k),
+    lean: lerp(12, -16, k),
+    twist: lerp(4, -30, k),
     head: lerp(2, -4, k),
     // The fist swings out wide round the side of his head on its way up, so it never crosses his face.
     handF: [lerp(6, -9, k), lerp(1, -8, k), lerp(10, 14, k) + 3 * Math.sin(Math.PI * k)],
     // Cocked tip up behind his shoulder (not hanging down his back: the pommel would then point at his face).
-    weapon: lerp(-10, -48, k),
+    weapon: lerp(-10, -58, k),
+    big: lerp(1.2, 1.1, k),
     roll: lerp(28, 36, k),
     yaw: lerp(0, -20, k),
-    fx: { rune: 1, aura: 1, blood: 0.35, extra: flames(1, phase * 10), ...(after ? { shock: 0.42, shockAt: AIM } : {}) },
+    fx: { rune: 1, aura: 1, blood: 0.35, extra: struck === undefined ? flames(1, phase * 10) : both(quake(0.42, turnPoint(AIM, struck - turn), 64, 26), flames(1, phase * 10)) },
   });
 
 const ruination: ChibiPose[] = [
@@ -473,21 +525,21 @@ const ruination: ChibiPose[] = [
   // The top of the leap, the first blow cocked; then four blows as he falls, turning to rain
   // them over the ground ahead.
   recock(-40, 0.2, 0, 1),
-  strike(-38, 0.3, 0),
-  recock(-35, 0.4, -12, 0.35, true),
+  strike(-38, 0.3, 0, 1.2),
+  recock(-35, 0.4, -12, 0.35, 0),
   recock(-31, 0.5, -20, 1),
-  strike(-27, 0.6, -20),
-  recock(-23, 0.7, 4, 0.35, true),
+  strike(-27, 0.6, -20, 1.26),
+  recock(-23, 0.7, 4, 0.35, -20),
   recock(-18, 0.8, 18, 1),
-  strike(-14, 0.9, 18),
+  strike(-14, 0.9, 18, 1.32),
   // Falling, the blade swung up over his head for the last blow.
-  pose(recock(-9, 1, 6, 0.4, true), { roll: 10 }),
-  pose(recock(-4, 1.1, 0, 1), { handF: [-10, -8, 14], weapon: -60, roll: 20, lean: -10, footF: [9, -9, 5], footB: [-6, -6, 5] }),
-  // The slam: the blade crashes into the ground, a shockwave.
-  pose(S, { x: 7, y: 11, lean: 34, twist: 4, head: 8, footF: [15, 0, 6], footB: [-12, 0, 5.6], handF: [17, 13, 6], weapon: 128, roll: 8, face: 'shout', wind: 0.8, lift: -0.2, phase: 1.2, fx: { smear: { from: -60, roll: 20, yaw: -20, width: 0.6 }, impact: 1.6, shock: 0.1, dust: 1, rune: 1, aura: 0.9, blood: 0.3 } }),
-  pose(S, { x: 7, y: 10, lean: 33, twist: 4, head: 7, footF: [15, 0, 6], footB: [-12, 0, 5.6], handF: [17, 14, 6], weapon: 132, roll: 8, face: 'grit', wind: 0.4, phase: 1.3, fx: { shock: 0.5, dust: 0.7, rune: 0.7, aura: 0.5 } }),
+  pose(recock(-9, 1, 6, 0.4, 18), { roll: 10, big: 1.25 }),
+  pose(recock(-6, 1.1, 0, 1), { handF: [-12, -8, 15], weapon: -72, roll: 20, lean: -20, footF: [12, -13, 5], footB: [-9, -10, 5], big: 1.3 }),
+  // The slam: the blade crashes into the ground, the widest arc of all, and the floor bursts.
+  pose(S, { x: 11, y: 14, lean: 42, twist: 8, head: 0, footF: [21, 0, 6.4], footB: [-17, 0, 5.8], handF: [18, 14, 5], weapon: 120, roll: 40, yaw: -6, big: 1.4, face: 'shout', wind: 1.2, lift: -0.2, phase: 1.2, fx: { smear: { from: -76, roll: 36, yaw: -10, width: 0.85 }, impact: 2.4, dust: 1, rune: 1, aura: 1, blood: 0.3, extra: quake(0.04, SLAM, 108, 62) } }),
+  pose(S, { x: 11, y: 13, lean: 40, twist: 8, head: 1, footF: [21, 0, 6.4], footB: [-17, 0, 5.8], handF: [18, 15, 5], weapon: 124, roll: 36, yaw: -6, big: 1.22, face: 'grit', wind: 0.6, lift: 0.3, phase: 1.3, fx: { dust: 0.8, rune: 0.8, aura: 0.6, extra: quake(0.4, SLAM, 108, 62) } }),
   // Rising out of the slam toward the battle stance as the shockwave spreads.
-  settle(pose(S, { x: 6, y: 9, lean: 28, twist: 2, head: 5, footF: [15, 0, 6], footB: [-12, 0, 5.6], handF: [15, 14, 7], weapon: 130, roll: 8 }), 0.45, { grip: -4, face: 'grit', wind: 0.25, phase: 1.4, fx: { shock: 0.85, dust: 0.3, rune: 0.4 } }),
+  settle(pose(S, { x: 8, y: 10, lean: 32, twist: 4, head: 4, footF: [18, 0, 6], footB: [-14, 0, 5.6], handF: [15, 14, 7], weapon: 126, roll: 8, big: 1.1 }), 0.45, { grip: -4, face: 'grit', wind: 0.3, lift: 0.2, phase: 1.4, fx: { dust: 0.4, rune: 0.4, extra: quake(0.8, SLAM, 108, 62) } }),
 ];
 
 /** The skill clips' poses, by clip: each weapon skill's clip is named after its hotbar slot. */
