@@ -43,8 +43,8 @@ import { gleamed, lengthened, skillDef, WEAPONS, type FormDef, type SkillDef } f
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, findPath, lineOfSight, moveCircle, segmentClear } from '../../shared/map.js';
-import { AGGRO, heatOf } from '../sim/aggro.js';
-import { basicChain, chainStep, committedTo, cooldownReady, dodge, enemiesIn, extraReach, flareOf, formOf, getStatus, hasteMult, isGleaming, isMonsterImmune, isStunned, missChance, secondUse, skillBlocker, skillShape, speedOf, struckBy, takenBy, useSkill } from '../sim/combat.js';
+import { AGGRO, heatOf, surgeOf } from '../sim/aggro.js';
+import { basicChain, chainStep, committedTo, cooldownReady, dealtBy, dodge, enemiesIn, extraReach, flareOf, formOf, getStatus, hasteMult, isGleaming, isMonsterImmune, isStunned, missChance, secondUse, skillBlocker, skillShape, speedOf, struckBy, takenBy, useSkill } from '../sim/combat.js';
 import type { Instance } from '../sim/instance.js';
 import type { Monster, Player, Telegraph } from '../sim/types.js';
 
@@ -816,6 +816,15 @@ function opensIn(ctx: Ctx, blow: SkillDef, m: Monster): number {
 const OPENS_SOON = 2.5;
 const LONGEST_HOLD = 3;
 
+/** Whether one blow of this potency would turn a foe that is on the tank on the bot: the harder it strikes at once, the more of its aggro it draws. */
+function wouldTurn(ctx: Ctx, m: Monster, potency: number): boolean {
+  const { inst, p, tank } = ctx;
+  if (!tank || m.targetId !== tank.id) return false;
+  const damage = (potency / 100) * p.power * dealtBy(p) * takenBy(m);
+  const drawn = (m.enmity.get(p.id) ?? 0) + (m.touched.has(p.id) ? 0 : AGGRO.firstContact) + damage * p.enmityMult * surgeOf(heatOf(inst, m, p) + damage);
+  return drawn > (m.enmity.get(tank.id) ?? 0) * AGGRO.tankStick;
+}
+
 /** Whether to keep a killing blow a moment: more of the foes it would strike are about to come open than are open now. */
 function awaitsOpening(ctx: Ctx, blow: SkillDef, hits: Monster[], lands: number): boolean {
   const { inst, mem } = ctx;
@@ -902,7 +911,8 @@ function allOutValue(ctx: Ctx): number {
   if (!target || !inBasicReach(ctx, target) || hpFrac(p) < 0.5) return 0;
   const near = ctx.enemies.filter((m) => dist(p, m) - m.radius <= 6);
   if (near.reduce((n, m) => n + m.hp, 0) < WORTH_ALL) return 0;
-  if (tank && (target.targetId !== tank.id || onMe(ctx).length || threatOn(inst, p, target) > 0.6)) return 0;
+  // (At the start of a fight everyone is as close to pulling as anyone: the tank needs a few blows in first.)
+  if (tank && (target.targetId !== tank.id || (target.enmity.get(tank.id) ?? 0) < FIRM_HOLD || onMe(ctx).length || threatOn(inst, p, target) > 0.6)) return 0;
   for (const t of inst.telegraphs.values()) {
     if (t.minor || t.style === 'ally' || !noticed(ctx, t) || t.end - inst.now > 3) continue;
     if (t.style === 'spread' || t.style === 'stack' || shapeHits(t.shape, p, p.radius + 0.4)) return 0;
@@ -1031,7 +1041,6 @@ function fullestAim(ctx: Ctx, skill: SkillDef, worth: (m: Monster) => number = (
   let bestScore = -1;
   for (const m of ctx.enemies) {
     const struck = strikes(ctx, skill, m);
-    if (!struck.length) continue;
     const score = struck.reduce((n, o) => n + worth(o), 0) + (target && struck.includes(target) ? 0.5 : 0);
     if (score > bestScore) {
       best = { x: m.x, y: m.y };
@@ -1132,6 +1141,8 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   let aim: Vec = target ? { x: target.x, y: target.y } : { x: p.x + Math.cos(p.facing), y: p.y + Math.sin(p.facing) };
   let value = 0;
   let interrupts = false;
+  /** It would turn a foe the tank holds on the bot. */
+  let turns = false;
   // A tank goes in where it takes hold of the most foes, unless there is a spell to break off. With one
   // loose and still out of reach, it keeps the skill for the next few steps rather than leap off elsewhere.
   if (p.role === 'tank' && target && !ctx.spell && isGapCloser(skill)) {
@@ -1228,6 +1239,11 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
     if (skill.again) value += secondUse(inst, p, skill) ? 100 : dmgPotency * hits.length;
     // Damage dealers ease off a monster they are about to pull off the tank.
     if (p.role !== 'tank' && ctx.tank && hits.some((m) => threatOn(inst, p, m) > (committedTo(ctx.tank!) ? 0.55 : 0.8))) value *= 0.15;
+    // A Duelist's killing blow can do it all at once, from far below that.
+    if (p.role === 'melee') {
+      const lands = inst.now + skill.windup * hasteMult(p);
+      turns = hits.some((m) => wouldTurn(ctx, m, dmgPotency * (skill.opening && openUntil(ctx, skill, m) > lands ? skill.opening.times : 1) + flareOf(p)));
+    }
     // A tank's great blows take hold of what is loose.
     if (p.role === 'tank' && (skill.aggro ?? 1) >= 2) value += hits.filter((m) => isLoose(ctx, m)).length * 200;
     // But rooted for a wind-up it cannot fetch the others: what turns them at once comes first.
@@ -1367,6 +1383,7 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         break;
     }
   }
+  if (turns && !interrupts) return null;
   // Gap closers: worth more when the target is far away.
   if ((d.kind === 'dash' || d.kind === 'leap') && target) {
     const gap = dist(p, target) - target.radius;

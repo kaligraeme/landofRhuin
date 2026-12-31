@@ -421,7 +421,7 @@ const spBasic = combo('spear', 220, [
 ]);
 const spSkills: WeaponDef['skills'] = [
   def({
-    id: 'piercingThrust', name: 'Piercing Thrust', glyph: '⇑', hue: 225, slot: 'special', cooldown: 8, delivery: thrust(8, 1.8), opening: { times: 2, own: { kind: 'winding' } }, description: 'Run your lance through every foe in a line 8 tiles long: potency 400, and double on an open foe: one that is stunned, in the air, staggered or winding up a heavy attack or a spell (its cast bar shows).', effects: [dmg(400)],
+    id: 'piercingThrust', name: 'Piercing Thrust', glyph: '⇑', hue: 225, slot: 'special', cooldown: 8, delivery: { kind: 'thrust', length: 8, width: 1.8, sight: true }, opening: { times: 2, own: { kind: 'winding' } }, description: 'Run your lance through every foe in sight in a line 8 tiles long: potency 400, and double on an open foe: one that is stunned, in the air, staggered or winding up a heavy attack or a spell (its cast bar shows).', effects: [dmg(400)],
     gleam: { plate: 'POWER', text: 'Potency 500 instead of 400, and still double on an open foe.', effects: [dmg(500)] },
   }),
   def({

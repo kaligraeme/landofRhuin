@@ -57,8 +57,9 @@ describe('openings', () => {
     const skill = SKILLS.piercingThrust!;
     expect(openFoes(skill, plain, [near, far, beyond])).toEqual([near]);
     expect(openFoes(skill, long, [near, far, beyond])).toEqual([near, far]);
-    // Only the lengthened thrust minds walls.
-    expect(openFoes(skill, plain, [near], () => false)).toEqual([near]);
+    // A thrust stops at walls, however long; a blast on the ground does not.
+    expect(openFoes(skill, plain, [near], () => false)).toEqual([]);
+    expect(openFoes(SKILLS.infernoBurst!, plain, [at(5.9)], () => false)).toHaveLength(1);
     expect(openFoes(skill, long, [near, far], (f) => f === far)).toEqual([far]);
     // It is the weapon that grows, not a blast on the ground.
     expect(openFoes(SKILLS.infernoBurst!, long, [at(5.9), at(6.1)])).toHaveLength(1);
