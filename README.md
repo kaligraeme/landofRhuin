@@ -476,8 +476,6 @@ you when they face down the screen and away from you when they face up it, in ev
 
 ![Every hero toward you, side on and away, through every clip](docs/screenshots/hero-facings.webp)
 
-(The Tanks' and the Duelists' right-click, Q, E and R clips have been painted anew since this was made.)
-
 ![Every hero in their battle stance](docs/screenshots/hero-appearances.jpg)
 
 ### Animation
@@ -754,7 +752,7 @@ sharp crimson eyes and a confident smirk, a short, messy burgundy bob with an up
 crown that springs as she moves, held back by a small clip shaped like crossed blades, a fitted
 black coat with a high collar, crimson cuffs and swallowtails lined in crimson, a wine-black vest, a
 crimson sash and black boots to the knee. She fights with two curved sabres of dark steel with a
-crimson edge that blazes as she strikes; her cuts leave crimson arcs, her gales violet-blue
+crimson edge that blazes with every strike; the cuts leave crimson arcs, the gales violet-blue
 wind (`heroes/chibi/blademaster/`):
 
 | Clip | Frames | The Blademaster |
@@ -782,7 +780,7 @@ black coat with a high collar and coat-tails to the calves, lined in ember orang
 it streams, a short scarlet hooded cape with the hood down, a crimson shirt under a dark leather
 strap, a blackened-iron pauldron and gauntlet on his sword arm, and armoured boots. His single-edged
 longsword is dark steel whose edge glows with heat from orange to white-hot. His fire is orange with
-a gold edge and a white-hot heart, his blasts ringed in pale violet shock, his torch flaring in gold rays
+a gold edge and a white-hot heart, the blasts ringed in pale violet shock, the torch flaring in gold rays
 (`heroes/chibi/flameWarden/`, his fire in `fire.ts`):
 
 | Clip | Frames | The Flame Warden |

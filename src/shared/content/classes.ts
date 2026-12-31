@@ -429,7 +429,7 @@ const spSkills: WeaponDef['skills'] = [
     gleam: { plate: 'SHIELD', text: 'The haft comes round to guard you: a barrier of 12% of your max HP.', effects: [{ kind: 'barrier', pct: 0.12, to: 'self' }] },
   }),
   def({
-    id: 'vaultStrike', name: 'Vault Strike', glyph: '⤒', hue: 205, slot: 'e', cooldown: 9, iframes: 0.4, delivery: { kind: 'leap', range: 7, radius: 2.5 }, description: 'Vault over the crowd, up to 7 tiles to your aim, where nothing can touch you, and strike as you land: potency 180 to every foe within 2.5 tiles. A way in, and a way out.', effects: [dmg(180)],
+    id: 'vaultStrike', name: 'Vault Strike', glyph: '⤒', hue: 205, slot: 'e', cooldown: 9, iframes: 0.4, delivery: { kind: 'leap', range: 7, radius: 2.5 }, description: 'Vault over the crowd, up to 7 tiles to your aim, untouchable on the way, and strike as you land: potency 180 to every foe within 2.5 tiles. A way in, and a way out.', effects: [dmg(180)],
     gleam: { plate: 'STUN', text: 'Stuns the foes where you land for 1.5s, and builds a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({
@@ -449,7 +449,7 @@ const mgBasic = combo('twin_blades', 0, [
 ]);
 const mgSkills: WeaponDef['skills'] = [
   def({
-    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'special', cooldown: 8, windup: 0.4, delivery: thrust(5, 3), opening: { times: 2, own: { kind: 'below', hp: 0.5 } }, description: 'Raise both blades and bring them down in a cross, 5 tiles ahead: potency 450, and double on an open foe: one that is stunned, in the air, staggered or below half its health. Builds a boss’s stagger. Moving while you wind up cancels it.', effects: [dmg(450), { kind: 'stagger', amount: 25 }],
+    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'special', cooldown: 8, windup: 0.4, delivery: thrust(5, 3), opening: { times: 2, own: { kind: 'below', hp: 0.5 } }, description: 'Raise both blades and bring them down in a cross on every foe in a broad line 5 tiles long: potency 450, and double on an open foe: one that is stunned, in the air, staggered or below half its health. Builds a boss’s stagger. Moving while you wind up cancels it.', effects: [dmg(450), { kind: 'stagger', amount: 25 }],
     gleam: { plate: 'SWIFT', text: 'It strikes at once, with no wind-up, and with potency 550 instead of 450. Still double on an open foe.', instant: true, effects: [dmg(550)] },
   }),
   def({
