@@ -229,7 +229,7 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
     // While her weapon gleams, the plates of the slots that say so (lit, or dim on cooldown).
     const lit: Set<string> = (w.lit = new Set());
     const spent: string[] = (w.spent = []);
-    // Frames with the turquoise ring on the right-click slot, and her blows that found a foe open.
+    // Frames with the turquoise ring on the right-click slot, and the blows of this hero that found a foe open.
     const open = (w.open = { ring: 0, blows: 0 });
     const look = (): void => {
       if (document.querySelector('.hotbar .slot[data-skill="infernoBurst"].open')) open.ring++;
