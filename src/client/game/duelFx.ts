@@ -72,13 +72,14 @@ export function duelSeen(skill: string, sinceAct: number, strike: Strike, far: n
   if (look === 'vault') return Math.max(0, VAULT_SECS - sinceAct);
   const d = SKILLS[skill]?.delivery;
   if (d?.kind === 'dash') return look ? passing(far / d.distance) : 0;
+  if (look === 'inferno') return Math.max(INDRAWN, strike());
   return look ? strike(BLOWS[look]) : 0;
 }
 /** Seconds until a dash is seen to come this share of its way: the inverse of `eased`. */
 function passing(share: number): number {
   let secs = 0;
   while (secs < 0.2 && eased(secs) < Math.min(0.94, share)) secs += 0.005;
-  return secs;
+  return Math.min(0.2, secs);
 }
 
 /** How long a skill puts a status on its user (seconds), with its Gleam or without: the longer. */
@@ -282,11 +283,47 @@ function drawOpened(g: G, f: Fx, age: number): void {
 
 // ── Fire ─────────────────────────────────────────────────────────────────────────────────────
 
+/** Smooth noise (0 to 1) over the plane, that comes round again every `tall` up it. */
+function noise(x: number, y: number, tall: number, seed: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const ease = (t: number): number => t * t * (3 - 2 * t);
+  const u = ease(x - xi);
+  const v = ease(y - yi);
+  const at = (i: number, j: number): number => roll(seed, xi + i, 100 + ((((yi + j) % tall) + tall) % tall));
+  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+}
+/** The colours fire goes through as it gets hotter: how hot, red, green, blue, and how thick. */
+const HEATS = [
+  [0, 60, 12, 8, 0],
+  [0.05, 122, 18, 8, 0.7],
+  [0.2, 206, 44, 10, 0.92],
+  [0.42, 255, 112, 24, 1],
+  [0.66, 255, 184, 58, 1],
+  [0.9, 255, 240, 176, 1],
+] as const;
+/** Puts the colour of so much heat at pixel `i`: in bands with soft edges, as flames are drawn. */
+function heatTo(data: Uint8ClampedArray, i: number, heat: number): void {
+  if (heat <= 0) return;
+  let n = 0;
+  while (n < HEATS.length - 1 && heat >= (HEATS[n + 1] as (typeof HEATS)[number])[0]) n++;
+  const low = HEATS[n] as (typeof HEATS)[number];
+  const high = HEATS[Math.min(HEATS.length - 1, n + 1)] as (typeof HEATS)[number];
+  // Each band goes over into the next in the last third of its width.
+  const t = high === low ? 0 : clamp(((heat - low[0]) / (high[0] - low[0]) - 0.66) / 0.34, 0, 1);
+  data[i] = low[1] + (high[1] - low[1]) * t;
+  data[i + 1] = low[2] + (high[2] - low[2]) * t;
+  data[i + 2] = low[3] + (high[3] - low[3]) * t;
+  data[i + 3] = 255 * (low[4] + (high[4] - low[4]) * t);
+}
+
 /** A small flame's frames, painted once: how many, how many a second, and how big each is (pixels). */
-const FLAMES = 8;
-const FLAME_FPS = 13;
-const FW = 18;
-const FH = 28;
+const FLAMES = 12;
+const FLAME_FPS = 16;
+const FW = 30;
+const FH = 44;
+/** Where a flame stands in its frame: this far up from the bottom edge. */
+const FOOT = 5;
 let flames: HTMLCanvasElement | null = null;
 function flameSheet(): HTMLCanvasElement {
   if (flames) return flames;
@@ -294,32 +331,70 @@ function flameSheet(): HTMLCanvasElement {
   flames.width = FW * FLAMES;
   flames.height = FH;
   const g = flames.getContext('2d') as G;
-  for (let i = 0; i < FLAMES; i++) {
-    const t = (i / FLAMES) * TAU;
-    g.save();
-    g.beginPath();
-    g.rect(i * FW, 0, FW, FH);
-    g.clip();
-    g.translate(i * FW + FW / 2, FH - 6);
-    const lick = 0.86 + 0.14 * Math.sin(t);
-    const sway = 2.6 * Math.sin(t + 0.8);
-    for (const [color, w, h] of [['rgba(196, 34, 8, 0.85)', 6.6, 20], ['#ff6a18', 5.4, 16.5], ['#ffa92e', 3.8, 11.5], ['#ffec9c', 2.1, 6.4]] as const) {
-      g.fillStyle = color;
-      tongue(g, 0, 0, w, h * lick, sway * (h / 20));
+  const img = g.createImageData(flames.width, FH);
+  for (let n = 0; n < FLAMES; n++) {
+    const t = n / FLAMES;
+    for (let y = 0; y < FH; y++) {
+      // 0 at its foot, 1 at the top of the frame.
+      const v = (FH - FOOT - y - 0.5) / (FH - FOOT);
+      for (let x = 0; x < FW; x++) {
+        const u = ((x + 0.5) / FW - 0.5) * 2;
+        const sway = 0.26 * v * Math.sin(TAU * (t - v * 0.9));
+        // Licks climb it: the noise runs up it once round for every time through the frames.
+        const lick = noise(u * 2.1 + 7, v * 3.4 - t * 4, 4, 3) * 0.62 + noise(u * 4.4 + 3, v * 6.8 - t * 8, 8, 4) * 0.38;
+        const half = v < 0 ? 0.62 * Math.sqrt(Math.max(0, 1 - (v * -7.5) ** 2)) : 0.62 + 0.14 * Math.sin(Math.min(1, v * 4) * Math.PI) - 0.5 * v;
+        const body = half <= 0 ? -1 : 1 - Math.abs(u - sway) / half;
+        heatTo(img.data, (y * flames.width + n * FW + x) * 4, body * 0.95 + (lick - 0.62) * (0.35 + 1.5 * Math.max(0, v)) - 0.52 * Math.max(0, v) + 0.12);
+      }
     }
-    // A lick of it that has come away.
-    const up = (i / FLAMES + 0.35) % 1;
-    g.fillStyle = '#ff8a24';
-    g.fillRect(-3 + 6 * Math.sin(t * 2 + 1) * 0.5, -13 - up * 8, 2, 2);
-    g.restore();
   }
+  g.putImageData(img, 0, 0);
   return flames;
 }
+
+/** A ball of fire going up, painted once: so many frames of its life, each this many pixels across. */
+const BALLS = 12;
+const BALL = 176;
+const balls: HTMLCanvasElement[] = [];
+/** It bursts white-hot, rolls outward in billows, and burns out from the middle. */
+function fireball(n: number): HTMLCanvasElement {
+  const done = balls[n];
+  if (done) return done;
+  const c = document.createElement('canvas');
+  c.width = c.height = BALL;
+  const g = c.getContext('2d') as G;
+  const img = g.createImageData(BALL, BALL);
+  const k = n / (BALLS - 1);
+  const grown = 0.62 + 0.38 * out(k * 1.6, 2);
+  for (let y = 0; y < BALL; y++) {
+    for (let x = 0; x < BALL; x++) {
+      const u = ((x + 0.5) / BALL - 0.5) * 2;
+      const v = ((y + 0.5) / BALL - 0.5) * 2;
+      const r = Math.hypot(u, v);
+      if (r >= 1) continue;
+      // Billows, each pushed about by broader ones, and carried out as it grows.
+      const px = (u / grown) * 3.2 + 20;
+      const py = (v / grown) * 3.2 + 20;
+      const bend = noise(px * 0.6, py * 0.6 + k * 1.2, 97, 5) - 0.5;
+      const fold = 1 - Math.abs(noise(px + bend * 2.6, py - bend * 2.6 - k, 97, 6) * 2 - 1);
+      const fine = noise(px * 2.3 - bend * 3, py * 2.3 - k * 2, 97, 7);
+      const texture = fold * 0.6 + fine * 0.4;
+      // White-hot at first; the middle cools before the rim, which is thinner.
+      const heat = 1.1 - 0.93 * k + (texture - 0.55) * (0.75 + 0.75 * k) - 0.42 * (1 - k) * r ** 2 - 0.32 * k * (1 - r) - 0.5 * clamp((r - 0.93) / 0.07, 0, 1) - 0.42 * Math.max(0, k - 0.72);
+      heatTo(img.data, (y * BALL + x) * 4, heat);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  balls[n] = c;
+  return c;
+}
+
 /** A small flame standing at (x, y), `tall` tiles high. `n` tells one from another. */
 export function drawFlame(g: G, x: number, y: number, tall: number, now: number, n: number, alpha = 1, turn = 0): void {
   if (tall < 0.05 || alpha <= 0.01) return;
   const frame = Math.floor(now * FLAME_FPS + n * 3.7) % FLAMES;
-  const h = (tall * FH) / 20;
+  // The flame itself fills about three quarters of its frame.
+  const h = tall * 1.32;
   const w = (h * FW) / FH;
   const was = g.globalAlpha;
   g.globalAlpha = was * alpha;
@@ -327,9 +402,9 @@ export function drawFlame(g: G, x: number, y: number, tall: number, now: number,
     g.save();
     g.translate(x, y);
     g.rotate(turn);
-    g.drawImage(flameSheet(), frame * FW, 0, FW, FH, -w / 2, -h * (22 / FH), w, h);
+    g.drawImage(flameSheet(), frame * FW, 0, FW, FH, -w / 2, -h * (1 - FOOT / FH), w, h);
     g.restore();
-  } else g.drawImage(flameSheet(), frame * FW, 0, FW, FH, x - w / 2, y - h * (22 / FH), w, h);
+  } else g.drawImage(flameSheet(), frame * FW, 0, FW, FH, x - w / 2, y - h * (1 - FOOT / FH), w, h);
   g.globalAlpha = was;
 }
 
@@ -338,13 +413,15 @@ const EMBER = '255, 122, 36';
 const HOT = '255, 238, 176';
 const CHAR = '20, 8, 6';
 
-/** Where flames stand on a burning body: across it (-1 to 1) and up it (0 at the feet, 1 at the top of the head), the ones behind first. Freshly lit (`ablaze`), there are more. */
-export function burnSpots(seed: number, ablaze: boolean): { across: number; up: number; size: number }[] {
-  const n = ablaze ? 7 : 4;
+/** How many flames a burning body this tall has: more freshly lit (`ablaze`), and more on a big one, not bigger ones. */
+export const burnCount = (tall: number, ablaze: boolean): number => Math.round((ablaze ? 7 : 4) * clamp(tall / 2.4, 1, 1.7));
+/** Where `n` flames stand on a burning body: across it (-1 to 1) and up it (0 at the feet, 1 at the top of the head), the ones behind first. */
+export function burnSpots(seed: number, n: number): { across: number; up: number; size: number }[] {
   return Array.from({ length: n }, (_, i) => {
-    // To either side in turn, and up the body as they go.
-    const up = 0.1 + (0.66 * (((i * 3) % n) + 0.5 * roll(seed, i, 2))) / n;
-    return { across: (i % 2 ? 1 : -1) * (0.3 + 0.6 * roll(seed, i, 1)) * (1 - 0.45 * up), up, size: 0.75 + 0.4 * roll(seed, i, 3) };
+    // Spread evenly up the body and, out of step with that, to either side of its middle.
+    const up = 0.08 + (0.66 * (i + 0.6 * roll(seed, i, 2))) / n;
+    const out = (i * 0.618 + roll(seed, 0, 1)) % 1;
+    return { across: (i % 2 ? 1 : -1) * (0.22 + 0.74 * out) * (1 - 0.4 * up), up, size: 0.75 + 0.4 * roll(seed, i, 3) };
   }).sort((a, b) => b.up - a.up);
 }
 
@@ -352,9 +429,9 @@ export function burnSpots(seed: number, ablaze: boolean): { across: number; up: 
 export function drawBurning(g: G, at: (across: number, up: number) => Point, wide: number, tall: number, now: number, seed: number, ablaze: boolean, strength: number): void {
   const mid = at(0, tall * 0.42);
   stamp(g, EMBER, mid.x, mid.y, wide * 1.7, tall * 0.62, (ablaze ? 0.46 : 0.26) * strength);
-  const size = clamp(tall * 0.3, 0.42, 1.5) * (ablaze ? 1.3 : 0.92);
+  const size = clamp(tall * 0.3, 0.42, 1) * (ablaze ? 1.06 : 0.8);
   let i = 0;
-  for (const s of burnSpots(seed, ablaze)) {
+  for (const s of burnSpots(seed, burnCount(tall, ablaze))) {
     const p = at(s.across * wide, s.up * tall);
     drawFlame(g, p.x, p.y, size * s.size * (0.9 + 0.1 * Math.sin(now * 7 + i)), now, seed + i, strength);
     i++;
@@ -454,21 +531,26 @@ function drawStreak(g: G, f: Fx, age: number, now: number, layer: Layer): void {
     for (let i = 0; i <= 6; i++) {
       const v = alight((i / 6) * L);
       bed.addColorStop(i / 6, `rgba(${CHAR}, ${0.6 * Math.min(1, v * 1.6)})`);
-      coal.addColorStop(i / 6, `rgba(${EMBER}, ${0.72 * v})`);
+      coal.addColorStop(i / 6, `rgba(228, 82, 18, ${0.62 * v})`);
     }
     // Charred to exactly its edges, ragged, and glowing inside them.
     const rag = (inset: number): void => {
       g.beginPath();
-      const n = 22;
-      for (let i = 0; i <= n; i++) g.lineTo((head * i) / n, -(lane - inset * roll(f.seed, i, 1)) * Math.min(1, 0.45 + (i / n) * 3));
-      for (let i = n; i >= 0; i--) g.lineTo((head * i) / n, (lane - inset * roll(f.seed, i, 2)) * Math.min(1, 0.45 + (i / n) * 3));
+      const n = Math.max(8, Math.round(head * 6));
+      for (const side of [-1, 1]) {
+        for (let q = 0; q <= n; q++) {
+          const i = side < 0 ? q : n - q;
+          const x = (head * i) / n;
+          g.lineTo(x, side * (lane - inset * noise(x * 2.6 + side * 9, 0.5, 97, f.seed)) * Math.min(1, 0.45 + (i / n) * 3));
+        }
+      }
       g.closePath();
       g.fill();
     };
     g.fillStyle = bed;
-    rag(0.12);
+    rag(0.16);
     g.fillStyle = coal;
-    rag(0.5);
+    rag(0.8);
     // Its heart: one line of light, down the middle, as the hero went.
     const hot = clamp(1 - age / 0.28, 0, 1);
     if (hot > 0) {
@@ -498,7 +580,7 @@ function drawStreak(g: G, f: Fx, age: number, now: number, layer: Layer): void {
 }
 
 /** An Inferno Burst: the fire on the foes it strikes is sucked in to its middle, then it goes up in a ball of fire exactly as wide as it strikes, a pale violet ring round it. */
-function infernoUnder(g: G, f: Fx, age: number): void {
+function infernoUnder(g: G, f: Fx, age: number, now: number): void {
   const lead = f.lead ?? 0;
   const since = age - lead;
   const r = f.r;
@@ -507,7 +589,7 @@ function infernoUnder(g: G, f: Fx, age: number): void {
     const k = clamp(age / lead, 0, 1);
     stamp(g, CHAR, 0, 0, r * 0.95, r * 0.95, 0.5 * k);
     stamp(g, EMBER, 0, 0, r * 0.35 * (1 + k), r * 0.35 * (1 + k), 0.9 * k);
-    indrawn(g, f, k, marks, false);
+    indrawn(g, f, k, marks, false, now);
     return;
   }
   const life = f.life - lead;
@@ -515,33 +597,25 @@ function infernoUnder(g: G, f: Fx, age: number): void {
   const open = marks.some((m) => m.open);
   const R = r * out(since / 0.11, 2.6);
   stamp(g, CHAR, 0, 0, r * 1.05, r * 1.05, 0.75 * clamp((1 - k) * 2.2, 0, 1));
-  // The ball: white-hot in the middle, dark red at its ragged edge, drawn on the ground so that it hides nobody.
-  const burn = clamp(1 - (since - 0.1) / (life * 0.62), 0, 1);
-  if (burn > 0) {
-    const ball = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(0.1, R));
-    ball.addColorStop(0, `rgba(255, 250, 220, ${burn})`);
-    ball.addColorStop(0.25 * burn + 0.08, `rgba(255, 222, 116, ${0.96 * burn})`);
-    ball.addColorStop(0.62, `rgba(255, 122, 26, ${0.94 * burn})`);
-    ball.addColorStop(0.9, `rgba(206, 44, 10, ${0.92 * burn})`);
-    ball.addColorStop(1, `rgba(120, 16, 8, ${0.8 * burn})`);
-    g.fillStyle = ball;
-    g.beginPath();
-    const n = 96;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU;
-      const d = R * (0.965 + 0.035 * Math.sin(a * 13 + f.seed + since * 9) * Math.sin(a * 5 - since * 7));
-      g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
-    }
-    g.fill();
-    // Billows rolling out in it.
-    for (let i = 0; i < 15; i++) {
-      const a = ((i + roll(f.seed, i, 1)) / 15) * TAU;
-      const d = R * (0.28 + 0.5 * roll(f.seed, i, 2)) * (0.7 + 0.5 * k);
-      const s = r * (0.2 + 0.14 * roll(f.seed, i, 3));
-      stamp(g, i % 3 ? '255, 170, 50' : '150, 26, 8', Math.cos(a) * d, Math.sin(a) * d, s, s, 0.65 * burn);
-    }
-  }
+  // The ball: drawn on the ground, so that it hides nobody for longer than its flash.
+  ball(g, f, since, life, R, 1);
   ring(g, r, since, open);
+}
+
+/** The ball of fire itself, `since` seconds after it went up, `R` tiles round: exactly as far as it strikes once it has grown. */
+function ball(g: G, f: Fx, since: number, life: number, R: number, alpha: number): void {
+  const at = clamp(since / (life * 0.86), 0, 1) * (BALLS - 1);
+  const n = Math.floor(at);
+  const was = g.globalAlpha;
+  g.save();
+  g.rotate((f.seed % 7) * 0.9);
+  // From each frame it goes over softly into the next.
+  for (const [i, a] of [[n, 1], [Math.min(BALLS - 1, n + 1), at - n]] as const) {
+    if (a <= 0) continue;
+    g.globalAlpha = was * alpha * a * clamp((1 - since / life) * 4, 0, 1);
+    g.drawImage(fireball(i), -R, -R, R * 2, R * 2);
+  }
+  g.restore();
 }
 
 /** The violet ring round an Inferno Burst: it runs out to exactly its edge, and stays there a moment to be seen. */
@@ -561,51 +635,47 @@ function ring(g: G, r: number, since: number, open: boolean): void {
 }
 
 /** Fire torn off the foes and drawn in, `k` (0 to 1) of the way: a great deal of it from those that were open, with their turquoise in it. */
-function indrawn(g: G, f: Fx, k: number, marks: readonly { x: number; y: number; open: boolean }[], over: boolean): void {
-  g.lineCap = 'round';
-  const pull = k ** 1.7;
-  const strand = (x: number, y: number, bend: number, wide: number, color: string): void => {
-    const h = 1 - pull * 0.94;
-    const t = Math.min(1, 1.12 - pull * 0.75);
-    g.strokeStyle = color;
-    g.lineWidth = wide;
+function indrawn(g: G, f: Fx, k: number, marks: readonly { x: number; y: number; open: boolean }[], over: boolean, now: number): void {
+  if (!over) {
+    // Out of the air all round it too, from the edge of what it will strike.
+    g.lineWidth = 0.05;
+    g.strokeStyle = `rgba(255, 150, 60, ${0.7 * Math.sin(Math.PI * Math.min(1, k * 1.1))})`;
     g.beginPath();
-    g.moveTo(x * t, y * t);
-    g.quadraticCurveTo(((h + t) / 2) * x - y * bend, ((h + t) / 2) * y + x * bend, x * h, y * h);
+    for (let i = 0; i < 22; i++) {
+      const a = ((i + 0.6 * roll(f.seed, i, 7)) / 22) * TAU;
+      const d = f.r * (1 - 0.85 * clamp(k * 1.3 - 0.3 * roll(f.seed, i, 8), 0, 1) ** 1.6);
+      g.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+      g.lineTo(Math.cos(a) * (d - 0.45), Math.sin(a) * (d - 0.45));
+    }
     g.stroke();
-  };
+    return;
+  }
   for (const [j, m] of marks.entries()) {
-    const n = m.open ? 5 : 2;
+    const n = m.open ? 7 : 3;
     for (let i = 0; i < n; i++) {
-      const y = m.y - 0.5 - 0.25 * i;
-      const x = m.x + (roll(f.seed, j, i) - 0.5) * 0.8;
-      strand(x, y, 0.22 * (i % 2 ? 1 : -1), 0.24 - 0.02 * i, `rgba(${EMBER}, ${0.9 * (over ? 0.8 : 1)})`);
-      strand(x, y, 0.22 * (i % 2 ? 1 : -1), 0.09, i === 1 && m.open ? `rgba(${OPEN}, 0.95)` : `rgba(${HOT}, 0.95)`);
+      // Each goes a little after the one before, in a bend, its tail behind it.
+      const t = clamp(k * 1.5 - (0.5 * i) / n, 0, 1) ** 1.6;
+      const x = m.x + (roll(f.seed, j, i) - 0.5) * 0.9;
+      const y = m.y - 0.25 - 1.1 * roll(f.seed, j, i + 9);
+      const bend = 0.35 * (i % 2 ? 1 : -1) * Math.sin(Math.PI * t);
+      const px = x * (1 - t) - y * bend;
+      const py = y * (1 - t) + x * bend;
+      const turn = t < 0.04 ? 0 : Math.atan2(y, x) + Math.PI / 2 + bend;
+      if (m.open && i % 3 === 1) stamp(g, OPEN, px, py, 0.4, 0.4, 0.8 * (1 - t));
+      drawFlame(g, px, py, (m.open ? 1.05 : 0.8) * (1 - 0.45 * t), now, f.seed + j * 5 + i, 0.95, turn);
     }
   }
-  if (over) return;
-  // And out of the air all round, from the edge of what it will strike.
-  for (let i = 0; i < 16; i++) {
-    const a = ((i + 0.5 * roll(f.seed, i, 7)) / 16) * TAU;
-    strand(Math.cos(a) * f.r, Math.sin(a) * f.r, 0.18, 0.06, `rgba(255, 150, 60, ${0.75 * Math.sin(Math.PI * Math.min(1, k * 1.1))})`);
-  }
-  g.lineCap = 'butt';
 }
 
 function infernoOver(g: G, f: Fx, age: number, now: number): void {
   const lead = f.lead ?? 0;
   const since = age - lead;
-  if (since < 0) return indrawn(g, f, clamp(age / lead, 0, 1), f.marks ?? [], true);
+  if (since < 0) return indrawn(g, f, clamp(age / lead, 0, 1), f.marks ?? [], true, now);
   const life = f.life - lead;
   const k = since / life;
   const { r } = f;
-  // The flash of it, over everyone, but only for a moment.
-  if (since < 0.16) {
-    const was = g.globalCompositeOperation;
-    g.globalCompositeOperation = 'lighter';
-    stamp(g, '255, 170, 70', 0, 0, r * 1.02, r * 1.02, 0.6 * (1 - since / 0.16));
-    g.globalCompositeOperation = was;
-  }
+  // It goes up over everyone, but only for a moment: then they stand in it.
+  if (since < 0.22) ball(g, f, since, life, r * out(since / 0.11, 2.6), 0.6 * (1 - since / 0.22));
   // Flames leap up round its near edge, and wherever a foe that was open stands.
   const alive = clamp((1 - k) * 1.7, 0, 1);
   const n = Math.round(6 + r * 3);
@@ -836,7 +906,9 @@ function drawSpear(g: G, f: Fx, age: number, layer: Layer): void {
       const at = L * (0.06 + 0.9 * roll(f.seed, i, 1));
       if (at > foot + 0.3) continue;
       const side = (roll(f.seed, i, 2) - 0.5) * 1.1 * W + (roll(f.seed, i, 2) - 0.5) * gone;
-      const len = 0.2 + 0.5 * roll(f.seed, i, 3);
+      // None flies out past where it struck.
+      const len = Math.min(L - at - gone, 0.2 + 0.5 * roll(f.seed, i, 3));
+      if (len < 0.1) continue;
       g.fillStyle = i % 2 ? `rgba(${LILAC}, ${1 - gone})` : `rgba(255, 255, 255, ${1 - gone})`;
       g.beginPath();
       g.moveTo(at + len + gone, side);
@@ -1046,7 +1118,7 @@ function drawGale(g: G, f: Fx, age: number, layer: Layer): void {
     }
     g.stroke();
   }
-  const n = 11;
+  const n = 15;
   for (let i = 0; i < n; i++) {
     // Each sets off a little after the last, runs in along a spiral and thins out near the middle.
     const late = 0.14 * roll(f.seed, i, 1);
@@ -1057,14 +1129,14 @@ function drawGale(g: G, f: Fx, age: number, layer: Layer): void {
     const a0 = ((i + 0.6 * roll(f.seed, i, 2)) / n) * TAU;
     const turn = 2.5 + 0.7 * roll(f.seed, i, 3);
     const head = out(t, 1.7);
-    const tail = Math.max(0, head - 0.42 * (1 - t * 0.5));
+    const tail = Math.max(0, head - 0.62 * (1 - t * 0.5));
     const at = (s: number): Point => {
       const d = r * (0.985 - 0.78 * s);
       return { x: Math.cos(a0 + turn * s ** 1.15) * d, y: Math.sin(a0 + turn * s ** 1.15) * d };
     };
     const fade = Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.6 * (over ? 0.55 : 1);
-    for (const [wide, color, set] of [[0.5, `rgba(120, 124, 146, ${0.42 * fade})`, 0.05], [0.3, `rgba(${WIND}, ${0.88 * fade})`, 0], [0.09, `rgba(${CRIMSON}, ${0.9 * fade})`, -0.13]] as const) {
-      const steps = 14;
+    for (const [wide, color, set] of [[0.42, `rgba(120, 124, 146, ${0.4 * fade})`, 0.05], [0.2, `rgba(${WIND}, ${0.72 * fade})`, 0], [0.06, `rgba(${CRIMSON}, ${0.85 * fade})`, -0.1]] as const) {
+      const steps = 18;
       const back: Point[] = [];
       g.fillStyle = color;
       g.beginPath();
@@ -1117,8 +1189,8 @@ function drawLunge(g: G, f: Fx, age: number, layer: Layer): void {
   else g.globalAlpha *= 0.6;
   for (const side of [-1, 1]) {
     const a = { x: tail, y: side * lane * 0.5 };
-    // The bow of a curve is half as far out as the point it bends to: that takes it to the lane's edge.
-    const mid = { x: (tail + head) / 2, y: side * lane * 1.72 };
+    // The bow of a curve is half as far out as the point it bends to: that takes the edge of it to the lane's.
+    const mid = { x: (tail + head) / 2, y: side * lane * 1.38 };
     const b = { x: head, y: -side * lane * 0.42 };
     for (const [wide, color] of [[0.5, `rgba(${BLOOD}, ${0.85 * fade})`], [0.32, `rgba(${CRIMSON}, ${fade})`], [0.11, `rgba(255, 226, 228, ${fade})`]] as const) {
       g.fillStyle = color;
@@ -1269,7 +1341,7 @@ export function drawKindled(g: G, line: Held, now: number, seed: number, strengt
   const long = Math.hypot(vx, vy);
   stamp(g, EMBER, mid.x, mid.y, 0.5 + long * 0.5, 0.5 + long * 0.5, 0.55 * strength);
   // Seen end on there is less of it to burn.
-  const n = Math.max(4, Math.min(8, Math.round(3 + long * 4)));
+  const n = Math.max(5, Math.min(12, Math.round(4 + long * 6)));
   for (let i = 0; i < n; i++) {
     const k = 0.3 + (0.74 * i) / (n - 1);
     const p = at(k);
@@ -1289,8 +1361,8 @@ export function drawKindled(g: G, line: Held, now: number, seed: number, strengt
 
 /** Shared Embers: a few sparks at the weapon of a friend whose blows now set foes on fire too. */
 export function drawShared(g: G, line: Held, now: number, seed: number, strength: number): void {
-  stamp(g, EMBER, line.tip.x, line.tip.y, 0.34, 0.34, 0.6 * strength);
-  sparks(g, line, now, seed, 5, strength);
+  stamp(g, EMBER, line.tip.x, line.tip.y, 0.42, 0.42, 0.7 * strength);
+  sparks(g, line, now, seed, 9, strength);
 }
 
 /** Sparks coming off a weapon toward its tip, going up. */
@@ -1298,7 +1370,7 @@ function sparks(g: G, line: Held, now: number, seed: number, n: number, strength
   for (let i = 0; i < n; i++) {
     const k = (now * (0.9 + 0.4 * roll(seed, i, 1)) + roll(seed, i, 2)) % 1;
     const at = 0.45 + 0.6 * roll(seed, i, 3);
-    const s = 0.05 + 0.045 * (1 - k);
+    const s = 0.055 + 0.055 * (1 - k);
     g.fillStyle = i % 3 ? `rgba(${EMBER}, ${strength * (1 - k)})` : `rgba(${HOT}, ${strength * (1 - k)})`;
     g.fillRect(line.butt.x + (line.tip.x - line.butt.x) * at + 0.14 * Math.sin(now * 4 + i * 2) * k - s / 2, line.butt.y + (line.tip.y - line.butt.y) * at - k * 0.75 - s / 2, s, s);
   }
@@ -1333,7 +1405,7 @@ export function drawDuelFx(g: G, f: Fx, at: Point, age: number, now: number, lay
       paint = () => drawStreak(g, f, age, now, layer);
       break;
     case 'inferno':
-      paint = layer === 'under' ? () => infernoUnder(g, f, age) : () => infernoOver(g, f, age, now);
+      paint = layer === 'under' ? () => infernoUnder(g, f, age, now) : () => infernoOver(g, f, age, now);
       break;
     case 'tempo':
       under = false;
