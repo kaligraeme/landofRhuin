@@ -258,8 +258,9 @@ export class Hud {
       ),
       this.target,
       h('div', { style: 'right:16px;top:16px;width:270px;display:flex;flex-direction:column;gap:10px' }, h('div', { class: 'hud-panel duty-panel', style: 'position:static;width:auto' }, this.dutyName, this.dutyMeta, this.dutyObj), h('div', { class: 'hud-panel minimap', style: 'position:static;width:auto' }, this.mini)),
-      h('div', { class: 'hotbar-wrap' }, this.errorEl, this.aggroAlert, this.castBar, this.formBar, meBars, hotbar),
       h('div', { class: 'hud-panel log interactive' }, this.logLines, this.chatInput),
+      // Over the log: in a narrow window the longest warnings by the hotbar reach across it.
+      h('div', { class: 'hotbar-wrap' }, this.errorEl, this.aggroAlert, this.castBar, this.formBar, meBars, hotbar),
       this.banner,
       this.countdown,
       this.ko,

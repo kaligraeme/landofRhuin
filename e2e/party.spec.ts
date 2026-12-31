@@ -387,6 +387,26 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
   if (open.blows) expect(open.ring).toBeGreaterThan(0);
   test.info().annotations.push({ type: 'open', description: `${open.blows} blows found a foe open; the ring showed for ${open.ring} frames.` });
   test.info().annotations.push({ type: 'gleam', description: `Used with a Gleam: ${g.spent.join(', ')}.` });
+
+  // In a narrower window the log lies beside the bars over the hotbar and the warning that you have
+  // aggro, and under the longest of the warnings, which reaches across it. (A copy of the warning,
+  // so it stays up whatever the monsters do.)
+  for (const [w, h] of [[1100, 700], [1000, 700], [900, 640], [800, 640]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    const at = await page.evaluate(() => {
+      const wrap = document.querySelector('.hotbar-wrap')!;
+      const log = document.querySelector('.log')!;
+      const warning = document.createElement('div');
+      warning.className = 'aggro-alert show have';
+      warning.textContent = 'You have aggro! 2 are coming for you — get to the tank';
+      wrap.prepend(warning);
+      const left = warning.getBoundingClientRect().left;
+      warning.remove();
+      return { left, log: log.getBoundingClientRect().right, under: !!(log.compareDocumentPosition(wrap) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    expect(at.log, `the log beside the warning at ${w}px`).toBeLessThanOrEqual(at.left);
+    expect(at.under, 'the log under the warnings').toBe(true);
+  }
   expect(errors).toEqual([]);
   await page.context().close();
 });
