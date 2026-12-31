@@ -1036,7 +1036,7 @@ function incoming(ctx: Ctx, seconds: number): number {
  * them if it can.
  */
 function fullestAim(ctx: Ctx, skill: SkillDef, worth: (m: Monster) => number = () => 1): Vec {
-  const { inst, p, target } = ctx;
+  const { p, target } = ctx;
   let best: Vec = p.aim;
   let bestScore = -1;
   for (const m of ctx.enemies) {

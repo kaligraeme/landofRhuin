@@ -105,21 +105,34 @@ const INDRAWN = 0.14;
 /** Seconds a cut of the combo under Twin Tempo takes to fade: it is still there as the next lands, and gone before the one after. */
 export const TEMPO_FADE = 0.7;
 
+/** The least (tiles) that is seen of a thrust straight into a wall. */
+const STUB = 1;
 /**
- * A swing or a thrust under Wyrm's Reach, as far as it is to be seen: what the lance gains it gains
- * only by sight, so past its own length a thrust ends at the wall it meets. (A sweep is cut off at the
- * walls as it is drawn: Fx.walled.)
+ * A swing or a thrust as far as it is to be seen, where it strikes only by sight: a thrust ends at the
+ * wall it meets, once that is across all of its lane. So does every Piercing Thrust; one of the combo
+ * only in what it gains by Wyrm's Reach, for within the lance's own length it strikes whatever is
+ * there. (A lengthened sweep is cut off at the walls as it is drawn: Fx.walled.)
  */
 export function reached(ev: Extract<GameEvent, { e: 'fx' }>, world: World): { ev: Extract<GameEvent, { e: 'fx' }>; walled: boolean } {
   const e = ev.k === 'arc' || ev.k === 'thrust' ? world.ents.get(ev.s ?? -1) : undefined;
-  if (!e || statusLeft(e.snap, 'wyrmsReach', 0) < 0) return { ev, walled: false };
-  if (ev.k === 'arc') return { ev, walled: true };
+  if (!e) return { ev, walled: false };
+  const long = statusLeft(e.snap, 'wyrmsReach', 0) >= 0;
+  if (ev.k === 'arc') return { ev, walled: long };
+  const act = world.acts.get(e.id);
+  const skill = duelLook(ev, act, performance.now() / 1000) ? SKILLS[act?.s ?? '']?.delivery : undefined;
+  const bySight = skill?.kind === 'thrust' && !!skill.sight;
+  if (!long && !bySight) return { ev, walled: false };
   const from = { x: ev.x ?? e.x, y: ev.y ?? e.y };
   const far = ev.r ?? 0;
-  const d = ev.d ?? 0;
   let r = 0;
-  while (r < far && isWalkable(world.map, Math.floor(from.x + Math.cos(d) * r), Math.floor(from.y + Math.sin(d) * r))) r += 0.1;
-  return { ev: { ...ev, r: clamp(r, far - (STATUSES.wyrmsReach?.reach ?? 0), far) }, walled: false };
+  // Down the middle of its lane, and to either corner of its end: past the edge of a pillar it goes on.
+  for (const side of [0, -1, 1]) {
+    const d = (ev.d ?? 0) + Math.atan2((side * (ev.a ?? 0)) / 2, far);
+    let at = 0;
+    while (at < far && isWalkable(world.map, Math.floor(from.x + Math.cos(d) * at), Math.floor(from.y + Math.sin(d) * at))) at += 0.1;
+    r = Math.max(r, at);
+  }
+  return { ev: { ...ev, r: clamp(r, bySight ? Math.min(STUB, far) : far - (STATUSES.wyrmsReach?.reach ?? 0), far) }, walled: false };
 }
 
 /**
@@ -746,7 +759,7 @@ function infernoOver(g: G, f: Fx, age: number, now: number): void {
 
 // ── The Dragoon ──────────────────────────────────────────────────────────────────────────────
 
-/** The violet his lance burns with, as "r, g, b", and its paler and darker shades. */
+/** The violet the Dragoon's lance burns with, as "r, g, b", and its paler and darker shades. */
 const VIOLET = '150, 104, 255';
 const LILAC = '214, 196, 255';
 const DUSK = '44, 22, 92';
@@ -970,7 +983,7 @@ function drawSpear(g: G, f: Fx, age: number, layer: Layer): void {
 const vaulting: Flight = { kind: 'vault', at: 0, secs: VAULT_SECS, high: VAULT_HIGH };
 const arc: FlightPose = { z: 0, tilt: 0, stretch: 1 };
 
-/** A Vault Strike: the wind of his flight behind him, and where he lands a ring of dust exactly `f.r` out. (The effect stands where he took off.) */
+/** A Vault Strike: the wind of the flight behind the Dragoon, and where they land a ring of dust exactly `f.r` out. (The effect stands where they took off.) */
 function drawVault(g: G, f: Fx, age: number, layer: Layer): void {
   const T = f.lead ?? VAULT_SECS;
   const dx = f.x2 - f.x;
@@ -978,7 +991,7 @@ function drawVault(g: G, f: Fx, age: number, layer: Layer): void {
   const stone = f.stone ?? '#6d6475';
   if (layer === 'under') drawDust(g, 0, 0.1, 1.1, age, 0.4, f.seed);
   if (layer === 'over' && age < T + 0.16) {
-    // Three lines drawn through the air after him.
+    // Three lines drawn through the air after them.
     const head = Math.min(age, T);
     g.lineCap = 'round';
     for (const [i, side] of [-0.28, 0.02, 0.3].entries()) {
