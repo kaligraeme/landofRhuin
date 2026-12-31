@@ -617,6 +617,22 @@ select {
   height: 34px;
 }
 
+/* A Duelist's right click, across both columns: it has an opening to explain. */
+.skill-row.opening {
+  grid-column: 1 / -1;
+}
+
+.open-note {
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.open-note b {
+  color: var(--open);
+}
+
 /* A five-hit combo, hit by hit, across both columns of the skill list. */
 .combo-row {
   grid-column: 1 / -1;
@@ -1056,6 +1072,7 @@ select {
   margin: 2px 0 6px;
 }
 
+.tooltip .tt-open,
 .tooltip .tt-gleam {
   margin-top: 6px;
   padding-top: 6px;
@@ -1064,6 +1081,16 @@ select {
 
 .tooltip .tt-gleam b {
   color: #fff;
+}
+
+.tooltip .tt-open b,
+.tooltip .tt-again {
+  color: var(--open);
+}
+
+.tooltip .tt-again {
+  font-weight: 600;
+  color: #ffc2d4;
 }
 
 /* ── In-dungeon HUD ───────────────────────────────────────────────────────────────────── */
@@ -1786,6 +1813,79 @@ select {
   }
 }
 
+/*
+ * A foe within reach is open to this skill (a Duelist's right click): a ring in the turquoise of the
+ * one at its feet, steady. It keeps inside the rim, clear of the Gleam's white frame round the slot,
+ * and under the shade of a cooldown, which uncovers it as the skill comes back.
+ */
+.open-ring {
+  display: none;
+  position: absolute;
+  inset: 1px;
+  border: 3px solid var(--open);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px rgba(3, 20, 22, 0.75),
+    inset 0 0 6px 1px var(--open);
+  pointer-events: none;
+}
+
+.slot.open .open-ring {
+  display: block;
+}
+
+/* A skill that can be used a second time: lit, a 2 in its corner, its edge running down with the time left. */
+.again-edge,
+.again-mark {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
+.again-edge {
+  --left: 1;
+  inset: 0;
+  padding: 3px;
+  border-radius: 7px;
+  background: conic-gradient(#ffa3c0 calc(var(--left) * 360deg), rgba(10, 13, 24, 0.8) 0deg);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.again-mark {
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 800;
+  text-align: center;
+  /* Over the line of the Gleam. */
+  z-index: 1;
+  color: #3a0716;
+  background: #ffc2d4;
+  box-shadow: 0 0 0 1.5px rgba(10, 13, 24, 0.9);
+}
+
+.slot.again .again-edge,
+.slot.again .again-mark {
+  display: block;
+}
+
+.slot.again img {
+  filter: brightness(1.25);
+}
+
+/* Above the line of the Gleam. */
+.slot.gleam .open-ring,
+.slot.gleam .again-edge {
+  bottom: 7px;
+}
+
 .slot.queued {
   box-shadow: 0 0 0 2px #8fd1ff;
 }
@@ -2026,6 +2126,8 @@ select {
 @media (max-width: 1123px) {
   .log {
     bottom: 112px;
+    /* Beside the bar that counts a skill's seconds down over the hotbar, not over it. */
+    width: clamp(180px, calc(50vw - 176px), 300px);
   }
 }
 

@@ -10,6 +10,7 @@ import type { World } from '../src/client/game/world.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import type { Monster, Player } from '../src/server/sim/types.js';
 import { SNAPSHOT_EVERY, TICK_DT } from '../src/shared/constants.js';
+import { ROLE_ORDER, WEAPONS } from '../src/shared/content/classes.js';
 import { T_FLOOR } from '../src/shared/map.js';
 import type { ClientMsg, ServerMsg } from '../src/shared/protocol.js';
 
@@ -102,20 +103,21 @@ export interface Session {
   now(): number;
   /** Plays on for so many seconds; `each` runs after every frame. */
   run(seconds: number, each?: () => void): void;
-  key(k: string): void;
+  /** Presses a key; `held`: it was down already, and the keyboard repeats it. */
+  key(k: string, held?: boolean): void;
   rightMouse(): void;
   /** Points the mouse this far from the hero, for the next frame to see. */
   aim(dx: number, dy: number): void;
 }
 
-/** You as a tank with this weapon on a wide open floor among still foes. */
+/** You as the hero with this weapon on a wide open floor among still foes. */
 export async function session(weapon: string, foes: { x: number; y?: number; hp?: number }[], { fps = 60, drawn = false } = {}): Promise<Session> {
   const { Game } = await import('../src/client/game/game.js');
   const { heroSprite } = await import('../src/client/art/sprites.js');
   const { heroArtId } = await import('../src/client/art/heroArt.js');
   const { CHIBI_CLIPS, CHIBI_HEROES } = await import('../src/client/art/heroes/chibi/index.js');
   listeners.clear();
-  const seats: Seat[] = (['tank', 'mage', 'ranger', 'melee'] as const).map((role, i) => ({ ownerId: `h-${i}`, name: role, role, weapon: { tank: weapon, mage: 'staff', ranger: 'bow', melee: 'spear' }[role] }));
+  const seats: Seat[] = ROLE_ORDER.map((role, i) => ({ ownerId: `h-${i}`, name: role, role, weapon: WEAPONS[weapon]?.role === role ? weapon : { tank: 'tank_greatsword', mage: 'staff', ranger: 'bow', melee: 'spear' }[role] }));
   const inst = new Instance('client', seats, { seed: 7, countdown: 0 });
   inst.tick();
   const { map } = inst;
@@ -123,9 +125,9 @@ export async function session(weapon: string, foes: { x: number; y?: number; hp?
   for (let y = Math.floor(c.y) - 14; y <= c.y + 14; y++) for (let x = Math.floor(c.x) - 26; x <= c.x + 26; x++) if (x > 0 && y > 0 && x < map.w - 1 && y < map.h - 1) map.tiles[y * map.w + x] = T_FLOOR;
   inst.monsters.clear();
   inst.rooms.length = 0;
-  const me = inst.players[0] as Player;
+  const me = inst.players.find((p) => p.weapon === weapon) as Player;
   Object.assign(me, c);
-  inst.players.slice(1).forEach((o, i) => Object.assign(o, { x: c.x - 11, y: c.y - 2 + i * 2 }));
+  inst.players.filter((p) => p !== me).forEach((o, i) => Object.assign(o, { x: c.x - 11, y: c.y - 2 + i * 2 }));
   const placed = foes.map((f) => {
     const m = inst.spawnMob('brute', c.x + f.x, c.y + (f.y ?? 0), 0, 0);
     Object.assign(m, { hp: f.hp ?? 1e9, maxHp: f.hp ?? 1e9, speed: 0 });
@@ -144,7 +146,7 @@ export async function session(weapon: string, foes: { x: number; y?: number; hp?
     get game() { return game; },
     now: () => clock,
     run: (seconds, each) => { for (const end = clock + seconds; clock < end - 1e-9; ) { step(); each?.(); } },
-    key: (key) => fire('window:keydown', { key }),
+    key: (key, held = false) => fire('window:keydown', { key, repeat: held }),
     rightMouse: () => fire('canvas:mousedown', { button: 2, clientX: game.mouse.x, clientY: game.mouse.y }),
     aim: (dx, dy) => {
       fire('canvas:mousemove', { clientX: 640 + dx * game.zoom, clientY: 360 + dy * game.zoom });

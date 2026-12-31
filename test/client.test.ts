@@ -80,6 +80,8 @@ describe('a skill that plants your feet, pressed while the last one still holds 
 
   it('is not put off by a press that cannot be taken yet', async () => {
     const s = await session(DK, [{ x: 4 }]);
+    s.me.cooldowns.set('deathless', s.inst.now + 20);
+    s.run(0.2);
     s.aim(4, 0);
     s.key('e');
     const leapt = s.now();

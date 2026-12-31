@@ -3,15 +3,16 @@
  * cooldowns, your health and cast bar, battle log, banners and the results screen.
  */
 import { AGGRO_STICK, AGGRO_TANK_STICK, COMBO_HOLD, GLEAM_WINDOW } from '../../shared/constants.js';
-import { FORMS, HEROES, HOTBAR_KEYS, ROLES, SKILLS, WEAPONS, type RoleId } from '../../shared/content/classes.js';
+import { FORMS, gleamed, HEROES, HOTBAR_KEYS, ROLES, SKILLS, WEAPONS, type RoleId, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
-import { T_FLOOR, T_GATE } from '../../shared/map.js';
+import { lineOfSight, T_FLOOR, T_GATE } from '../../shared/map.js';
 import type { EntitySnap, MemberResult } from '../../shared/protocol.js';
 import { clear, fmtNum, fmtTime, h } from '../dom.js';
 import { roleIcon, skillIcon, statusIcon } from '../icons.js';
 import { hideTooltip, skillTooltip, withTooltip } from '../ui/common.js';
 import { musicControl } from '../ui/musicControl.js';
 import './guard.css';
+import { OPEN_COLOR, openFoes, openingOf } from './openings.js';
 import { countUp, parryHeat } from './tankFx.js';
 import type { ClientEntity, World } from './world.js';
 
@@ -21,8 +22,23 @@ const FORM_TAKE_BACK = 1.5;
 /** Statuses that come from someone else's aura: they last as long as you stay near, so they show no seconds. */
 const FROM_AURAS = new Set(Object.values(STATUSES).flatMap((s) => (s.aura ? [s.aura.status] : [])));
 
-/** A skill's name on the bar over the hotbar while no monster can hurt you, and the bar's look. */
-const WARDS: Record<string, string> = { deathless: 'deathless', shieldsUp: 'shields-up' };
+/** The statuses of yours whose seconds run down on a bar over the hotbar: the bar's look, and what they do for you in a few words. */
+const LASTING: Record<string, { look: string; says: string }> = {
+  deathless: { look: 'deathless', says: 'nothing can hurt you' },
+  shieldsUp: { look: 'shields-up', says: 'nothing can hurt you' },
+  wyrmsReach: { look: 'wyrms-reach', says: 'strike from afar' },
+  twinTempo: { look: 'twin-tempo', says: 'twice as fast' },
+  kindle: { look: 'kindle', says: 'every blow flares' },
+};
+
+/** The seconds the player's own skill gives them a status for (without its Gleam), or 0. */
+const lasts = (hotbar: readonly string[], status: string): number =>
+  hotbar.flatMap((id) => SKILLS[id]?.effects ?? []).reduce((n, e) => (e.kind === 'status' && e.status === status ? Math.max(n, e.duration) : n), 0);
+
+/** Seconds left in which you can use a skill a second time (SkillDef.again), whatever its cooldown says: 0 if you cannot. */
+export function secondUseLeft(world: World, skill: string): number {
+  return Math.max(0, (world.me?.again?.[skill] ?? 0) - world.serverNow());
+}
 
 /** The form no monster can hurt (the Firebeast) an entity is in, and its seconds left, if any. */
 function immuneForm(snap: EntitySnap): { name: string; left: number } | null {
@@ -60,6 +76,8 @@ interface SlotEl {
   id: string;
   /** The line that runs down as the Gleam does, on a slot whose skill has a Gleam bonus. */
   gleam: HTMLElement | null;
+  /** The edge that runs down with the time left for a second use, on a slot whose skill has one. */
+  again: HTMLElement | null;
   /** What the slot shows now: its skill; in the basic attack's slot, the combo's next hit or a form's blow. */
   shown: string;
 }
@@ -73,9 +91,11 @@ interface ComboEl {
   hold: HTMLElement;
 }
 
+/** The statuses that show as icons: all but the short technical ones (that a foe is freshly ablaze, say, which its ring tells). */
+export const shownStatuses = (list: EntitySnap['s']): NonNullable<EntitySnap['s']> => (list ?? []).filter(([id]) => STATUSES[id] && !STATUSES[id].hidden);
+
 function statusChips(list: EntitySnap['s'], max = 10): HTMLElement[] {
-  return (list ?? [])
-    .filter(([id]) => STATUSES[id] && !STATUSES[id].hidden)
+  return shownStatuses(list)
     .slice(0, max)
     .map(([id, left, stacks]) => {
       const chip = h('div', { class: 'status-chip' }, h('img', { src: statusIcon(id), alt: '' }), left < 900 && !FROM_AURAS.has(id) ? h('span', { class: 't' }, String(Math.ceil(left))) : null, stacks > 1 ? h('span', { class: 'n' }, String(stacks)) : null);
@@ -87,6 +107,8 @@ export class Hud {
   readonly el: HTMLElement;
   private world: World;
   private handlers: HudHandlers;
+  /** Your skill with an opening, if one of yours has one: its slot wears a ring while a foe in reach is open to it. */
+  private opening: SkillDef | null;
   private party = h('div', { class: 'hud-panel party-list interactive' });
   private rows = new Map<number, MemberRow>();
   private target = h('div', { class: 'hud-panel target-frame' });
@@ -133,12 +155,13 @@ export class Hud {
   private castKept = h('span', { class: 'kept' });
   private kept = 0;
   private keptAt = 0;
-  /** While you have taken a form (the Firebeast), or no monster can hurt you (Deathless, Shield's Up!): its name and the seconds it has left. */
+  /** While you have taken a form (the Firebeast), or are under one of your own great skills (LASTING): its name and the seconds it has left. */
   private formBar = h('div', { class: 'cast-bar form-bar' });
   private formName = h('span');
   private formTime = h('span');
   private formFill = h('div', { class: 'fill' });
-  /** When the form ends (server clock), and the longest it was seen to have left: the bar's full length. */
+  /** The status it counts down, when that ends (server clock), and the longest it was seen to have left: the bar's full length. */
+  private formShown = '';
   private formEnds: number | null = null;
   private formTotal = 0;
   private errorEl = h('div', { class: 'skill-error' });
@@ -157,6 +180,7 @@ export class Hud {
   constructor(world: World, handlers: HudHandlers) {
     this.world = world;
     this.handlers = handlers;
+    this.opening = openingOf(world.hotbar);
     // Target frame.
     this.tBar.append(this.tGhost, this.tFill);
     const castBar = h('div', { class: 'bar cast' }, this.tCastFill);
@@ -169,7 +193,10 @@ export class Hud {
       const cd = h('div', { class: 'cd' });
       const cdt = h('div', { class: 'cdt' });
       const img = h('img', { src: skillIcon(id), alt: SKILLS[id]?.name ?? id, draggable: false });
-      const el = h('div', { class: 'slot', 'data-skill': id }, img, cd, cdt, h('span', { class: 'key' }, HOTBAR_KEYS[i] === 'Space' ? '␣' : (HOTBAR_KEYS[i] ?? '')));
+      // Under the cooldown's shade, so that a skill on its way back uncovers its ring as it comes.
+      const ring = id === this.opening?.id ? h('div', { class: 'open-ring', style: `--open:${OPEN_COLOR}` }) : null;
+      const again = SKILLS[id]?.again ? h('div', { class: 'again-edge' }) : null;
+      const el = h('div', { class: 'slot', 'data-skill': id }, img, ring, cd, cdt, again, again ? h('span', { class: 'again-mark' }, '2') : null, h('span', { class: 'key' }, HOTBAR_KEYS[i] === 'Space' ? '␣' : (HOTBAR_KEYS[i] ?? '')));
       el.addEventListener('mousedown', (e) => {
         e.preventDefault();
         handlers.useSlot(i);
@@ -178,8 +205,8 @@ export class Hud {
       const bonus = SKILLS[id]?.gleam;
       const gleam = bonus ? h('div', { class: 'gleam-line' }) : null;
       if (bonus) el.append(h('div', { class: 'gleam-plate' }, bonus.plate), gleam as HTMLElement);
-      const slot: SlotEl = { el, img, cd, cdt, id, gleam, shown: id };
-      withTooltip(el, () => skillTooltip(slot.shown));
+      const slot: SlotEl = { el, img, cd, cdt, id, gleam, again, shown: id };
+      withTooltip(el, () => skillTooltip(slot.shown, secondUseLeft(world, slot.shown)));
       this.slots.push(slot);
       hotbar.appendChild(el);
       if (i === 0) {
@@ -354,7 +381,7 @@ export class Hud {
     const now = world.serverNow();
     const meEnt = world.meEntity();
     const meSnap = meEnt?.snap;
-    this.updateHotbar(now);
+    this.updateHotbar(now, me);
     if (meSnap) {
       const hpPct = (meSnap.hp / meSnap.mh) * 100;
       this.hpVal.textContent = `${fmtNum(meSnap.hp)} / ${fmtNum(meSnap.mh)}`;
@@ -411,7 +438,7 @@ export class Hud {
     if (guard) this.castBar.style.setProperty('--heat', parryHeat(this.kept, maxHp).toFixed(2));
   }
 
-  private updateHotbar(now: number): void {
+  private updateHotbar(now: number, me: { x: number; y: number }): void {
     const world = this.world;
     const mine = world.me;
     const meSnap = world.meEntity()?.snap;
@@ -419,23 +446,29 @@ export class Hud {
     // other skill is greyed until it ends, while a bar counts its seconds down.
     const formStatus = (meSnap?.s ?? []).find(([id]) => STATUSES[id]?.form && FORMS[id]);
     const form = formStatus ? FORMS[formStatus[0]] : undefined;
-    // Deathless and Shield's Up! count down there too, for as long as nothing can hurt you.
-    const ward = formStatus ? undefined : (meSnap?.s ?? []).find(([id]) => WARDS[id]);
-    const lasting = formStatus ?? ward;
+    // So do your own great skills, for as long as they last. The last second blinks.
+    const own = formStatus ? undefined : (meSnap?.s ?? []).find(([id]) => LASTING[id]);
+    const lasting = formStatus ?? own;
     if (lasting) {
+      const [id, seconds] = lasting;
+      if (id !== this.formShown) {
+        this.formShown = id;
+        this.formEnds = null;
+        this.formTotal = lasts(world.hotbar, id);
+      }
       // Snapshots come ten times a second: count down smoothly between them from the server clock.
-      const ends = (this.formEnds ??= now + Math.max(0, lasting[1]));
-      if (Math.abs(now + lasting[1] - ends) > 0.3) this.formEnds = now + lasting[1];
+      const ends = (this.formEnds ??= now + Math.max(0, seconds));
+      if (Math.abs(now + seconds - ends) > 0.3) this.formEnds = now + seconds;
       const left = Math.max(0, (this.formEnds ?? ends) - now);
       this.formTotal = Math.max(this.formTotal, left);
-      this.formBar.className = `cast-bar form-bar show${ward ? ` ward ${WARDS[ward[0]]}${left < 1 ? ' ending' : ''}` : ''}`;
-      this.formName.textContent = form?.name ?? `${STATUSES[lasting[0]]?.name ?? ''} · nothing can hurt you`;
+      const { look, says } = LASTING[id] ?? { look: '', says: '' };
+      this.formBar.className = `cast-bar form-bar show${own ? ` lasting ${look}${left < 1 ? ' ending' : ''}` : ''}`;
+      this.formName.textContent = form?.name ?? `${STATUSES[id]?.name ?? ''} · ${says}`;
       this.formTime.textContent = `${left.toFixed(1)}s`;
       this.formFill.style.width = `${Math.min(100, (left / Math.max(0.1, this.formTotal)) * 100)}%`;
     } else {
       this.formBar.classList.remove('show');
-      this.formEnds = null;
-      this.formTotal = 0;
+      this.formShown = '';
     }
     // A combo's slot shows the hit the next swing is, with a pip for each one landed on the way to
     // it, over a line that runs down until the place in the combo is lost.
@@ -452,6 +485,7 @@ export class Hud {
     const lit = held !== null && !!world.acts.get(world.meId)?.g;
     // Your weapon gleams: every skill with a Gleam bonus that is ready lights up until one is used.
     const gleam = mine?.gleam && !form && !meSnap?.d ? Math.max(0, mine.gleam - now) : 0;
+    const ring = !!this.opening && !form && !meSnap?.d && this.foeOpen(this.opening, me, gleam > 0);
     for (const slot of this.slots) {
       const def = SKILLS[slot.id];
       if (!def || !mine) continue;
@@ -464,16 +498,18 @@ export class Hud {
       const locked = !!form && def.slot !== 'basic';
       slot.el.classList.toggle('form-locked', locked);
       slot.el.classList.toggle('form-basic', !!form && def.slot === 'basic');
+      // A second use needs no cooldown and costs nothing: the slot is as good as ready until it is gone.
+      const again = def.again && !locked && !meSnap?.d ? secondUseLeft(world, slot.id) : 0;
       let remaining = 0;
       const cd = mine.cds[slot.id];
-      if (cd && cd > now) remaining = cd - now;
+      if (cd && cd > now && !again) remaining = cd - now;
       const frac = def.cooldown > 0 ? Math.min(1, remaining / def.cooldown) : 0;
       slot.cd.style.background = frac > 0 ? `conic-gradient(rgba(0,0,0,0.05) ${(1 - frac) * 360}deg, rgba(6, 8, 14, 0.72) 0deg)` : '';
       if (def.slot === 'dodge') {
         // Rolls left in the stamina bar.
         slot.cdt.textContent = String(Math.floor(mine.stamina / def.stamina));
       } else slot.cdt.textContent = remaining > 0.9 ? String(Math.ceil(remaining)) : '';
-      const short = def.mp > (meSnap?.mp ?? 0) || def.stamina > mine.stamina;
+      const short = !again && (def.mp > (meSnap?.mp ?? 0) || def.stamina > mine.stamina);
       const busy = held !== null && held !== slot.id && def.slot !== 'dodge';
       slot.el.classList.toggle('held', held === slot.id);
       slot.el.classList.toggle('unusable', short || locked || busy || !!meSnap?.d);
@@ -483,8 +519,19 @@ export class Hud {
         slot.el.classList.toggle('gleam-soon', gleam > 0 && (remaining > 0 || held !== null) && !(lit && held === slot.id));
         slot.gleam.style.width = `${Math.min(1, gleam / GLEAM_WINDOW) * 100}%`;
       }
+      if (slot.again) {
+        slot.el.classList.toggle('again', again > 0);
+        slot.again.style.setProperty('--left', String(Math.min(1, again / (def.again ?? 1))));
+      }
+      if (def === this.opening) slot.el.classList.toggle('open', ring);
       slot.el.classList.toggle('glow', def.slot === 'ult' && frac === 0 && !short && !locked && !busy && !meSnap?.d);
     }
+  }
+
+  /** Whether a foe in reach is open to your killing blow now, as it would go off: with its Gleam's reach if your weapon gleams. */
+  private foeOpen(skill: SkillDef, me: { x: number; y: number }, gleams: boolean): boolean {
+    const { world } = this;
+    return openFoes(gleams ? gleamed(skill) : skill, { x: me.x, y: me.y, s: world.meEntity()?.snap.s }, world.enemies(), (foe) => lineOfSight(world.map, me, foe)).length > 0;
   }
 
   private updateTarget(targetId: number | null, now: number): void {

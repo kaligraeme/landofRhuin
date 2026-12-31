@@ -62,29 +62,53 @@
   display: block;
 }
 
-/* Deathless and Shield's Up!: the seconds for which nothing can hurt you. */
-.form-bar.ward.deathless .lbl {
+/* Your own great skills (LASTING in hud.ts), each in the colour of its aura: the seconds they still last. */
+.form-bar.lasting.deathless .lbl {
   color: #ff9aa8;
 }
 
-.form-bar.ward.deathless .bar > .fill {
+.form-bar.lasting.deathless .bar > .fill {
   background: linear-gradient(180deg, #ff8a98, #c8193c 45%, #2c0410);
 }
 
-.form-bar.ward.shields-up .lbl {
+.form-bar.lasting.shields-up .lbl {
   color: #ffe6a0;
 }
 
-.form-bar.ward.shields-up .bar > .fill {
+.form-bar.lasting.shields-up .bar > .fill {
   background: linear-gradient(180deg, #fffbe6, #ffcf5e 45%, #a8741a);
 }
 
-/* The last second: three slow blinks, as the aura round you gives. */
-.form-bar.ward.ending .bar {
-  animation: ward-ending 0.333s infinite alternate ease-in-out;
+.form-bar.lasting.wyrms-reach .lbl {
+  color: #d3c0ff;
 }
 
-@keyframes ward-ending {
+.form-bar.lasting.wyrms-reach .bar > .fill {
+  background: linear-gradient(180deg, #efe6ff, #9f72ff 45%, #34177a);
+}
+
+.form-bar.lasting.twin-tempo .lbl {
+  color: #ffa3b8;
+}
+
+.form-bar.lasting.twin-tempo .bar > .fill {
+  background: linear-gradient(180deg, #ffd5df, #ff4a70 45%, #5a0f26);
+}
+
+.form-bar.lasting.kindle .lbl {
+  color: #ffc384;
+}
+
+.form-bar.lasting.kindle .bar > .fill {
+  background: linear-gradient(180deg, #fff3c4, #ff9d33 45%, #9c3606);
+}
+
+/* The last second: three slow blinks, as the aura round you gives. */
+.form-bar.lasting.ending .bar {
+  animation: lasting-ending 0.333s infinite alternate ease-in-out;
+}
+
+@keyframes lasting-ending {
   to {
     opacity: 0.45;
   }
