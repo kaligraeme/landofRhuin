@@ -453,13 +453,20 @@ const CAPE_CUT = {
 };
 const CAPE_OPEN = cape(CAPE_CUT);
 const CAPE_GATHERED = cape({ ...CAPE_CUT, inner: CAPE_IN_DEEP });
+const CAPE_BENT = cape({ ...CAPE_CUT, inner: CAPE });
 
 /**
  * The cape, its crimson lining showing where it streams, flares and turns. Down on a knee it falls
  * behind him to the floor and the lining there lies in his shadow, a deep wine, so seen from the
- * front no bright block of red shows under his hips.
+ * front no bright block of red shows under his hips. Bent far forward with their back to the viewer
+ * (a deep lunge, a low sweep) it streams up off the shoulders, and its lining there would show as a red
+ * hole between it and the mantle: then it is violet-black on both sides.
  */
-const CAPE_PIECE: Piece = (ctx) => (ctx.pose.kneel ? CAPE_GATHERED : CAPE_OPEN)(ctx);
+const CAPE_PIECE: Piece = (ctx) => {
+  const { rig, pose, cam } = ctx;
+  if (pose.lean > (pose.kneel ? 24 : 38) && cam.facing(mul3(rig.chest.f, -1)) > 0.25) return CAPE_BENT(ctx);
+  return (pose.kneel ? CAPE_GATHERED : CAPE_OPEN)(ctx);
+};
 
 /**
  * A short mantle of the same violet-black over the top of the cape, round the back of the neck

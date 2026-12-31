@@ -5,26 +5,28 @@
  * clip is named after its hotbar slot.
  *
  *   special   8  (2 wind-up) Piercing Thrust, the longest and brightest thrust of all: drawn far back
- *                and low while the point gathers its glow, then the deepest lunge, the hands sliding
- *                back to the butt end, a great barbed lance of white light far out past the point
- *                with rings of force opening round it, as far as a frame of its view has room for
+ *                and low while the point gathers its glow, then the deepest lunge, the lance driven out
+ *                in the right hand alone, held by the very butt, a great barbed lance of white light far
+ *                out past the point with rings of force opening round it, as far as a frame of its view
+ *                has room for; its tail runs up after its head as it goes
  *   q         7  (1 wind-up) Sweeping Strike: crouched deep, one knee all but on the floor, the haft
  *                swung round at shin height through 200 degrees in front of them, driving a low wave of
  *                dust and wind before it over the floor, its foot edged in violet: nothing above their
  *                knees, where Haft Sweep of the combo hangs its crescent at their chest
  *   e        12  (1 wind-up) Vault Strike, a pole-vault, long and low: a stride into it and the butt
  *                of the lance rammed into the floor, the lance bending double as they hang from it,
- *                then springing straight under them as they swing up feet first and over, stretched out
- *                along the way they fly; the lance is pulled through overhead and driven down with
- *                them in a tall crescent, its point into the floor as they land (the seventh frame),
- *                in a ring of rolling dust with a violet edge. The game carries them over the floor
- *                and up in an arc of its own (game/flight.ts, `leap`), so it plays in place, but for
- *                the butt: that stands on the floor below them.
+ *                then springing straight under them as they swing up feet first and over, their legs
+ *                cutting a great arc of wind, stretched out along the way they fly; the lance is pulled
+ *                through overhead and driven down with them in a tall crescent, its point into the
+ *                floor as they land (the seventh frame), in a ring of rolling dust with a violet edge.
+ *                The game carries them over the floor and up in an arc of its own (game/flight.ts,
+ *                `leap`), so it plays in place, but for the butt: that stands on the floor below them.
  *   r        10  (1 wind-up) Wyrm's Reach: sunk low with the lance drawn back, energy drawn in to
- *                their hands, then the lance swept up and thrust high in one hand; light runs from their
- *                hand up the haft, energy coiling round it, and bursts out past the point, cape and
- *                hair streaming, a gust and a ring rolling off the floor. The giant lance of light it
- *                leaves is the game's to draw, for as long as it lasts.
+ *                their hands, then the lance swept up off the floor and thrust as high as one arm goes,
+ *                held by the butt so that all of it towers over them, back arched over a wide stance;
+ *                light runs from their hand up the haft, energy coiling round it, and bursts out past
+ *                the point, cape and hair streaming, a gust and a ring rolling off the floor. The giant
+ *                lance of light it leaves is the game's to draw, for as long as it lasts.
  *   ult      12  (2 wind-up) Skewer: the lance couched low under his arm, a deep crouch while the
  *                energy gathers, then a charge in long bounding strides inside a giant spearhead of
  *                light, its flanks sweeping back past him on both sides, crisp violet echoes of his
@@ -42,7 +44,7 @@ import { DUST, DUST_DARK, glowLine, puff, starburst } from '../fx.js';
 import { scanPoly } from '../raster.js';
 import { add3, type ChibiPose, clamp, dot3, type FxContext, len3, lerp, mul3, norm3, pose, rad, solveRig, sub3, type V3 } from '../rig.js';
 import { BUTT_U, DRAGOON, type VaultPose } from './design.js';
-import { both, forceRings, fromReady, gust, headUp, heat, READY, RING_VIOLET, type Room, settle, sliver, thrustLine, withExtra } from './moves-core.js';
+import { type Band, both, forceRings, fromReady, gust, headUp, heat, READY, RING_VIOLET, type Room, settle, sliver, thrustLine, withExtra } from './moves-core.js';
 
 const S = READY;
 const BUILD = DRAGOON.build;
@@ -136,12 +138,14 @@ const ringArc =
 // Drawn right back: the right hand far behind them and high on the haft, so the point comes in
 // close in front of their lead hip and the butt reaches far behind, the haft canted across them so
 // toward the viewer its length and point still show; all their weight over the back foot. Then the
-// lunge drives the haft out through the lead hand nearly its whole length, the right hand sliding
-// back to the butt end, the body stretched out flat behind it over the longest stride they have.
+// lunge drives it out in the right hand alone, held by the very butt, so all of its length lies out
+// ahead of them: the right shoulder thrown forward, the left arm flung back, the body laid out flat
+// over the longest stride they have and the face clear above it. It points straight down the lane it
+// strikes, not across it, so coming at the viewer and going away the light runs down that lane too.
 const P_DRAW = pose(S, { x: -10, y: 11, lean: -6, twist: 38, head: headUp(-6, 4), look: -8, footF: [-18, 0, 5.2], footB: [7, -1, 5.6], handF: [-16, 14, 9], weapon: 82, yaw: -30, big: 1.1, grip: 14, grip2: 32, wind: 0.3, lift: 0.2, sway: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.3, dust: 0.4 } });
 const P_COIL = pose(P_DRAW, { x: -12, y: 14, lean: -8, twist: 42, head: headUp(-8, 4), handF: [-17, 15, 9], weapon: 80, big: 1.15, wind: 0.35, lift: 0.4, phase: 0.1, fx: { rune: 1, aura: 0.7, wisps: 0.72 } });
-const P_LUNGE = pose(S, { x: 18, y: 15, lean: 34, twist: 0, head: headUp(34), look: -2, footF: [-16, 0, 5], footB: [33, 0, 6], handF: [13, 13, 4], weapon: 84, yaw: -14, big: 1.32, grip: -24, grip2: 36, wind: 1.35, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.6, dust: 1, speed: 1 } });
-const P_MID = pose(P_LUNGE, { x: 10, y: 12, lean: 24, head: headUp(24), footB: [24, -2, 6], handF: [9, 13, 5], big: 1.25, grip: -12, grip2: 32, wind: 1, phase: 0.2, fx: { rune: 1, aura: 0.7, dust: 0.7, speed: 0.7 } });
+const P_LUNGE = pose(S, { x: 14, y: 16, lean: 40, twist: -26, head: headUp(40, -2), look: 14, footF: [-15, 0, 5], footB: [33, 0, 6], handF: [18, 10, 5], handB: [-15, 5, 14], elbowB: [-0.6, 0.6, 0.6], weapon: 79, yaw: -4, big: 1.35, grip: -30, wind: 1.1, lift: 0.16, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.6, dust: 1, speed: 1 } });
+const P_MID = pose(P_LUNGE, { x: 9, y: 13, lean: 26, twist: -8, head: headUp(26), look: 4, footB: [25, -2, 6], handF: [10, 12, 6], handB: [-10, 9, 13], big: 1.28, grip: -18, wind: 0.9, lift: 0.3, phase: 0.2, fx: { rune: 1, aura: 0.7, dust: 0.7, speed: 0.7 } });
 
 /** Where the light of it starts, at their hands, and how far out over the floor it runs: just short of all it strikes, 8 tiles out. */
 const P_FROM = 30;
@@ -153,14 +157,18 @@ const P_LEAST = 0.92;
 /** Its rings: how far along it each lies and how big it is, largest at the shoulders of the blade. */
 const P_RINGS = [[0.1, 14], [0.22, 20], [0.35, 27], [0.49, 36], [0.64, 47], [0.84, 30]] as const;
 
+/** How far up the light its tail has run by the time it is `k` spent. */
+const spent = (k: number): number => 0.8 * k;
+
 /**
  * The great lance of light Piercing Thrust drives out along the lance's line, held as in pose `p`,
  * out to `end` pixels: a slender shaft of light sheathing the haft, then a blade `wide` to either
  * side at its shoulders with two barbs swept back from them, drawing out to a long needle point.
  * White-hot through most of its breadth, a pale lilac and a violet rim round that and a glow in the
  * air beyond them, with a long glint of light across the point while it is fresh. `k` is how far
- * spent it is (0 just launched, 1 gone): its tail runs up toward its point as it goes and it
- * narrows. It never covers their head.
+ * spent it is (0 just launched, 1 gone): its tail runs up toward its point as it goes, drawn out to a
+ * point of its own, and it narrows and cools from its rim inward and from its tail up, white to lilac
+ * to violet, so it never greys. It never covers their head.
  */
 const greatLance = (p: ChibiPose, k: number, end: number, wide: number): ((x: FxContext) => void) => {
   const line = thrustLine(p, P_FROM, end, P_LEAST, P_ROOM);
@@ -171,8 +179,8 @@ const greatLance = (p: ChibiPose, k: number, end: number, wide: number): ((x: Fx
     const under = x.behind(add3(at, u, 20));
     const neck = x.proj(x.rig.neck)[1];
     const hidden = (px: number, py: number): boolean => py < neck && c.opaque(px, py);
-    const tail = 0.82 * k;
-    const strength = 1 - 0.55 * k * k;
+    const tail = spent(k);
+    const strength = 1 - 0.3 * k * k;
     // How far it reaches to either side, `t` of the way along: the shaft, then the blade out of it.
     const shoulder = 0.62;
     const half = (t: number): number => {
@@ -182,6 +190,8 @@ const greatLance = (p: ChibiPose, k: number, end: number, wide: number): ((x: Fx
       const blade = t < shoulder ? w * Math.pow(clamp((t - 0.44) / (shoulder - 0.44), 0, 1), 1.6) : w * Math.pow((1 - t) / (1 - shoulder), 1.15);
       return t < shoulder ? Math.max(shaft, blade) : blade;
     };
+    // Its tail drawn out to a point, however far up the light it has run.
+    const drawn = (t: number): number => (k ? Math.pow(clamp((t - tail) / 0.24, 0, 1), 0.8) : 1);
     const glow = 9;
     const E: Vec = [s[0] + d[0] * L, s[1] + d[1] * L];
     const m = w + glow + 2;
@@ -190,13 +200,16 @@ const greatLance = (p: ChibiPose, k: number, end: number, wide: number): ((x: Fx
         const rx = px + 0.5 - s[0];
         const ry = py + 0.5 - s[1];
         const t = (rx * d[0] + ry * d[1]) / L;
-        const h = half(t);
+        const h = half(t) * drawn(t);
         if (h <= 0) continue;
         const r = Math.abs(rx * d[1] - ry * d[0]);
         if (r > h + glow * Math.min(1, h / 8) || hidden(px, py)) continue;
         const f = r / Math.max(0.8, h);
-        const [col, a]: [RGB, number] = f < 0.5 ? [heat(x, 1 - k * 0.5), 1] : f < 0.66 ? [aura.edge, 1] : f < 0.86 ? [RING_VIOLET, 0.95] : f <= 1 ? [aura.core, 0.9] : [aura.core, 0.34 * (1 - (r - h) / glow)];
-        c.glow(px, py, col, a * strength * clamp(0.35 + ((t - tail) / (1 - tail)) * 2, 0, 1), under);
+        // How hot it is here: violet where it leaves their hand, white from there on; its tail cools first.
+        const q = (t - tail) / (1 - tail);
+        const lit = clamp(q * 4.5, 0, 1) * Math.pow(1 - k, 0.7);
+        const [col, a]: [RGB, number] = f < 0.5 * lit ? [aura.hot, 1] : f < 0.16 + 0.5 * lit ? [aura.edge, 1] : f < 0.86 ? [RING_VIOLET, 0.95] : f <= 1 ? [aura.core, 0.9] : [aura.core, 0.34 * (1 - (r - h) / glow)];
+        c.glow(px, py, col, a * strength * clamp(0.5 + q * 3, 0, 1), under);
       }
     }
     // The barbs, swept back from the shoulders and out.
@@ -207,7 +220,7 @@ const greatLance = (p: ChibiPose, k: number, end: number, wide: number): ((x: Fx
         const r = way * w * (0.55 + 1.05 * Math.pow(q, 0.8));
         return [s[0] + d[0] * t - d[1] * r, s[1] + d[1] * t + d[0] * r];
       });
-      sliver(x, path, (q) => w * 0.3 * Math.pow(1 - q, 0.8) * Math.min(1, 0.4 + q * 4), [[-1, 1, RING_VIOLET, 0.95], [-0.45, 0.45, heat(x, 1 - k * 0.5), 1]], () => strength * (1 - k * 0.4), () => under);
+      sliver(x, path, (q) => w * 0.3 * Math.pow(1 - q, 0.8) * Math.min(1, 0.4 + q * 4), [[-1, 1, RING_VIOLET, 0.95], [-0.45, 0.45, k < 0.4 ? aura.hot : aura.edge, 1]], () => strength * (1 - k * 0.3), () => under);
     }
     // The glint across its point.
     if (k < 0.5) starburst(c, [E[0] - d[0] * 16, E[1] - d[1] * 16], 2.4 * (1 - k), aura.hot, aura.edge, 1 - k, under);
@@ -222,17 +235,17 @@ const greatLance = (p: ChibiPose, k: number, end: number, wide: number): ((x: Fx
     }
   };
 };
-/** The thrust's great lance of light with the rings of force round it, `k` how far spent. */
-const lunge = (k: number): ((x: FxContext) => void) => both(greatLance(P_LUNGE, k, P_TO, 34), forceRings(P_LUNGE, k, P_FROM, P_TO, P_RINGS, P_LEAST, P_ROOM));
+/** The thrust's great lance of light with the rings of force round it, `k` how far spent: each ring is gone soon after the light's tail has run through it. */
+const lunge = (k: number): ((x: FxContext) => void) => both(greatLance(P_LUNGE, k, P_TO, 34), forceRings(P_LUNGE, k, P_FROM, P_TO, P_RINGS.filter(([t]) => t > spent(k) - 0.12), P_LEAST, P_ROOM));
 const special: ChibiPose[] = [
   fromReady(P_DRAW, 0.88),
   P_COIL,
   withExtra(P_MID, both(greatLance(P_MID, 0, 214, 27), forceRings(P_MID, 0, P_FROM, 214, [[0.2, 16], [0.42, 24], [0.68, 34]], P_LEAST, P_ROOM))),
   withExtra(P_LUNGE, lunge(0)),
-  withExtra(pose(P_LUNGE, { y: 15.6, lean: 35, head: headUp(35), big: 1.26, wind: 1.2, lift: 0.15, phase: 0.45, face: 'grit', fx: { rune: 1, aura: 0.45, dust: 0.7, speed: 0.6 } }), lunge(0.24)),
-  withExtra(pose(P_LUNGE, { y: 14.6, lean: 32, head: headUp(32), handF: [11, 13, 5], big: 1.2, wind: 0.9, lift: 0.35, phase: 0.6, face: 'grit', fx: { rune: 0.7, dust: 0.3 } }), lunge(0.52)),
-  withExtra(pose(P_LUNGE, { x: 10, y: 11, lean: 21, head: headUp(21), handF: [5, 14, 6], weapon: 78, big: 1.08, grip: -16, grip2: 26, wind: 0.6, lift: 0.35, phase: 0.75, face: 'stern', fx: { rune: 0.4 } }), lunge(0.8)),
-  settle(pose(P_LUNGE, { x: 9, y: 10, lean: 18, head: headUp(18), handF: [5, 14, 6], weapon: 76, big: 1, grip: -16, grip2: 26 }), 0.86, { wind: 0.78, lift: 0.1, phase: 0.9, face: 'stern', fx: undefined }),
+  withExtra(pose(P_LUNGE, { x: 15, y: 16.6, lean: 42, head: headUp(42, -2), big: 1.3, wind: 1.15, lift: 0.2, phase: 0.45, face: 'grit', fx: { rune: 1, aura: 0.45, dust: 0.7, speed: 0.6 } }), lunge(0.24)),
+  withExtra(pose(P_LUNGE, { y: 15, lean: 36, head: headUp(36, -1), handF: [16, 11, 5], big: 1.22, wind: 0.95, lift: 0.2, phase: 0.6, face: 'grit', fx: { rune: 0.7, dust: 0.3 } }), lunge(0.52)),
+  withExtra(pose(P_LUNGE, { x: 9, y: 11, lean: 21, twist: 4, head: headUp(21), look: 0, footB: [27, 0, 6], handF: [9, 13, 6], handB: [-7, 14, 12], weapon: 79, yaw: -10, big: 1.12, grip: -22, wind: 0.7, lift: 0.2, phase: 0.75, face: 'stern', fx: { rune: 0.4 } }), lunge(0.8)),
+  settle(pose(P_LUNGE, { x: 9, y: 10, lean: 18, twist: 8, head: headUp(18), look: 0, footB: [24, 0, 6], handF: [4, 15, 6], handB: undefined, weapon: 74, yaw: -22, big: 1, grip: -16, grip2: 16 }), 0.8, { wind: 0.78, lift: 0.1, phase: 0.9, face: 'stern', fx: undefined }),
 ];
 
 // ── Sweeping Strike ──────────────────────────────────────────────────────────────────────────
@@ -360,21 +373,23 @@ const sweepPose = (sweep: number, turn: number, over: Partial<ChibiPose> = {}): 
   pose(S, {
     x: 0,
     y: 19,
-    lean: 38,
+    lean: 36,
     twist: (sweep - turn) * 0.16,
     turn,
-    head: headUp(38, 1),
+    head: headUp(38, -4),
     look: 6 - turn * 0.9,
     kneel: 'F',
-    footF: [-19, 0, 8],
-    footB: [17, 0, 9.5],
-    handF: [4, 17, 8],
+    footF: [-21, 0, 9],
+    footB: [21, 0, 11],
+    handF: [6, 18, 8],
+    elbowF: [-0.2, -0.2, 1],
+    elbowB: [-0.2, -0.2, 1],
     weapon: 93,
     roll: 0,
     yaw: sweep - turn,
     big: 1.35,
-    grip: -6,
-    grip2: 8,
+    grip: -8,
+    grip2: 15,
     wind: 0.8,
     flare: 0.7,
     face: 'shout',
@@ -383,14 +398,14 @@ const sweepPose = (sweep: number, turn: number, over: Partial<ChibiPose> = {}): 
 
 const q: ChibiPose[] = [
   // Wound up: sunk right down and coiled round to their right, the haft drawn back low behind them.
-  fromReady(sweepPose(150, 52, { x: -3, y: 19, lean: 28, head: headUp(28, 0), twist: 28, handF: [-3, 18, 10], big: 1.12, wind: 0.3, flare: 0, sway: 0.5, face: 'grit', fx: { rune: 0.7, dust: 0.6 } }), 0.92),
-  sweepPose(48, 18, { phase: 0.15, sway: 0.4, fx: { rune: 1, dust: 1, extra: breaker(130, 48, 150, 1) } }),
-  sweepPose(-26, -14, { x: 3, phase: 0.3, wind: 1, sway: -0.3, fx: { rune: 1, dust: 1, extra: breaker(130, -26, 184, 1) } }),
-  sweepPose(-98, -36, { phase: 0.45, wind: 1, flare: 1, sway: -0.7, fx: { rune: 1, dust: 1, extra: breaker(118, -98, 196, 1) } }),
-  // Follow-through, the wave running out.
-  sweepPose(-116, -42, { y: 17, lean: 30, head: headUp(30, 0), big: 1.2, phase: 0.6, wind: 0.7, flare: 0.8, sway: -0.7, face: 'grit', fx: { rune: 0.6, dust: 0.6, extra: breaker(70, -104, 200, 0.7) } }),
-  settle(sweepPose(-96, -30, { y: 13, lean: 22, face: 'stern', wind: 0.4, flare: 0.3 }), 0.5, { turn: -14, big: 1.05, phase: 0.8, face: 'stern', fx: { extra: breaker(20, -108, 202, 0.36) } }),
-  settle(sweepPose(-90, -30), 0.9, { turn: -3, big: 1, phase: 1, wind: 0.78, fx: undefined }),
+  fromReady(sweepPose(150, 50, { x: -4, y: 20, lean: 34, head: headUp(34, 0), twist: 30, handF: [-3, 19, 10], big: 1.15, wind: 0.3, flare: 0, sway: 0.5, face: 'grit', fx: { rune: 0.7 } }), 0.95),
+  sweepPose(48, 18, { phase: 0.15, sway: 0.4, fx: { rune: 1, extra: breaker(130, 48, 150, 1) } }),
+  sweepPose(-26, -14, { x: 3, phase: 0.3, wind: 1, sway: -0.3, fx: { rune: 1, extra: breaker(130, -26, 184, 1) } }),
+  sweepPose(-98, -36, { phase: 0.45, wind: 1, flare: 1, sway: -0.7, fx: { rune: 1, extra: breaker(118, -98, 196, 1) } }),
+  // Follow-through, the haft springing back a little off the end of its swing, the wave running out.
+  sweepPose(-84, -34, { y: 18, lean: 32, head: headUp(32, -3), big: 1.24, phase: 0.6, wind: 0.7, flare: 0.8, sway: -0.7, face: 'grit', fx: { rune: 0.6, extra: breaker(70, -104, 200, 0.7) } }),
+  settle(sweepPose(-84, -28, { y: 13, lean: 22, face: 'stern', wind: 0.4, flare: 0.3 }), 0.5, { turn: -14, big: 1.08, phase: 0.8, face: 'stern', fx: { extra: breaker(20, -108, 202, 0.36) } }),
+  settle(sweepPose(-84, -28), 0.9, { turn: -3, big: 1, phase: 1, wind: 0.78, fx: undefined }),
 ];
 
 // ── Vault Strike ─────────────────────────────────────────────────────────────────────────────
@@ -472,6 +487,36 @@ const dig =
     starburst(x.c, p, 0.9 * k, x.aura.hot, x.aura.core, k, under);
   };
 
+/**
+ * An arc of wind cut round their right hand (strength k), from `from` to `to` degrees seen from their
+ * right (0 ahead, 90 up, -90 down, -180 behind), `r` pixels out, in a plane turned `turn` degrees to their
+ * left: a crescent white along its outer edge, violet within, deepest near its head. It lies under the
+ * figure.
+ */
+const windArc =
+  (from: number, to: number, r: number, turn: number, k: number) =>
+  (x: FxContext): void => {
+    const o = x.rig.armR.end;
+    const n = Math.ceil(Math.abs(to - from) / 6);
+    const [ahead, left] = [Math.cos(rad(turn)) * r, Math.sin(rad(turn)) * r];
+    const path = Array.from({ length: n + 1 }, (_, i): Vec => {
+      const a = rad(lerp(from, to, i / n));
+      return x.proj([o[0] + Math.cos(a) * ahead, o[1] + Math.sin(a) * r, o[2] - Math.cos(a) * left]);
+    });
+    const wide = Math.min(13, 0.12 * rad(Math.abs(to - from)) * r);
+    const half = (t: number): number => wide * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.5)), 0.8);
+    // Seen from behind it goes round the other way, and its outer edge lies on the other side of its path.
+    const way = (x.cam.view === 'back' ? -1 : 1) * (x.cam.view === 'side' ? 1 : Math.sign(turn));
+    const bands: Band[] = [[-1, -0.35, x.aura.core, 0.3], [-0.35, 0.2, x.aura.core, 0.65], [0.2, 0.62, RING_VIOLET, 0.9], [0.62, 1, heat(x, k), 1]];
+    sliver(x, path, half, bands.map(([p, q, col, a]) => (way > 0 ? [p, q, col, a] : [-q, -p, col, a])), (t) => k * (0.35 + 0.65 * Math.pow(t, 0.7)), () => true);
+  };
+
+/**
+ * The wind of their legs as they swing up and over: round to their left, as the legs go, so that it shows
+ * beside the body, not behind the arms, toward the viewer and away.
+ */
+const swingArc = (from: number, to: number, r: number, k: number): ((x: FxContext) => void) => windArc(from, to, r, 42, k);
+
 /** Where the point strikes the floor on landing (a little under it: it bites in), and the middle of the burst round it. */
 const STRIKE: V3 = [27, -7, 9];
 const BURST: V3 = [12, 0, 4];
@@ -484,6 +529,8 @@ const landing = (r: number, high: number, k: number) => (x: FxContext): void =>
     fade: () => k,
     swell: () => high,
     lit: () => k,
+    // Hardly any of it lies inside the ring: under the figure it would only darken the floor.
+    settled: () => 0.3,
   });
 
 /** Blades of light flung out along the floor from where the point struck, out to `r` (strength k): every other one shorter. */
@@ -501,16 +548,24 @@ const flare =
     }
   };
 
-// The plant: a last long stride into it, both arms up, the butt rammed into the floor ahead of them.
-const E_PLANT = vaulted(pose(S, { x: -4, y: 9, lean: 12, twist: 4, head: headUp(12, -2), look: 0, footF: [-20, -3, 5], footB: [15, 0, 5.6], handF: [13, 5, -4], big: 1.25, wind: 0.9, lift: 0.1, face: 'grit' }), [68, -4, 20], 44);
+/** The glint where the point bites into the floor, `size` big. */
+const bite = (size: number) => (x: FxContext): void => {
+  const o: V3 = [STRIKE[0], 0, STRIKE[2]];
+  starburst(x.c, x.proj(o), size, x.aura.hot, x.aura.edge, 1, x.behind(o));
+};
+
+// The plant: a last long stride into it, both arms thrown up, the butt rammed into the floor ahead of
+// them, the lance standing tall over them.
+const E_PLANT = vaulted(pose(S, { x: -6, y: 8, lean: -4, twist: 4, head: headUp(-4, -4), look: 0, footF: [-24, -4, 5], footB: [13, 0, 5.6], handF: [17, 1, -6], big: 1.3, wind: 0.9, lift: 0.1, face: 'grit' }), [27, -4, 20], 16);
 // The spring: hanging from the lance as it bends double under them, chest and hips thrown forward,
 // the right knee driven up, the left leg trailing.
-const E_HANG = vaulted(pose(S, { x: -9, y: 8, lean: -20, twist: 6, head: headUp(-20, -4), look: 0, footF: [13, -15, 5.4], footB: [-23, -4, 5], handF: [15, 1, -4], big: 1.34, wind: 0.5, lift: -0.3, phase: 0.15, face: 'shout' }), [30, -24, 22], 112);
-// Up and over: swung up feet first, their back to the floor, the lance springing straight under them.
-const E_SWING = vaulted(pose(S, { x: 0, y: -14, lean: -66, twist: 6, head: headUp(-66, 0), look: 0, footF: [25, -59, 5.4], footB: [23, -46, 5], handF: [18, 6, -4], big: 1.32, wind: 0.3, lift: -0.6, phase: 0.3, face: 'shout' }), [-40, -36, 24], 60);
+const E_HANG = vaulted(pose(S, { x: -8, y: 4, lean: -26, tilt: 8, twist: 6, head: headUp(-26, -4), look: 0, footF: [17, -26, 4], footB: [-22, -10, 6], handF: [18, 1, -6], big: 1.36, wind: 0.6, lift: -0.2, phase: 0.15, face: 'shout' }), [-28, -24, 24], 84);
+// Up and over: swung up feet first, higher than their head and out to their left, their back to the
+// floor, the lance springing straight under them.
+const E_SWING = vaulted(pose(S, { x: 2, y: -14, lean: -62, tilt: 20, twist: 6, head: headUp(-62, -2), look: 0, footF: [20, -60, -16], footB: [24, -70, 27], handF: [18, 4, -4], big: 1.36, wind: 0.3, lift: -0.6, phase: 0.3, face: 'shout' }), [-42, -38, 22], 58);
 // Over the top: stretched out along the way they fly, feet first, the lance let go of the floor and
 // trailing under and behind them.
-const E_OVER = vaulted(pose(S, { x: 4, y: -18, lean: -56, twist: 6, head: headUp(-56, 2), look: 0, footF: [36, -44, 5.4], footB: [31, -34, 5], handF: [12, 13, -5], big: 1.32, wind: 0.6, lift: -0.4, phase: 0.45, face: 'grit' }), [-60, 2, 34], 20);
+const E_OVER = vaulted(pose(S, { x: 4, y: -20, lean: -60, tilt: 16, twist: 6, head: headUp(-60, 0), look: 0, footF: [31, -50, -12], footB: [29, -42, 25], handF: [13, 11, -4], big: 1.36, wind: 0.6, lift: -0.4, phase: 0.45, face: 'grit' }), [-62, 0, 34], 20);
 // Pulled through: the lance heaved up high at their right in one hand, its head swinging over and down,
 // the left arm flung out ahead.
 const E_HEAVE = pose(S, { x: 6, y: -8, lean: -14, twist: 20, head: headUp(-14, 2), look: -8, footF: [2, -23, 5.4], footB: [20, -20, 5.4], handF: [-7, -13, 14], handB: [15, 1, 8], weapon: 40, roll: 20, yaw: 0, big: 1.34, grip: -10, wind: 0.8, lift: 0.3, phase: 0.6, face: 'shout' });
@@ -520,15 +575,15 @@ const E_STRIKE = pointAt(pose(S, { x: 6, y: 18, lean: 28, twist: 2, head: headUp
 
 const e: ChibiPose[] = [
   pose(E_PLANT, { fx: { rune: 0.7, aura: 0.4, dust: 1, speed: 0.7, extra: dig(1) } }),
-  pose(E_HANG, { fx: { rune: 0.8, aura: 0.5, ghosts: { k: 0.5, n: 2, gap: 13, dir: [-1, -0.35, 0] }, extra: dig(0.9) } }),
-  pose(E_SWING, { fx: { rune: 1, aura: 0.5, ghosts: { k: 0.6, n: 3, gap: 13, dir: [-1, -0.3, 0] } } }),
-  pose(E_OVER, { fx: { rune: 1, aura: 0.5, speed: 0.6, ghosts: { k: 0.6, n: 3, gap: 13, dir: [-1, 0, 0] } } }),
-  pose(E_HEAVE, { fx: { rune: 1, aura: 0.6, ghosts: { k: 0.5, n: 2, gap: 13, dir: [-1, 0.3, 0] } } }),
-  pose(E_DROP, { fx: { rune: 1, aura: 0.7, ghosts: { k: 0.5, n: 2, gap: 13, dir: [-0.6, 1, 0] }, smear: { from: -46, reach: 1.08, width: 0.62 }, way: { front: -1, back: 1 } } }),
+  pose(E_HANG, { fx: { rune: 0.8, aura: 0.5, extra: both(dig(0.9), swingArc(-170, -44, 58, 0.85)) } }),
+  pose(E_SWING, { fx: { rune: 1, aura: 0.5, extra: swingArc(-165, 34, 56, 1) } }),
+  pose(E_OVER, { fx: { rune: 1, aura: 0.5, extra: swingArc(-140, 8, 58, 0.75) } }),
+  pose(E_HEAVE, { fx: { rune: 1, aura: 0.6 } }),
+  pose(E_DROP, { fx: { rune: 1, aura: 0.7, smear: { from: -46, reach: 1.08, width: 0.62 }, way: { front: -1, back: 1 } } }),
   // The landing: the point driven into the floor, crouched over it, in a ring of dust.
-  pose(E_STRIKE, { fx: { rune: 1, aura: 0.8, impact: 3, impactAt: [STRIKE[0], 0, STRIKE[2]], dust: 1, extra: both(flare(96, 1), landing(56, 1, 1)) } }),
-  pose(E_STRIKE, { y: 19, lean: 30, head: headUp(30, -2), big: 1.22, wind: 0.8, lift: 0.3, phase: 0.9, fx: { rune: 0.9, aura: 0.5, dust: 0.8, extra: both(flare(100, 0.6), landing(82, 1, 0.95)) } }),
-  pose(E_STRIKE, { y: 17, lean: 27, head: headUp(27, -2), big: 1.16, wind: 0.6, lift: 0.3, phase: 1, face: 'grit', fx: { rune: 0.6, dust: 0.4, extra: landing(98, 0.8, 0.66) } }),
+  pose(E_STRIKE, { fx: { rune: 1, aura: 0.8, extra: both(flare(96, 1), landing(56, 1, 1), bite(2)) } }),
+  pose(E_STRIKE, { y: 18.5, big: 1.22, wind: 0.8, lift: 0.3, phase: 0.9, fx: { rune: 0.9, aura: 0.5, extra: both(flare(100, 0.6), landing(82, 1, 0.95), bite(1)) } }),
+  pose(E_STRIKE, { y: 17, lean: 27, head: headUp(27, -2), big: 1.16, wind: 0.6, lift: 0.3, phase: 1, face: 'grit', fx: { rune: 0.6, extra: landing(98, 0.8, 0.66) } }),
   settle(E_STRIKE, 0.5, { weapon: 104, roll: 0, yaw: -22, big: 1.08, grip: -8, grip2: 12, wind: 0.6, lift: 0.2, phase: 1.1, face: 'stern', fx: { extra: landing(106, 0.55, 0.32) } }),
   settle(E_STRIKE, 0.78, { weapon: 74, roll: 0, yaw: -38, big: 1, grip: -8, grip2: 14, wind: 0.72, lift: 0.1, phase: 1.2, fx: undefined }),
   settle(E_STRIKE, 0.94, { weapon: 58, roll: 0, yaw: -44, big: 1, grip: -8, grip2: 14, wind: 0.78, lift: 0.05, phase: 1.3, fx: undefined }),
@@ -551,9 +606,14 @@ const surge =
     const to = lerp(from + 6, TIP, run);
     const n = 16;
     const path = Array.from({ length: n + 1 }, (_, i) => along(x, lerp(from, to, i / n)));
-    const under = (): boolean => false;
-    sliver(x, path, (t) => 3 + 4.5 * t, [[-1, -0.5, x.aura.core, 0.45], [-0.5, 0.5, RING_VIOLET, 0.7], [0.5, 1, x.aura.core, 0.45]], (t) => k * (0.2 + 0.8 * t), under);
-    sliver(x, path, (t) => 1.1 + 1.9 * t, [[-1, 1, x.aura.hot, 1]], (t) => k * (0.35 + 0.65 * t), under);
+    // Going away from the viewer, its foot is hidden behind their head.
+    // Once it is all the way up it ends in a point, as the steel does.
+    const point = (t: number): number => (run < 1 ? 1 : Math.min(1, Math.sqrt((1 - t) * 5)));
+    const crown = x.proj(x.rig.head.o)[1] - 16;
+    const under = (i: number): boolean => x.cam.view === 'back' && (path[i] as Vec)[1] > crown;
+    sliver(x, path, (t) => (3 + 4.5 * t) * point(t), [[-1, -0.5, x.aura.core, 0.5], [-0.5, 0.5, RING_VIOLET, 0.95], [0.5, 1, x.aura.core, 0.5]], (t) => k * (0.5 + 0.5 * t), under);
+    // As it goes out its white cools to violet: thinned over the dark haft it would only turn it grey.
+    sliver(x, path, (t) => (1.1 + 1.9 * t) * point(t), [[-1, 1, heat(x, k), 1]], (t) => Math.min(1, 1.6 * k) * (0.85 + 0.15 * t), under);
     if (run < 1) {
       const p = path[n] as Vec;
       puff(x.c, p[0], p[1], 9, x.aura.core, 0.4 * k);
@@ -576,6 +636,8 @@ const outburst =
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     // Seen near end on the lance shows short, but the burst does not.
     const d: Vec = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    // It cools from white to violet as it goes, and only then thins out.
+    const bright = Math.min(1, 1.5 * k);
     const at = (s: number, r = 0): Vec => [b[0] + d[0] * s - d[1] * r, b[1] + d[1] * s + d[0] * r];
     for (let i = 0; i < 12; i++) {
       const th = ((i + 0.6 * x.hash(i, 351)) / 12) * Math.PI * 2;
@@ -584,17 +646,17 @@ const outburst =
         const q = lerp(r0, r1, j / 5);
         return [b[0] + Math.cos(th) * q, b[1] + Math.sin(th) * q];
       });
-      sliver(x, ray, (t) => 2 * Math.min(1, t * 3) * (1 - t), [[-1, 1, i % 2 ? RING_VIOLET : x.aura.hot, 1]], () => k, () => true);
+      sliver(x, ray, (t) => 2 * Math.min(1, t * 3) * (1 - t), [[-1, 1, i % 2 ? RING_VIOLET : heat(x, k), 1]], () => bright, () => true);
     }
     for (const way of [-1, 1]) {
       const wing = Array.from({ length: 11 }, (_, j) => at(6 - 30 * (j / 10), way * (3 + 24 * Math.pow(j / 10, 0.8))));
-      sliver(x, wing, (t) => 5.5 * Math.pow(1 - t, 0.8) * Math.min(1, 0.5 + t * 4), [[-1, 1, RING_VIOLET, 0.95], [-0.45, 0.45, heat(x, k), 1]], () => k, () => false);
+      sliver(x, wing, (t) => 5.5 * Math.pow(1 - t, 0.8) * Math.min(1, 0.5 + t * 4), [[-1, 1, RING_VIOLET, 0.95], [-0.45, 0.45, heat(x, k), 1]], () => bright, () => false);
     }
     const blade = Array.from({ length: 21 }, (_, j) => at(lerp(-24, out, j / 20)));
     const half = (t: number): number => 9 * (t < 0.36 ? Math.pow(t / 0.36, 0.8) : Math.pow((1 - t) / 0.64, 0.9));
-    sliver(x, blade, (t) => half(t) + 3.5 * Math.min(1, (1 - t) * 4), [[-1, 1, x.aura.core, 0.4]], () => k, () => false);
-    sliver(x, blade, half, [[-1, -0.62, x.aura.core, 0.95], [-0.62, -0.4, x.aura.edge, 1], [-0.4, 0.4, heat(x, k), 1], [0.4, 0.62, x.aura.edge, 1], [0.62, 1, x.aura.core, 0.95]], () => k, () => false);
-    starburst(x.c, at(out * 0.12), 2.6 * k, x.aura.hot, x.aura.edge, k);
+    sliver(x, blade, (t) => half(t) + 3.5 * Math.min(1, (1 - t) * 4), [[-1, 1, x.aura.core, 0.4]], () => bright, () => false);
+    sliver(x, blade, half, [[-1, -0.62, x.aura.core, 0.95], [-0.62, -0.4, x.aura.edge, 1], [-0.4, 0.4, heat(x, k), 1], [0.4, 0.62, x.aura.edge, 1], [0.62, 1, x.aura.core, 0.95]], () => bright, () => false);
+    if (k > 0.6) starburst(x.c, at(out * 0.12), 2.6 * k, x.aura.hot, x.aura.edge, k);
   };
 
 /** Energy coiling up the lance round the light, as a wyrm winds up a tower: from their hand to `run` of the way to the point. */
@@ -604,25 +666,34 @@ const coil = (p: ChibiPose, run: number, k: number, spin: number): ChibiPose => 
   return { ...p, fx: { ...p.fx, swirl: { k, spin, from: add3(w.o, w.u, from), to: add3(w.o, w.u, lerp(from + 14, TIP, run)), radius: 6, taper: 1.9, turns: 1.2 + 1.4 * run } } };
 };
 
-// Sunk low, the lance drawn back level at their right hip, the energy drawn in to their hands.
-const R_LOW = pose(S, { x: -5, y: 14, lean: 18, twist: 32, head: headUp(18, 4), look: -10, footF: [-16, 0, 5.6], footB: [11, 0, 6], handF: [-6, 19, 11], weapon: 104, roll: 0, yaw: 26, big: 1.1, grip: -8, grip2: 8, wind: 0.3, lift: 0.3, sway: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.6, wisps: 0.72, dust: 0.6 } });
-// Swept up across the front of them as they drive up off the floor.
-const R_SWEEP = pose(S, { x: 1, y: 3, lean: 0, twist: 14, head: headUp(0, -2), look: -8, footF: [-13, 0, 5.8], footB: [12, 0, 6.2], handF: [12, 2, 12], handB: [-4, 13, 13], weapon: 58, roll: 14, yaw: 0, big: 1.24, grip: -10, wind: 0.8, lift: 0.1, phase: 0.1, face: 'shout', fx: { rune: 0.8, aura: 0.7, dust: 1, smear: { from: 122, reach: 1.12, width: 0.55 } } });
-// Thrust up high in one hand at their right, the chest thrown out, the left fist flung back, cape and
-// hair streaming in the wind of it.
-const R_HIGH = pose(S, { x: 3, y: 0, lean: -6, twist: 24, head: headUp(-6, -8), look: -8, footF: [-13, 0, 6.4], footB: [14, 0, 6.8], handF: [19, -9, 11], handB: [-9, 13, 17], weapon: 24, roll: 18, yaw: 0, big: 1.34, grip: -8, wind: 1.2, lift: 0.4, phase: 0.2, face: 'shout' });
+/** The wind of the lance swept up off the floor before them: it ends at the point, in the plane the lance lies in. */
+const upsweep = (x: FxContext): void => {
+  const { o, u } = x.rig.weapon;
+  const d = sub3(add3(o, u, TIP - 6), x.rig.armR.end);
+  windArc(-22, deg(Math.atan2(d[1], Math.hypot(d[0], d[2]))), len3(d), -deg(Math.atan2(d[2], d[0])), 1)(x);
+};
+
+// Sunk low over a long stride, the lance drawn back and down at their right hip, the energy drawn in to their hands.
+const R_LOW = pose(S, { x: -5, y: 17, lean: 20, twist: 32, head: headUp(20, 4), look: -10, footF: [-20, 0, 6], footB: [16, 0, 7], handF: [-6, 19, 11], weapon: 104, roll: 0, yaw: 26, big: 1.1, grip: -8, grip2: 8, wind: 0.3, lift: 0.3, sway: 0.3, face: 'grit', fx: { rune: 0.6, aura: 0.6, wisps: 0.72, dust: 0.6 } });
+// Swept up before them as they drive up off the floor, held out at the length of the arm.
+const R_SWEEP = pose(S, { x: 4, y: 7, lean: 4, twist: -10, head: headUp(4, -2), look: 0, footF: [-20, 0, 6], footB: [19, 0, 7], handF: [17, 0, 13], handB: [-10, 10, 15], weapon: 52, roll: 14, yaw: 0, big: 1.28, grip: -22, wind: 0.8, lift: 0.1, phase: 0.1, face: 'shout', fx: { rune: 0.8, aura: 0.7, dust: 1, extra: upsweep } });
+// Thrust up as high as the arm will go, at their right and held by the very butt, so that all of the
+// lance towers over them: the back arched, the chest thrown out over a wide stance, the left fist flung
+// down and back, cape and hair streaming in the wind of it.
+const R_HIGH = pose(S, { x: 0, y: 5, lean: -14, twist: -42, head: headUp(-14, -14), look: 8, footF: [-20, 0, 7], footB: [19, 0, 8], handF: [20, -9, 9], handB: [-12, 8, 17], weapon: 24, roll: 27, yaw: 0, big: 1.4, grip: -26, wind: 1.2, lift: 0.3, phase: 0.2, face: 'shout' });
 
 const r: ChibiPose[] = [
   fromReady(R_LOW, 0.92),
   R_SWEEP,
   withExtra(coil(pose(R_HIGH, { fx: { rune: 0.8, aura: 0.8, dust: 0.6 } }), 0.4, 0.9, 0), both(gust(0.1, 40), surge(0.34, 1))),
-  withExtra(coil(pose(R_HIGH, { y: -0.6, wind: 1.25, lift: 0.5, phase: 0.32, fx: { rune: 0.9, aura: 0.9, dust: 0.6 } }), 0.75, 1, 0.3), both(gust(0.3, 48), surge(0.72, 1))),
-  withExtra(coil(pose(R_HIGH, { y: -1.2, lean: -9, head: headUp(-9, -9), big: 1.4, wind: 1.35, lift: 0.6, phase: 0.44, fx: { rune: 1, aura: 1, dust: 0.8, shock: 0.25, shockAt: [0, 0, 0] } }), 1, 1, 0.6), both(gust(0.5, 56), surge(1, 1), outburst(44, 1))),
-  withExtra(coil(pose(R_HIGH, { y: -0.8, lean: -8, head: headUp(-8, -9), big: 1.38, wind: 1.35, lift: 0.5, phase: 0.56, fx: { rune: 1, aura: 1, shock: 0.6, shockAt: [0, 0, 0] } }), 1, 0.8, 0.9), both(gust(0.75, 64), surge(1, 0.85), outburst(58, 0.86))),
-  withExtra(pose(R_HIGH, { y: 0.4, big: 1.3, wind: 1.15, lift: 0.4, phase: 0.68, face: 'smirk', fx: { rune: 1, aura: 0.7, shock: 0.92, shockAt: [0, 0, 0] } }), both(gust(1, 70), surge(1, 0.6), outburst(50, 0.5))),
-  // Brought down again to the guard, the point still ablaze.
-  settle(R_HIGH, 0.5, { handB: undefined, weapon: 36, roll: 16, yaw: -4, big: 1.16, wind: 0.95, lift: 0.25, phase: 0.8, face: 'stern', fx: { rune: 1, aura: 0.4, extra: surge(1, 0.4) } }),
-  settle(R_HIGH, 0.78, { handB: undefined, big: 1.07, wind: 0.86, lift: 0.15, phase: 0.92, face: 'stern', fx: { rune: 0.9, aura: 0.2, extra: surge(1, 0.2) } }),
+  withExtra(coil(pose(R_HIGH, { y: 4.4, wind: 1.25, lift: 0.5, phase: 0.32, fx: { rune: 0.9, aura: 0.9, dust: 0.6 } }), 0.75, 1, 0.3), both(gust(0.3, 48), surge(0.72, 1))),
+  withExtra(coil(pose(R_HIGH, { y: 3.4, lean: -17, head: headUp(-17, -15), big: 1.4, wind: 1.35, lift: 0.5, phase: 0.44, fx: { rune: 1, aura: 1, dust: 0.8, shock: 0.25, shockAt: [0, 0, 0] } }), 1, 1, 0.6), both(gust(0.5, 56), surge(1, 1), outburst(44, 1))),
+  withExtra(coil(pose(R_HIGH, { y: 4, lean: -16, head: headUp(-16, -15), big: 1.38, wind: 1.35, lift: 0.5, phase: 0.56, fx: { rune: 1, aura: 1, shock: 0.6, shockAt: [0, 0, 0] } }), 1, 0.8, 0.9), both(gust(0.75, 64), surge(1, 0.85), outburst(58, 0.86))),
+  withExtra(pose(R_HIGH, { y: 5, big: 1.3, wind: 1.15, lift: 0.4, phase: 0.68, face: 'smirk', fx: { rune: 1, aura: 0.7, shock: 0.92, shockAt: [0, 0, 0] } }), both(gust(1, 70), surge(1, 0.6), outburst(50, 0.5))),
+  // Brought down again to the guard, ahead of them and then across, clear of their face, the light
+  // going out along it.
+  settle(R_HIGH, 0.45, { handF: [15, 6, 11], handB: undefined, weapon: 62, roll: 10, yaw: 4, big: 1.2, grip: -18, wind: 0.95, lift: 0.25, phase: 0.8, face: 'stern', fx: { rune: 1, aura: 0.4, extra: surge(1, 0.6) } }),
+  settle(R_HIGH, 0.75, { handB: undefined, weapon: 72, roll: 0, yaw: -26, big: 1.08, grip: -12, wind: 0.86, lift: 0.15, phase: 0.92, face: 'stern', fx: { rune: 0.9, aura: 0.2 } }),
   settle(R_HIGH, 0.94, { handB: undefined, big: 1.02, wind: 0.8, lift: 0.08, phase: 1.04, face: 'stern', fx: { rune: 0.8 } }),
 ];
 
