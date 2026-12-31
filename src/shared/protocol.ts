@@ -158,6 +158,8 @@ export interface MeSnap {
   gleam?: number;
   /** While you parry: how much damage it has kept off you so far, which its slash will give back. */
   absorbed?: number;
+  /** Skills that can be used a second time (SkillDef.again), and until when (server time), whatever their cooldown says. */
+  again?: Record<string, number>;
   lock: number;
 }
 
@@ -214,8 +216,8 @@ export interface MemberResult {
 }
 
 export type GameEvent =
-  /** Damage of v, of which ab never reached the target's health: a parry kept it off, or a barrier took it. */
-  | { e: 'dmg'; s: number; t: number; v: number; c?: 1; n?: string; ab?: number }
+  /** Damage of v, of which ab never reached the target's health: a parry kept it off, or a barrier took it. o marks a killing blow that found its foe open (isOpen in classes.ts). */
+  | { e: 'dmg'; s: number; t: number; v: number; c?: 1; n?: string; ab?: number; o?: 1 }
   | { e: 'heal'; s: number; t: number; v: number; c?: 1; n?: string }
   /**
    * `evade`: a blow passed by a hero it could not touch (rolling, high in the air); `immune`: it

@@ -74,6 +74,8 @@ export interface Player extends ActorBase {
   defense: number;
   enmityMult: number;
   cooldowns: Map<string, number>;
+  /** Skills whose second use (SkillDef.again) is still to come, and until when. */
+  again: Map<string, number>;
   cast: PlayerCast | null;
   /** Where the player is aiming (world coordinates). */
   aim: Vec;

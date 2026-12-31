@@ -175,6 +175,7 @@ export class Instance {
       maxStamina: role.stamina,
       staminaRegen: role.staminaRegen,
       cooldowns: new Map(),
+      again: new Map(),
       cast: null,
       aim: { x: exit.x, y: exit.y },
       attacking: false,
@@ -814,6 +815,7 @@ export class Instance {
       p.roll = null;
       p.stamina = p.maxStamina;
       p.cooldowns.clear();
+      p.again.clear();
       p.targetId = null;
       p.ai = {};
       this.applyPassives(p);
@@ -953,7 +955,9 @@ export class Instance {
     const chain = chainStep(this, p);
     const held = chain > 0 && basicChain(p)?.combo;
     const absorbed = absorbedBy(p);
-    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), ...(p.gleamUntil > this.now ? { gleam: r2(p.gleamUntil) } : {}), ...(absorbed !== null ? { absorbed } : {}), lock: r2(p.lockUntil) };
+    const again: Record<string, number> = {};
+    for (const [id, until] of p.again) if (until > this.now) again[id] = r2(until);
+    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), ...(p.gleamUntil > this.now ? { gleam: r2(p.gleamUntil) } : {}), ...(absorbed !== null ? { absorbed } : {}), ...(Object.keys(again).length ? { again } : {}), lock: r2(p.lockUntil) };
   }
 
   /** Drops events without sending them (used by headless simulations). */

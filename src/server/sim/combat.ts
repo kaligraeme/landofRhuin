@@ -4,7 +4,7 @@
  * leap, and applies its effects to whatever it strikes.
  */
 import { CHAIN_RESET, COMBO_HOLD, CRIT_CHANCE, CRIT_MULT, GLEAM_GRACE, GLEAM_WINDOW, PARTY_EFFECT_RADIUS, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK, ROLL_DISTANCE } from '../../shared/constants.js';
-import { FORMS, gleamed, skillDef, WEAPONS, type BasicAttack, type Delivery, type Effect, type FormDef, type SkillDef } from '../../shared/content/classes.js';
+import { FORMS, gleamed, isOpen, lengthened, skillDef, WEAPONS, type BasicAttack, type Delivery, type Effect, type FormDef, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES, statusDef } from '../../shared/content/statuses.js';
 import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, lineOfSight, moveCircle, nearestFree } from '../../shared/map.js';
@@ -47,6 +47,16 @@ export function isMonsterImmune(a: Actor): boolean {
   return a.statuses.some((s) => STATUSES[s.id]?.monsterImmune);
 }
 
+/** How many tiles further the actor's swings and thrusts reach right now (Wyrm's Reach). */
+export function extraReach(a: Actor): number {
+  return a.statuses.reduce((n, s) => Math.max(n, STATUSES[s.id]?.reach ?? 0), 0);
+}
+
+/** Whether a foe is open to a killing blow right now (see isOpen in classes.ts). */
+export function openTo(skill: SkillDef, m: Monster): boolean {
+  return !!skill.opening && isOpen(skill.opening, { statuses: m.statuses.map((s) => s.id), hp: m.hp / m.maxHp, winding: !!m.cast && !m.cast.ability.minor });
+}
+
 /** What the actor's parry has kept off them so far, or null while they are not parrying. */
 export function absorbedBy(a: Actor): number | null {
   const parry = a.statuses.find((s) => STATUSES[s.id]?.absorb);
@@ -75,9 +85,9 @@ export function goesWide(inst: Instance, chance: number, target: Actor): boolean
 }
 
 /**
- * A form's blows land on the very tick they are due. The clock adds up in twentieths of a second,
- * which floating point cannot hold exactly, so a blow due "now" could otherwise slip a tick; the
- * Firebeast's ten claws in five seconds are counted on it.
+ * A form's blows, and those of a weapon that hurries (Twin Tempo), land on the very tick they are due.
+ * The clock adds up in twentieths of a second, which floating point cannot hold exactly, so a blow due
+ * "now" could otherwise slip a tick; the Firebeast's ten claws in five seconds are counted on it.
  */
 const ON_TIME = 1e-6;
 
@@ -192,6 +202,8 @@ export interface DamageOpts {
   tick?: boolean;
   /** Multiplier on the aggro this damage builds (the skill's). */
   aggro?: number;
+  /** A killing blow that found its foe open. */
+  open?: boolean;
 }
 
 /**
@@ -238,7 +250,7 @@ export function applyDamage(inst: Instance, src: Actor | null, target: Actor, ra
   target.statuses = target.statuses.filter((s) => !(STATUSES[s.id]?.barrier && s.value <= 0));
   const dealt = amount - absorbed;
   target.hp -= dealt;
-  inst.emit({ e: 'dmg', s: src?.id ?? 0, t: target.id, v: amount, ...(opts.crit ? { c: 1 as const } : {}), ...(opts.name ? { n: opts.name } : {}), ...(absorbed ? { ab: absorbed } : {}) });
+  inst.emit({ e: 'dmg', s: src?.id ?? 0, t: target.id, v: amount, ...(opts.crit ? { c: 1 as const } : {}), ...(opts.name ? { n: opts.name } : {}), ...(absorbed ? { ab: absorbed } : {}), ...(opts.open ? { o: 1 as const } : {}) });
 
   if (target.team === 'party') {
     (target as Player).lastHitAt = inst.now;
@@ -366,8 +378,8 @@ export function isGleaming(inst: Instance, p: Player): boolean {
   return inst.now <= p.gleamUntil + GLEAM_GRACE;
 }
 
-/** Whether a foe within a skill's area is one it reaches: a blast that goes by sight stops at walls. */
-const inSightOf = (inst: Instance, p: Player, skill: SkillDef, m: Monster): boolean => skill.delivery.kind !== 'self' || !skill.delivery.sight || lineOfSight(inst.map, p, m);
+/** Whether a foe within a skill's area is one it reaches: a blast or a swing that goes by sight stops at walls. */
+const inSightOf = (inst: Instance, p: Player, skill: SkillDef, m: Monster): boolean => !('sight' in skill.delivery) || !skill.delivery.sight || lineOfSight(inst.map, p, m);
 
 /** Whether an attack sent toward `aim` now would find no foe (a projectile's flight is not foreseen). */
 function strikesNobody(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
@@ -385,13 +397,18 @@ function strikesNobody(inst: Instance, p: Player, skill: SkillDef, aim: Vec): bo
 function gleamNow(inst: Instance, p: Player, plain: SkillDef, aim: Vec): SkillDef {
   if (!plain.gleam || !isGleaming(inst, p)) return plain;
   const lit = gleamed(plain);
-  return strikesNobody(inst, p, lit, aim) ? plain : lit;
+  return strikesNobody(inst, p, lengthened(lit, extraReach(p)), aim) ? plain : lit;
 }
 
 // ── Using skills ───────────────────────────────────────────────────────────────────────────
 
 export function cooldownReady(inst: Instance, p: Player, skill: SkillDef): boolean {
-  return (p.cooldowns.get(skill.id) ?? 0) <= inst.now + 1e-6;
+  return (p.cooldowns.get(skill.id) ?? 0) <= inst.now + 1e-6 || secondUse(inst, p, skill);
+}
+
+/** Whether the skill's second use (SkillDef.again) is there to be had: it was used a moment ago. */
+export function secondUse(inst: Instance, p: Player, skill: SkillDef): boolean {
+  return (p.again.get(skill.id) ?? -1) >= inst.now - 1e-6;
 }
 
 /** Why the skill cannot be used now, or null if it can. */
@@ -499,7 +516,8 @@ export function basicAttack(inst: Instance, p: Player): void {
   const form = formOf(p);
   const hit = chainStep(inst, p);
   const id = basic.hits[hit] as string;
-  const interval = form ? basic.interval - ON_TIME : basic.interval * hasteMult(p);
+  const pace = form ? 1 : hasteMult(p);
+  const interval = basic.interval * pace - (form || pace < 1 ? ON_TIME : 0);
   p.chain = hit;
   p.basicReadyAt = inst.now + interval;
   p.facing = angleTo(p, p.aim);
@@ -547,8 +565,14 @@ function emitDash(inst: Instance, p: Player, from: Vec, hue: number, width = 0):
   inst.emit({ e: 'fx', k: 'dash', s: p.id, x: from.x, y: from.y, d: Math.atan2(p.y - from.y, p.x - from.x), l: Math.hypot(p.x - from.x, p.y - from.y), a: width, hue });
 }
 
-/** Pays for a skill: its MP, the health it costs and its cooldown. */
+/** Pays for a skill: its MP, the health it costs and its cooldown. A skill's second use is paid for already. */
 function paySkill(inst: Instance, p: Player, skill: SkillDef): void {
+  if (skill.again) {
+    const second = secondUse(inst, p, skill);
+    p.again.delete(skill.id);
+    if (second) return;
+    p.again.set(skill.id, inst.now + skill.again);
+  }
   p.mp -= skill.mp;
   if (skill.hpCost) {
     // Blood for power: the cost never kills.
@@ -571,7 +595,8 @@ export function executeSkill(inst: Instance, p: Player, skill: SkillDef, aim: Ve
 }
 
 /** Lets a skill go toward `aim`, already paid for. */
-function releaseSkill(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
+function releaseSkill(inst: Instance, p: Player, asked: SkillDef, aim: Vec): boolean {
+  const skill = formOf(p) ? asked : lengthened(asked, extraReach(p));
   if (skill.slot !== 'basic') p.lockUntil = inst.now + SKILL_LOCK;
   if (skill.iframes) applyStatus(inst, p, 'evasion', skill.iframes, p.id);
   const dir = angleTo(p, aim);
@@ -670,8 +695,15 @@ export function applyEffects(inst: Instance, p: Player, skill: SkillDef, hits: M
 function ignite(inst: Instance, p: Player, m: Monster): void {
   for (const s of p.statuses) {
     const fire = STATUSES[s.id]?.ignite;
-    if (fire) applyStatus(inst, m, 'burning', fire.duration, p.id, outgoingDamage(inst, p, fire.potency, false).amount);
+    if (!fire) continue;
+    applyStatus(inst, m, 'burning', fire.duration, p.id, outgoingDamage(inst, p, fire.potency, false).amount);
+    if (fire.fresh) applyStatus(inst, m, fire.fresh.status, fire.fresh.duration, p.id);
   }
+}
+
+/** What a blow of the player's flares for besides its own potency (Kindle). A form's blows do not. */
+function flareOf(p: Player): number {
+  return formOf(p) ? 0 : p.statuses.reduce((n, s) => Math.max(n, STATUSES[s.id]?.flare ?? 0), 0);
 }
 
 function recipients(inst: Instance, p: Player, to: 'self' | 'area' | 'party' | 'allies', area: Player[]): Player[] {
@@ -685,9 +717,10 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
     case 'damage':
       for (const m of hits) {
         if (m.dead) continue;
-        const pot = effect.potency * (skill.execute && m.hp < m.maxHp * 0.3 ? skill.execute : 1);
+        const open = openTo(skill, m);
+        const pot = effect.potency * (open ? (skill.opening?.times ?? 1) : 1) + flareOf(p);
         const { amount, crit } = outgoingDamage(inst, p, pot, true);
-        dealt.total += applyDamage(inst, p, m, amount, { crit, name: skill.name, aggro: skill.aggro });
+        dealt.total += applyDamage(inst, p, m, amount, { crit, name: skill.name, aggro: skill.aggro, open });
         if (!m.dead) ignite(inst, p, m);
       }
       break;
@@ -722,6 +755,9 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
       if (dealt.total <= 0) break;
       p.chain = Math.max(chainStep(inst, p), effect.at);
       p.chainResetAt = inst.now + COMBO_HOLD;
+      break;
+    case 'ready':
+      p.cooldowns.delete(effect.skill);
       break;
     case 'heal':
       for (const r of recipients(inst, p, effect.to, area)) {
@@ -780,7 +816,7 @@ function applyEffect(inst: Instance, p: Player, skill: SkillDef, effect: Effect,
           continue;
         }
         if (m.stunImmune) continue;
-        applyStatus(inst, m, effect.kind === 'stun' ? 'stun' : 'airborne', effect.duration, p.id);
+        applyStatus(inst, m, effect.kind === 'knockup' ? 'airborne' : effect.prone ? 'felled' : 'stun', effect.duration, p.id);
         inst.interrupt(m, p, false);
       }
       break;

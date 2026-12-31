@@ -123,7 +123,7 @@ describe('the Gleam’s bonuses', () => {
       const lit = gleamed(skill);
       expect(lit).not.toBe(skill);
       // Only a wind-up the user is committed to keeps a Gleam: any other could lose it to a step aside.
-      expect({ id: lit.id, cooldown: lit.cooldown, mp: lit.mp, windup: lit.windup, iframes: lit.iframes, execute: lit.execute, aggro: lit.aggro }).toEqual({ id: skill.id, cooldown: skill.cooldown, mp: skill.mp, windup: skill.commit ? skill.windup : 0, iframes: skill.iframes, execute: skill.execute, aggro: skill.aggro });
+      expect({ id: lit.id, cooldown: lit.cooldown, mp: lit.mp, windup: lit.windup, iframes: lit.iframes, opening: lit.opening, again: lit.again, aggro: lit.aggro }).toEqual({ id: skill.id, cooldown: skill.cooldown, mp: skill.mp, windup: skill.commit ? skill.windup : 0, iframes: skill.iframes, opening: skill.opening, again: skill.again, aggro: skill.aggro });
       expect({ commit: lit.commit, during: lit.during, liveAim: lit.liveAim, aloft: lit.aloft }).toEqual({ commit: skill.commit, during: skill.during, liveAim: skill.liveAim, aloft: skill.aloft });
       for (const e of skill.effects) {
         const kept = lit.effects.filter((l) => l.kind === e.kind && (!('to' in e) || ('to' in l && l.to === e.to)) && (e.kind !== 'status' || (l.kind === 'status' && l.status === e.status)));

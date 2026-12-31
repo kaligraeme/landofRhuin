@@ -31,6 +31,8 @@ export const COMBO_HOLD = 3;
  */
 export const GLEAM_WINDOW = 4;
 export const GLEAM_GRACE = 0.2;
+/** How long a foe the Flame Warden has just set on fire stays open to Inferno Burst. */
+export const ABLAZE = 2;
 /** Dodge roll: distance, duration, and stamina cost. */
 export const ROLL_DISTANCE = 4.5;
 export const ROLL_TIME = 0.3;

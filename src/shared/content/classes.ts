@@ -10,7 +10,8 @@
  * own reach, the first of COMBO_START potency and each after it COMBO_STEP stronger. Only a hit
  * that lands moves the combo on, and the fifth leads back to the first.
  */
-import { COMBO_HOLD, COMBO_START, COMBO_STEP, PARTY_EFFECT_RADIUS, PLAYER_RADIUS } from '../constants.js';
+import { ABLAZE, COMBO_HOLD, COMBO_START, COMBO_STEP, PARTY_EFFECT_RADIUS, PLAYER_RADIUS } from '../constants.js';
+import { STATUSES } from './statuses.js';
 
 export type RoleId = 'tank' | 'mage' | 'ranger' | 'melee';
 export const ROLE_ORDER: RoleId[] = ['tank', 'mage', 'ranger', 'melee'];
@@ -20,11 +21,13 @@ export type ProjectileLook = 'arrow' | 'bolt' | 'orb' | 'axe' | 'shield' | 'wave
 /** How a skill reaches its targets. Directions and points come from the player's aim. */
 export type Delivery =
   /** A sweep in front of the user. */
-  | { kind: 'arc'; radius: number; angle: number }
+  | { kind: 'arc'; radius: number; angle: number; sight?: boolean }
   /** A straight strike from the user toward the aim. */
-  | { kind: 'thrust'; length: number; width: number }
-  /** Everything within a radius of the user. */
-  /** `sight`: reaches only foes the user can see (a blast too wide to stop at walls otherwise). */
+  | { kind: 'thrust'; length: number; width: number; sight?: boolean }
+  /**
+   * Everything within a radius of the user. `sight`, here and above: it reaches only foes the user
+   * can see (a blast or a swing too wide to stop at walls otherwise).
+   */
   | { kind: 'self'; radius: number; sight?: boolean }
   /**
    * A circle at the aimed point (pulled in to `range`), optionally landing after a delay, and
@@ -49,11 +52,12 @@ export type Effect =
   | { kind: 'damage'; potency: number }
   | { kind: 'heal'; potency: number; to: 'self' | 'area' | 'party' }
   | { kind: 'healPct'; pct: number; to: 'self' | 'area' | 'party' | 'allies' }
-  | { kind: 'status'; status: string; duration: number; to: 'self' | 'hit' | 'area' | 'party'; potency?: number }
+  | { kind: 'status'; status: string; duration: number; to: 'self' | 'hit' | 'area' | 'party' | 'allies'; potency?: number }
   | { kind: 'barrier'; pct: number; to: 'self' | 'area' | 'party' | 'allies' }
   | { kind: 'knockback'; distance: number }
   | { kind: 'pull'; distance: number }
-  | { kind: 'stun'; duration: number }
+  /** `prone`: it takes their legs from under them, so they lie on the ground while it lasts (the same stun otherwise). */
+  | { kind: 'stun'; duration: number; prone?: true }
   /** Throws the foes it strikes into the air, where they are helpless. Bosses and foes no stun holds stay on the ground: a boss's stagger builds instead. */
   | { kind: 'knockup'; duration: number }
   /**
@@ -72,6 +76,8 @@ export type Effect =
   | { kind: 'stagger'; amount: number }
   /** If it dealt damage, the user's combo goes on from this hit (from 0), unless it is past it already. */
   | { kind: 'combo'; at: number }
+  /** Another of the user's skills is ready again at once. */
+  | { kind: 'ready'; skill: string }
   | { kind: 'mp'; amount: number }
   | { kind: 'raise' }
   /** Moves the user toward or away from the aim (blinks and vaults). */
@@ -109,14 +115,69 @@ export interface SkillDef {
   spin?: boolean;
   /** Seconds of invulnerability when used. */
   iframes?: number;
-  /** Damage multiplier against enemies below 30% health. */
-  execute?: number;
+  /** It strikes harder at a foe that is open: caught out by anyone, or in this hero's own way (see isOpen). */
+  opening?: OpeningDef;
+  /**
+   * It can be used a second time within this many seconds of the first. Its cooldown runs from the
+   * first, and nothing is paid for the second.
+   */
+  again?: number;
   /** Multiplier on the aggro this skill's damage builds (tank skills built to hold a crowd). */
   aggro?: number;
   /** Health the user sacrifices to use it, as a share of their maximum. */
   hpCost?: number;
   /** What it gains when used while the user's weapon gleams (a Tank's or a Duelist's special, Q, E and R). */
   gleam?: GleamDef;
+}
+
+/**
+ * What a killing blow makes of a foe caught out. Any foe that is stunned, in the air or staggered is
+ * open to every hero who has one; each hero also has an opening of their own, which needs nobody else.
+ */
+export interface OpeningDef {
+  /** What its damage is multiplied by against an open foe. Once, however many reasons there are for it. */
+  times: number;
+  /** The hero's own opening. */
+  own:
+    /** The foe is winding up a heavy blow (one with a cast bar: a routine swing does not count). */
+    | { kind: 'winding' }
+    /** The foe is below this share of its health. */
+    | { kind: 'below'; hp: number }
+    /** The foe has this status. */
+    | { kind: 'status'; status: string };
+}
+
+/** What an opening is judged by. The server fills it from a monster, the client from its snapshot. */
+export interface OpenFoe {
+  statuses: Iterable<string>;
+  /** Share of its health left. */
+  hp: number;
+  /** It is winding up a heavy blow. */
+  winding: boolean;
+}
+
+/** Whether a foe is open to a skill with this opening. The server's damage and the client's marks both go by it. */
+export function isOpen(opening: OpeningDef, foe: OpenFoe): boolean {
+  const own = opening.own;
+  if (own.kind === 'winding' && foe.winding) return true;
+  if (own.kind === 'below' && foe.hp < own.hp) return true;
+  for (const id of foe.statuses) if (STATUSES[id]?.stun || (own.kind === 'status' && id === own.status)) return true;
+  return false;
+}
+
+/**
+ * A skill as it goes off while its user has a status that lengthens their weapon (StatusDef.reach):
+ * the swings of their basic attack and their thrusts reach that many tiles further, as far as they
+ * can see. Anything else stays as it is.
+ */
+export function lengthened(skill: SkillDef, by: number): SkillDef {
+  const d = skill.delivery;
+  if (by <= 0) return skill;
+  if (d.kind === 'thrust') return { ...skill, delivery: { ...d, length: d.length + by, sight: true } };
+  if (skill.slot !== 'basic') return skill;
+  if (d.kind === 'arc') return { ...skill, delivery: { ...d, radius: d.radius + by, sight: true } };
+  if (d.kind === 'self') return { ...skill, delivery: { ...d, radius: d.radius + by, sight: true } };
+  return skill;
 }
 
 /**
@@ -360,20 +421,20 @@ const spBasic = combo('spear', 220, [
 ]);
 const spSkills: WeaponDef['skills'] = [
   def({
-    id: 'sweepingStrike', name: 'Sweeping Strike', glyph: '◠', hue: 215, slot: 'special', cooldown: 5, delivery: arc(3.8, 200), description: 'Sweep the haft around you: potency 220, knocking foes back.', effects: [dmg(220), { kind: 'knockback', distance: 1.5 }],
-    gleam: { plate: 'SHIELD', text: 'The spinning haft guards you with a barrier of 12% of your max HP.', effects: [{ kind: 'barrier', pct: 0.12, to: 'self' }] },
+    id: 'piercingThrust', name: 'Piercing Thrust', glyph: '⇑', hue: 225, slot: 'special', cooldown: 8, delivery: thrust(8, 1.8), opening: { times: 2, own: { kind: 'winding' } }, description: 'Run your lance through every foe in a line 8 tiles long: potency 300, and double on an open foe: one that is stunned, in the air, staggered or winding up a heavy attack.', effects: [dmg(300)],
+    gleam: { plate: 'POWER', text: 'Potency 450 instead of 300, and still double on an open foe.', effects: [dmg(450)] },
   }),
   def({
-    id: 'piercingThrust', name: 'Piercing Thrust', glyph: '⇑', hue: 225, slot: 'q', cooldown: 6, delivery: thrust(6, 1.8), description: 'A lunging thrust 6 tiles long: potency 320.', effects: [dmg(320)],
-    gleam: { plate: 'POWER', text: 'Potency 500 instead of 320.', effects: [dmg(500)] },
+    id: 'sweepingStrike', name: 'Sweeping Strike', glyph: '◠', hue: 215, slot: 'q', cooldown: 10, delivery: sweep(5, 200), description: 'Sweep your lance low through every foe within 5 tiles in front of you and take their legs from under them: potency 260 and a 1s stun, which leaves them open to Piercing Thrust. Builds a boss’s stagger.', effects: [dmg(260), { kind: 'stun', duration: 1, prone: true }, { kind: 'stagger', amount: 5 }],
+    gleam: { plate: 'SHIELD', text: 'The haft comes round to guard you: a barrier of 12% of your max HP.', effects: [{ kind: 'barrier', pct: 0.12, to: 'self' }] },
   }),
   def({
-    id: 'vaultStrike', name: 'Vault Strike', glyph: '⤒', hue: 205, slot: 'e', cooldown: 10, iframes: 0.4, delivery: { kind: 'leap', range: 7, radius: 2.5 }, description: 'Pole-vault to your aim and strike: potency 250.', effects: [dmg(250)],
+    id: 'vaultStrike', name: 'Vault Strike', glyph: '⤒', hue: 205, slot: 'e', cooldown: 9, iframes: 0.4, delivery: { kind: 'leap', range: 7, radius: 2.5 }, description: 'Vault over everything, up to 7 tiles to your aim, where nothing can touch you, and strike as you land: potency 240 to every foe within 2.5 tiles. A way in, and a way out.', effects: [dmg(240)],
     gleam: { plate: 'STUN', text: 'Stuns the foes where you land for 1.5s, and builds a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({
-    id: 'whirlingSpear', name: 'Whirling Lance', glyph: '✣', hue: 230, slot: 'r', cooldown: 9, spin: true, delivery: { kind: 'self', radius: 3.8 }, description: 'Spin the lance: potency 280 around you and slows.', effects: [dmg(280), { kind: 'status', status: 'slow', duration: 4, to: 'hit' }],
-    gleam: { plate: 'GATHER', text: 'Reaches 6 tiles instead of 3.8 and draws the foes it strikes up to 4 tiles toward you.', delivery: { kind: 'self', radius: 6 }, effects: [{ kind: 'pull', distance: 4 }] },
+    id: 'wyrmsReach', name: 'Wyrm’s Reach', glyph: '⥉', hue: 250, slot: 'r', cooldown: 30, description: 'Your lance becomes a giant lance of light. For 6s your combo and Piercing Thrust reach 5 tiles further, and everything you do deals 15% more damage. It does not protect you.', effects: [{ kind: 'status', status: 'wyrmsReach', duration: 6, to: 'self' }],
+    gleam: { plate: 'READY', text: 'Piercing Thrust is ready again at once.', effects: [{ kind: 'ready', skill: 'piercingThrust' }] },
   }),
   def({ id: 'skewer', name: 'Skewer', glyph: '⟿', hue: 240, slot: 'ult', cooldown: 35, iframes: 0.3, delivery: { kind: 'dash', distance: 9, width: 2 }, description: 'Ultimate. Charge 9 tiles, skewering everything: potency 680.', effects: [dmg(680), { kind: 'stagger', amount: 40 }] }),
 ];
@@ -388,20 +449,20 @@ const mgBasic = combo('twin_blades', 0, [
 ]);
 const mgSkills: WeaponDef['skills'] = [
   def({
-    id: 'risingSlash', name: 'Rising Slash', glyph: '⤴', hue: 15, slot: 'special', cooldown: 6, delivery: arc(3.6, 120), description: 'An upward slash that launches foes: potency 280 and a short stun.', effects: [dmg(280), { kind: 'stun', duration: 0.8 }, { kind: 'stagger', amount: 15 }],
-    gleam: { plate: 'STUN', text: 'The stun lasts 2s instead of 0.8s, and builds more of a boss’s stagger.', effects: [{ kind: 'stun', duration: 2 }] },
+    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'special', cooldown: 8, windup: 0.4, delivery: thrust(5, 3), opening: { times: 2, own: { kind: 'below', hp: 0.5 } }, description: 'Raise both blades and bring them down in a cross, 5 tiles ahead: potency 300, and double on an open foe: one that is stunned, in the air, staggered or below half its health. Builds a boss’s stagger. Moving while you wind up cancels it.', effects: [dmg(300), { kind: 'stagger', amount: 25 }],
+    gleam: { plate: 'SWIFT', text: 'It strikes at once, with no wind-up, and with potency 450 instead of 300. Still double on an open foe.', instant: true, effects: [dmg(450)] },
   }),
   def({
-    id: 'whirlwind', name: 'Whirlwind', glyph: '◎', hue: 5, slot: 'q', cooldown: 8, spin: true, delivery: { kind: 'self', radius: 4 }, description: 'Spin with both blades outstretched: potency 310 around you.', effects: [dmg(310)],
+    id: 'galeturn', name: 'Galeturn', glyph: '◎', hue: 5, slot: 'q', cooldown: 10, spin: true, delivery: { kind: 'self', radius: 4.5 }, description: 'Spin so fast that the wind drags your foes in: potency 270 to every foe within 4.5 tiles, each drawn up to 3 tiles toward you and stunned for 1s, which leaves them open to Executioner. Builds a boss’s stagger.', effects: [dmg(270), { kind: 'pull', distance: 3 }, { kind: 'stun', duration: 1 }],
     gleam: { plate: 'LIFE', text: 'Heals you for 20% of the damage dealt.', effects: [{ kind: 'drain', pct: 0.2 }] },
   }),
   def({
-    id: 'reaversLunge', name: 'Blademaster’s Lunge', glyph: '⇢', hue: 355, slot: 'e', cooldown: 9, iframes: 0.25, delivery: { kind: 'dash', distance: 6, width: 2.2 }, description: 'Lunge 6 tiles: potency 250 to everything in your path.', effects: [dmg(250)],
+    id: 'bladeLunge', name: 'Blademaster’s Lunge', glyph: '⇢', hue: 355, slot: 'e', cooldown: 9, again: 2, iframes: 0.25, delivery: { kind: 'dash', distance: 4, width: 2.2 }, description: 'Lunge 4 tiles through every foe in your path, untouchable on the way: potency 120 to each. Within 2s you can lunge once more, any way you like: on through them, or out.', effects: [dmg(120)],
     gleam: { plate: 'COMBO', text: 'Strike a foe and your combo goes on from its third hit, Scissor Slash: three swings to the next Gleam instead of five.', effects: [{ kind: 'combo', at: 2 }] },
   }),
   def({
-    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'r', cooldown: 12, windup: 0.4, delivery: thrust(5, 3), execute: 1.6, description: 'Both blades brought down in a crossing chop: potency 460, and 60% more against foes below 30% health.', effects: [dmg(460)],
-    gleam: { plate: 'POWER', text: 'Potency 650 instead of 460, and it strikes at once, with no wind-up.', instant: true, effects: [dmg(650)] },
+    id: 'twinTempo', name: 'Twin Tempo', glyph: '⫽', hue: 345, slot: 'r', cooldown: 30, description: 'For 6s you attack twice as fast: a swing every 0.45s, and half the wind-up on Executioner. It does not protect you.', effects: [{ kind: 'status', status: 'twinTempo', duration: 6, to: 'self' }],
+    gleam: { plate: 'LASTS', text: 'It lasts 8s instead of 6s.', effects: [{ kind: 'status', status: 'twinTempo', duration: 8, to: 'self' }] },
   }),
   def({ id: 'cataclysmBlade', name: 'Cataclysm Blades', glyph: '✹', hue: 10, slot: 'ult', cooldown: 40, windup: 0.6, spin: true, delivery: { kind: 'self', radius: 5.5 }, description: 'Ultimate. A ruinous spinning strike: potency 900 around you.', effects: [dmg(900), { kind: 'stagger', amount: 50 }] }),
 ];
@@ -416,24 +477,26 @@ const fwBasic = combo('flame_sword', 22, [
 ]);
 /** Burning, as the Meteor lights it: potency 60 every 3s. */
 const burning = (duration: number): Effect => ({ kind: 'status', status: 'burning', duration, to: 'hit', potency: 60 });
+/** Freshly lit by the Flame Warden's own fire, and open to Inferno Burst for as long as that lasts. */
+const ablaze: Effect = { kind: 'status', status: 'ablaze', duration: ABLAZE, to: 'hit' };
 const fwSkills: WeaponDef['skills'] = [
   def({
-    id: 'blazingCrescent', name: 'Blazing Crescent', glyph: '☾', hue: 24, slot: 'special', cooldown: 6, delivery: { kind: 'projectile', speed: 22, radius: 0.9, range: 11, pierce: true, look: 'flame' }, description: 'Fling a crescent of flame that cuts through every foe in line: potency 230 to each.', effects: [dmg(230)],
-    gleam: { plate: 'WIDE', text: 'Twice as wide, and every foe it cuts burns for 9s.', delivery: { kind: 'projectile', speed: 22, radius: 1.8, range: 11, pierce: true, look: 'flame' }, effects: [burning(9)] },
+    id: 'infernoBurst', name: 'Inferno Burst', glyph: '✺', hue: 30, slot: 'special', cooldown: 8, delivery: { kind: 'ground', radius: 3, range: 2.5 }, opening: { times: 2, own: { kind: 'status', status: 'ablaze' } }, description: `Blow up the ground ahead of you: potency 250 to every foe within 3 tiles of the blast, and double on an open foe: one that is stunned, in the air, staggered or that you set on fire in the last ${ABLAZE}s.`, effects: [dmg(250)],
+    gleam: { plate: 'SPREAD', text: 'Reaches 4.5 tiles instead of 3, with potency 375 instead of 250. Still double on an open foe.', delivery: { kind: 'ground', radius: 4.5, range: 2.5 }, effects: [dmg(375)] },
   }),
   def({
-    id: 'flashfire', name: 'Flashfire', glyph: '⇝', hue: 16, slot: 'q', cooldown: 8, iframes: 0.25, delivery: { kind: 'dash', distance: 6, width: 2.2 }, description: 'Dash 6 tiles in a streak of fire: potency 225 to every foe in your path, and they burn.', effects: [dmg(225), burning(9)],
+    id: 'blazingCrescent', name: 'Blazing Crescent', glyph: '☾', hue: 24, slot: 'q', cooldown: 10, delivery: { kind: 'projectile', speed: 22, radius: 0.9, range: 11, pierce: true, look: 'flame' }, description: 'Fling a crescent of flame through every foe in line, up to 11 tiles away: potency 200 to each. They burn for 6s and are slowed for 3s, and the fresh fire leaves them open to Inferno Burst. Builds a boss’s stagger.', effects: [dmg(200), burning(6), ablaze, { kind: 'status', status: 'slow', duration: 3, to: 'hit' }, { kind: 'stagger', amount: 20 }],
+    gleam: { plate: 'WIDE', text: 'Twice as wide, and its fire burns for 12s instead of 6s.', delivery: { kind: 'projectile', speed: 22, radius: 1.8, range: 11, pierce: true, look: 'flame' }, effects: [burning(12)] },
+  }),
+  def({
+    id: 'flashfire', name: 'Flashfire', glyph: '⇝', hue: 16, slot: 'e', cooldown: 9, iframes: 0.25, delivery: { kind: 'dash', distance: 7, width: 2.2 }, description: 'Dash 7 tiles in a streak of fire, untouchable on the way: potency 200 to every foe in your path. They burn for 6s, and the fresh fire leaves them open to Inferno Burst. A way in, and a way out.', effects: [dmg(200), burning(6), ablaze],
     gleam: { plate: 'SLIP', text: 'You leave your aggro behind in the smoke: 40% of it on every foe you dash through.', effects: [{ kind: 'shed', pct: 0.4 }] },
   }),
   def({
-    id: 'infernoBurst', name: 'Inferno Burst', glyph: '✺', hue: 30, slot: 'e', cooldown: 9, delivery: { kind: 'ground', radius: 3, range: 2.5 }, description: 'Blow the air ahead of you apart: potency 290 to every foe within 3 tiles of the blast, knocking them back.', effects: [dmg(290), { kind: 'knockback', distance: 2 }, { kind: 'stagger', amount: 15 }],
-    gleam: { plate: 'POWER', text: 'Potency 430 instead of 290.', effects: [dmg(430)] },
+    id: 'kindle', name: 'Kindle', glyph: '♨', hue: 35, slot: 'r', cooldown: 30, description: 'Set your blade alight. For 6s every blow of yours flares for potency 100 more and sets the foe on fire, open to Inferno Burst. It does not protect you.', effects: [{ kind: 'status', status: 'kindle', duration: 6, to: 'self' }],
+    gleam: { plate: 'SHARE', text: `For those 6s the blows of everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles set foes on fire too.`, effects: [{ kind: 'status', status: 'embers', duration: 6, to: 'allies' }] },
   }),
-  def({
-    id: 'kindle', name: 'Kindle', glyph: '♨', hue: 35, slot: 'r', cooldown: 20, description: 'Set your blade alight for 8s: you attack 25% faster, and every foe you strike catches fire.', effects: [{ kind: 'status', status: 'kindle', duration: 8, to: 'self' }],
-    gleam: { plate: 'SHARE', text: `Everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles gets Kindle too, for 3s.`, effects: [{ kind: 'status', status: 'kindle', duration: 3, to: 'party' }] },
-  }),
-  def({ id: 'firebeast', name: 'Firebeast', glyph: '♞', hue: 12, slot: 'ult', cooldown: 90, description: 'Ultimate. Flames engulf you and you become the Firebeast for 5s: no monster can hurt it, and its claws are all it has, potency 1000 a swipe to every foe within 3 tiles in front of it. Your other skills, the Elixir and rolls wait until it ends. Bloodrush and the Echo of Rhuin still raise the claws’ damage (use Bloodrush first); Kindle does not hurry them, but its flames still catch on every foe they strike.', effects: [{ kind: 'status', status: 'firebeast', duration: 5, to: 'self' }] }),
+  def({ id: 'firebeast', name: 'Firebeast', glyph: '♞', hue: 12, slot: 'ult', cooldown: 90, description: 'Ultimate. Flames engulf you and you become the Firebeast for 5s: no monster can hurt it, and its claws are all it has, potency 1000 a swipe to every foe within 3 tiles in front of it. Your other skills, the Elixir and rolls wait until it ends. Bloodrush and the Echo of Rhuin still raise the claws’ damage (use Bloodrush first); under Kindle they set foes on fire, but do not flare.', effects: [{ kind: 'status', status: 'firebeast', duration: 5, to: 'self' }] }),
 ];
 
 /** The Firebeast's claw chain: the only attack it has (see FORMS). */
@@ -447,7 +510,7 @@ const fbClaws = chain(
     { delivery: arc(3, 220), potency: 1000 },
     { delivery: arc(3, 240), potency: 1000 },
   ],
-  'Only as the Firebeast: a raking claw through every foe within 3 tiles in front of it, one every 0.45s whatever Kindle says (though Kindle’s flames still catch on what it strikes). Bloodrush and the Echo of Rhuin still raise its damage.',
+  'Only as the Firebeast: a raking claw through every foe within 3 tiles in front of it, one every 0.45s (under Kindle they set foes on fire, but do not flare). Bloodrush and the Echo of Rhuin still raise its damage.',
 );
 
 export const SKILLS: Record<string, SkillDef> = Object.fromEntries(skills.map((s) => [s.id, s]));
@@ -505,9 +568,9 @@ export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries(
       { id: 'mystic_sword', role: 'mage', name: 'Mystic Sword & Wand', ranged: false, reach: 1.2, description: 'A sword in one hand and a wand in the other: arcane slashes, lightning, wards and a healing sigil.', basic: { interval: 0.55, hits: msBasic }, skills: msSkills },
       { id: 'bow', role: 'ranger', name: 'Longbow', ranged: true, reach: 11, description: 'Long range and huge damage: charged shots, volleys, traps and a fan of arrows.', basic: { interval: 0.5, hits: bwBasic }, skills: bwSkills },
       { id: 'crossbow', role: 'ranger', name: 'Crossbow', ranged: true, reach: 9, description: 'Rapid bolts, explosive shots, a shrapnel blast and a tumble to escape danger.', basic: { interval: 0.36, hits: cbBasic }, skills: cbSkills },
-      { id: 'spear', role: 'melee', name: 'Lance', ranged: false, reach: 2.4, description: 'A long lance: fast thrusts with long reach, sweeping cuts, a vault and a skewering charge.', basic: { interval: 0.8, hits: spBasic, combo: true }, skills: spSkills },
-      { id: 'twin_blades', role: 'melee', name: 'Twin Blades', ranged: false, reach: 1.4, description: 'A blade in each hand and the biggest hits in Rhuin: sweeping slashes, whirlwinds and an executioner’s cross-cut.', basic: { interval: 0.9, hits: mgBasic, combo: true }, skills: mgSkills },
-      { id: 'flame_sword', role: 'melee', name: 'Ember Blade', ranged: false, reach: 1.4, description: 'A blade that burns: the quickest cuts of any Duelist but the shortest reach, crescents of flame, a burning dash, a blast that throws foes back, and the Firebeast within.', basic: { interval: 0.65, hits: fwBasic, combo: true }, skills: fwSkills },
+      { id: 'spear', role: 'melee', name: 'Lance', ranged: false, reach: 2.4, description: 'A long lance: fast thrusts with long reach, a low sweep that takes foes off their feet, a vault, a giant lance of light and a skewering charge.', basic: { interval: 0.8, hits: spBasic, combo: true }, skills: spSkills },
+      { id: 'twin_blades', role: 'melee', name: 'Twin Blades', ranged: false, reach: 1.4, description: 'A blade in each hand and a rhythm nobody can follow: sweeping slashes, a gale that drags foes in, an executioner’s cross-cut and swings at twice the pace.', basic: { interval: 0.9, hits: mgBasic, combo: true }, skills: mgSkills },
+      { id: 'flame_sword', role: 'melee', name: 'Ember Blade', ranged: false, reach: 1.4, description: 'A blade that burns: quick cuts but the shortest reach of any Duelist, crescents of flame, a burning dash, blasts that tear through foes on fire, and the Firebeast within.', basic: { interval: 0.65, hits: fwBasic, combo: true }, skills: fwSkills },
     ] satisfies WeaponDef[]
   ).map((w) => [w.id, w]),
 );
