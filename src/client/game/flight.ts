@@ -56,6 +56,17 @@ export const VAULT_HIGH = 1.05;
 /** A foe laid on the ground at `at`, helpless until `until`. */
 export const felled = (at: number, until: number): Flight => ({ kind: 'felled', at, secs: Math.max(TOPPLE + GET_UP, until + LATE_UP - at), high: 0 });
 
+/** One that is known to be able to act again gets up now, if it was thought to lie there longer (the word of its fall came late). */
+export function upAgain(f: Flight, now: number): void {
+  if (f.kind === 'felled') f.secs = Math.min(f.secs, Math.max(TOPPLE, now - f.at) + GET_UP);
+}
+
+/** One that dies (at `died`) flat on its back does not get up again: it lies there for good. */
+export function stayDown(f: Flight, died: number): void {
+  if (f.kind === 'felled' && f.at + f.secs - died >= GET_UP) f.secs = FOR_GOOD;
+}
+const FOR_GOOD = 1e6;
+
 /**
  * How high the middle of a body is while it leans `tilt` with its foot or its flank on the ground:
  * `mid` standing, `half` (half as thick as it is) lying.

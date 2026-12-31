@@ -98,6 +98,8 @@ export interface Session {
   game: Insides;
   /** Seconds a message takes on its way, either way; it may change as you play. */
   lag: number;
+  /** Your tab is in the background: messages still come, but no frame is drawn. */
+  hidden: boolean;
   /** What the client sent, and when (client seconds). */
   sent: { at: number; msg: ClientMsg }[];
   now(): number;
@@ -142,7 +144,7 @@ export async function session(weapon: string, foes: { x: number; y?: number; hp?
   const down: { at: number; msg: ServerMsg }[] = [];
   const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
   const s: Session = {
-    inst, me, foes: placed, sent, lag: 0.03,
+    inst, me, foes: placed, sent, lag: 0.03, hidden: false,
     get game() { return game; },
     now: () => clock,
     run: (seconds, each) => { for (const end = clock + seconds; clock < end - 1e-9; ) { step(); each?.(); } },
@@ -192,6 +194,7 @@ export async function session(weapon: string, foes: { x: number; y?: number; hp?
       }
     }
     clock = to;
+    if (s.hidden) return;
     const run = nextFrame;
     nextFrame = null;
     run?.(clock * 1000);

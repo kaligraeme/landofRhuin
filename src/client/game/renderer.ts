@@ -49,8 +49,8 @@ const TAKEOFF_DUST = 0.4;
 const DOME = STATUSES.shieldsUp?.aura?.radius ?? 8;
 /** A hero whose facing has a sine below this shows us their back. */
 const AWAY = -0.35;
-/** How far off (tiles) someone else's blow still shakes the ground under you. */
-const FELT = 12;
+/** How far off (tiles) someone else's blow or landing still shakes the ground under you. */
+export const FELT = 12;
 /** A monster whose facing has a cosine below this is drawn mirrored. */
 const FLIPS = -0.05;
 
@@ -108,14 +108,15 @@ function mulberry(seed: number): () => number {
 /** Seconds the lance of light takes to grow to its full length. */
 const LANCE_GROWS = 0.3;
 
-/** How long a chibi's weapon is (frame pixels): the longest it is ever seen, for turned toward us it looks shorter. */
+/** How long a chibi's weapon is (frame pixels): the longest it is ever seen, for turned toward us it looks shorter. Known by the sheet it was measured on, for the first a hero has shows only a few poses. */
 const weaponLong = new WeakMap<object, number>();
 function longest(chibi: ChibiAnim): number {
-  let long = weaponLong.get(chibi.hero);
+  const { side } = chibi.views;
+  let long = side && weaponLong.get(side);
   if (!long) {
     long = 1;
-    for (const frames of Object.values(chibi.views.side?.frames ?? {})) for (const { held } of frames) if (held?.[0]) long = Math.max(long, Math.hypot(held[0].tip.x - held[0].butt.x, held[0].tip.y - held[0].butt.y));
-    weaponLong.set(chibi.hero, long);
+    for (const frames of Object.values(side?.frames ?? {})) for (const { held } of frames) if (held?.[0]) long = Math.max(long, Math.hypot(held[0].tip.x - held[0].butt.x, held[0].tip.y - held[0].butt.y));
+    if (side) weaponLong.set(side, long);
   }
   return long;
 }
@@ -1662,7 +1663,8 @@ export class Renderer {
         if (r >= 0 && r < 1) return { clip: 'skill', frame: anim.charge + Math.min(rel - 1, Math.floor(r * rel)) };
       }
     }
-    if (moving) return { clip: 'move', frame: Math.floor((phase / (Math.PI * 2)) * len.move) % len.move };
+    // (One that a gale drags along does not run there.)
+    if (moving && !view.world.sliding(e.id)) return { clip: 'move', frame: Math.floor((phase / (Math.PI * 2)) * len.move) % len.move };
     // Stunned, it does not so much as shift its feet.
     if (stunLeft(e.snap, this.snapAge(e, view.world.serverNow())) > 0) return { clip: 'idle', frame: 0 };
     const offset = e.id * 0.37;
@@ -2097,7 +2099,7 @@ export class Renderer {
       if (now < f.born || grounded(f)) continue; // A swing's sweep waits for the weapon to come round.
       const k = clamp((now - f.born) / f.life, 0, 1);
       // What rolls along the floor stops at the walls, before the bodies as behind them.
-      const low = LOW.has(f.kind);
+      const low = f.walled || LOW.has(f.kind);
       if (low) {
         g.save();
         g.clip(this.floorPath);
@@ -2326,7 +2328,7 @@ export class Renderer {
   /** Which way the swing a sweep goes with turns on screen, as its hero is seen when it starts. */
   private sweepTurn(view: View, f: Fx): 1 | -1 {
     const { world } = view;
-    const e = f.follow !== null ? world.ents.get(f.follow) : undefined;
+    const e = world.ents.get(f.follow ?? f.by ?? -1);
     const act = e && world.acts.get(e.id);
     if (!e || !act) return 1;
     const chibi = chibiOf(world, e);

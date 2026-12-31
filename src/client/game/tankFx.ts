@@ -225,7 +225,7 @@ export function shockFront(g: G, R: number, depth: number, width: number, seed: 
 }
 
 /** A colour ("#rrggbb") lighter (k above 0) or darker. */
-export function tone(hex: string, k: number): string {
+function tone(hex: string, k: number): string {
   const v = parseInt(hex.slice(1), 16);
   const f = (c: number): number => Math.round(clamp(k >= 0 ? c + (255 - c) * k : c * (1 + k), 0, 255));
   return `rgb(${f((v >> 16) & 255)}, ${f((v >> 8) & 255)}, ${f(v & 255)})`;
@@ -1094,7 +1094,7 @@ export function drawDust(g: G, x: number, y: number, size: number, age: number, 
 // ── Auras ────────────────────────────────────────────────────────────────────────────────────
 
 /** One tongue of flame standing at (x, y), bent by the draught. */
-export function tongue(g: G, x: number, y: number, wide: number, tall: number, sway: number): void {
+function tongue(g: G, x: number, y: number, wide: number, tall: number, sway: number): void {
   g.beginPath();
   g.moveTo(x - wide, y);
   g.bezierCurveTo(x - wide * 1.25, y - tall * 0.35, x - wide * 0.2 + sway * 0.4, y - tall * 0.55, x + sway, y - tall);
