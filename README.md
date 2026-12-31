@@ -203,10 +203,10 @@ Dragoon's own opening never comes, and their health keeps falling from full to n
 
 | | Dragoon | Blademaster | Flame Warden |
 | --- | --- | --- | --- |
-| Damage per second over whole dungeons | 1,700 | 1,660 | 2,060 |
-| Right-click blows that find their foe open | 78% | 66% | 94% |
-| Time to clear a dungeon | 12:29 | 12:33 | 11:39 |
-| Falls, and party wipes, per run | 0.25, 0.05 | 0.31, 0.02 | 0.34, 0.07 |
+| Damage per second over whole dungeons | 1,690 | 1,660 | 2,030 |
+| Right-click blows that find their foe open | 77% | 65% | 92% |
+| Time to clear a dungeon | 12:34 | 12:35 | 11:48 |
+| Falls, and party wipes, per run | 0.16, 0.05 | 0.22, 0.04 | 0.44, 0.10 |
 | Damage per second to one dummy, and to four | 1,450, 5,740 | 1,540, 6,280 | 1,720, 6,880 |
 
 The falls and wipes are too few to tell the three apart. A scripted player on a pack of four at full
@@ -379,7 +379,7 @@ What that means in a fight:
   second wave three seconds later finishes him 97 times in 100. With the Staff healer behind them,
   both clear a wave every time, and a second one straight after nine times in ten.
 - Either Tank keeps a party alive. Over 288 test dungeons, half of them with each, AI parties wipe in
-  4% of the Dark Knight's runs and 6% of the Guardian's, and either Tank falls 0.08 times a run. The
+  8% of the Dark Knight's runs and 6% of the Guardian's, and either Tank falls 0.09 times a run. The
   monsters of a fight spend about 3% of it on someone other than the Tank. (Count on a thousand runs or
   so to tell one setting from another: two sets of 192 with the same rules can come out at 4% and 10%.)
 - An AI Dark Knight meets nine tank-busters in ten with Parry or Deathless. An AI Guardian meets seven
@@ -1054,7 +1054,7 @@ npx tsx scripts/chibi-sheet.ts   # contact sheets of a chibi hero's clips in thr
 
 The simulation tests have five AI parties with different weapons clear entire dungeons. That checks
 the generator, the combat rules, every boss and the AI together, and keeps the balance honest: AI
-parties clear a dungeon in about 9 to 15 minutes, one run in twenty or so with a wipe, and with the
+parties clear a dungeon in about 9 to 16 minutes, one run in fifteen or so with a wipe, and with the
 Ward of Rhuin in place of a Staff healer they do as well. `test/teamwork.test.ts` checks the aggro
 balance: damage dealers with a pack on them fall in seconds, a tank lasts far longer, and a tank
 facing big packs alone falls but wins with a healer. It also checks how AI companions take
