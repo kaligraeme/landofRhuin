@@ -45,19 +45,19 @@ const TIMING: PerClip<ClipTiming> = {
 /**
  * Frames: the figure stands in the middle of each, with room all round for the arcs of the spins and
  * the wind of Galeturn, which run nearly as far out as they hit (204 px). Overhead there is room for
- * Executioner's X, three times the figure's height, which away from the viewer stands on the floor
- * beyond it, and for the giant moons of Twin Moons; underneath for the near side of the rings and,
- * toward the viewer, for what lies ahead: the X again. The game crops every frame to what is
- * painted, so the spare room costs nothing there. The figure is about 92 px tall, 2 tiles in game.
+ * Executioner: the blades of light in its leap, and its X, nearly three times the figure's height,
+ * which away from the viewer stands on the floor beyond it and so reaches highest; underneath for
+ * the near side of the rings and, toward the viewer, for the feet of the X. The game crops every
+ * frame to what is painted, so the spare room costs nothing there. The figure is about 92 px tall, 2 tiles in game.
  */
 export const BLADEMASTER_HERO: ChibiHero = chibiHero(
   BLADEMASTER,
   { ...CORE_MOVES, ...COMBO_MOVES, ...SKILL_MOVES, ...STATE_MOVES },
   TIMING,
   {
-    side: { w: 420, h: 326, ax: 210, ay: 252 },
-    front: { w: 420, h: 412, ax: 210, ay: 222 },
-    back: { w: 420, h: 400, ax: 210, ay: 306 },
+    side: { w: 420, h: 336, ax: 210, ay: 260 },
+    front: { w: 420, h: 348, ax: 210, ay: 264 },
+    back: { w: 420, h: 382, ax: 210, ay: 308 },
   },
   2 / 92,
   92,

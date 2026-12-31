@@ -5,30 +5,32 @@
  * and Cataclysm Blades' stretch over the server's wind-up (0.4 and 0.6 s), the others take 0.06 s
  * each, and the rest share the clip's seconds. A weapon skill's clip is named after its hotbar slot.
  *
- *   special  10  (3 wind-up) Executioner, the killing blow: a dip, then both blades raised high and
- *                crossed overhead, up on the toes, then a leap up off the floor, light running up out
- *                of both sabres into two crossed blades longer than the body is tall (the wind-up);
- *                then a drop into the deepest of lunges, both brought down at once: a crimson X three
- *                times the figure's height ahead, white-hot where its strokes cross, slammed down so
- *                its feet bite the floor, a spray of crimson and a shock rolling out; the slam is
- *                held, then a rise
+ *   special  10  (3 wind-up) Executioner, the killing blow: a deep dip with both blades swept back
+ *                like wings, then both raised high and crossed overhead, up on the toes, then a leap
+ *                up off the floor, light running on out of both sabres into two crossed blades longer
+ *                than the body is tall (the wind-up); then a drop into the deepest of lunges, both
+ *                brought down at once: a crimson X nearly three times the figure's height towering
+ *                behind them, white-hot where its strokes cross, slammed down so its feet bite the
+ *                floor ahead, a spray of crimson and a shock rolling out; the slam is held, then a rise
  *   q        10  (1 wind-up) Galeturn: coiled to the left, then two full turns with both arms flung
  *                out and the blades level, short crimson and rose arcs close behind them, while
- *                broad ribbons of violet-blue wind run in along the floor from all round, from as far
- *                out as the spin takes hold of foes to right under the feet: a drain, not a column;
+ *                ribbons of violet-blue wind, a loose strand beside each, run in along the floor from
+ *                all round, from as far out as the spin takes hold of foes to right under the feet: a
+ *                drain, not a column;
  *                then the turn slows into the stance as the last of it is drawn in
  *   e         7  (1 wind-up) Blademaster's Lunge: pressed down over the back leg, then a lunge so low
  *                the body is nearly level, a knee drawn up under it and the back leg straight out, the
- *                right sabre driven out ahead and the left trailing like a wing, a long crimson
- *                streak behind each; then a skid to a stop, boots ploughing the floor, as the light of
- *                both blades whips on round in two low moons. The server does the moving, so it plays
- *                in place; it is short, and starts as low as it stops, for a second lunge springs
- *                straight out of the first
+ *                right sabre driven out ahead and the left thrown up behind like a raised wing, a long
+ *                crimson streak behind each; then a skid to a stop, boots ploughing the floor and the
+ *                left sabre dug into it behind as a brake, throwing sparks. No arcs in it: those are the
+ *                combo's. The server does the moving, so it plays in place; it is short, and starts as
+ *                low as it stops, for a second lunge springs straight out of the first
  *   r        10  (1 wind-up) Twin Tempo (attacks come twice as fast for a while): both blades gathered
  *                low, flung wide, spun once round in the hands, the left a beat behind the right, each
- *                leaving a wheel of crimson, then brought down and crossed low in front, two great
- *                crimson arcs one hard on the other, in a drop into a deep crouch, coat and hair
- *                snapping up. No wind in it, nothing blue and no second image of the figure
+ *                leaving a wheel of crimson, then brought down and crossed low in front, open like
+ *                shears, two great crimson arcs one hard on the other running round through each other
+ *                behind the figure, in a drop into a deep crouch, coat and hair snapping up. No wind in
+ *                it, nothing blue and no second image of the figure
  *   ult      14  (4 wind-up) Cataclysm Blades: arms spread low with the blades pointing out, she
  *                gathers a huge violet-blue funnel of wind that lifts her coat and hair (the
  *                wind-up), then a ruinous spin, the widest of all her arcs: a crimson ring and a ring
@@ -47,7 +49,7 @@
 import type { RGB, Vec } from '../../paint.js';
 import { DUST, DUST_DARK, glowLine, puff } from '../fx.js';
 import { type ChibiPose, clamp, DEPTH, type FxContext, lerp, mix, pose, type V3 } from '../rig.js';
-import { arc, BLOOD, both, crossMark, CUT, cut, DUSK, fromReady, GALE, type Level, level, mixRGB, onHead, quake, REACH, READY, settle, splash, tipTrails, vortex, wheel, WIND } from './moves-core.js';
+import { arc, bladeTip, BLOOD, both, crossMark, CUT, cut, DUSK, fromReady, GALE, type Level, mixRGB, onHead, quake, READY, settle, splash, tipTrails, vortex, wheel, WIND } from './moves-core.js';
 
 const S = READY;
 
@@ -55,7 +57,7 @@ const S = READY;
 
 const FURROW: RGB = [62, 54, 50];
 
-/** A skid (strength k): furrows ploughed behind her boots and a bank of dust and grit thrown up ahead of them. */
+/** A skid (strength k): furrows ploughed behind the boots and a bank of dust and grit piling up ahead of them. The back boot's, and what lies beyond the figure, stays under it, off the coat. */
 const skid =
   (k: number) =>
   (x: FxContext): void => {
@@ -64,22 +66,55 @@ const skid =
       if (leg.end[1] > rig.build.ankle + 3) continue;
       const g: V3 = [leg.end[0], 0, leg.end[2]];
       const a = x.proj([g[0] - 3, 0, g[2]]);
-      const b = x.proj([g[0] - 3 - 22 * k, 0, g[2]]);
+      const b = x.proj([g[0] - 3 - 34 * k, 0, g[2]]);
       glowLine(x.c, a, b, FURROW, 0.85 * k, true);
       glowLine(x.c, [a[0], a[1] + 1], [b[0], b[1] + 1], DUST_DARK, 0.55 * k, true);
-      for (let i = 0; i < 3; i++) {
-        const p = x.proj([g[0] + 5 + i * 3.5, 0, g[2] + (hash(i, s + 84) - 0.5) * 4]);
-        const r = (3.2 - i * 0.7) * (0.6 + 0.5 * k);
-        puff(x.c, p[0], p[1] - r * 0.7 - i, r, i % 2 ? DUST_DARK : DUST, 0.6 * k);
-      }
       for (let i = 0; i < 6; i++) {
-        const p = x.proj([g[0] + 4 + hash(i, s + 80) * 12 * k, hash(i, s + 81) * 9 * k, g[2] + (hash(i, s + 82) - 0.5) * 6]);
-        x.c.glow(p[0], p[1], i % 2 ? DUST : DUST_DARK, 0.95 * k);
+        const p3: V3 = [g[0] + 4 + i * 4.2, 0, g[2] + (hash(i, s + 84) - 0.5) * 9];
+        const p = x.proj(p3);
+        const r = (6 - i * 0.75) * (0.45 + 0.55 * k);
+        puff(x.c, p[0], p[1] - r * 0.7 - (i % 3) * 2.4 * k, r, i % 2 ? DUST_DARK : DUST, 0.6 * k, s === 2 || x.behind(p3));
+      }
+      for (let i = 0; i < 9; i++) {
+        const p3: V3 = [g[0] + 6 + hash(i, s + 80) * 26 * k, hash(i, s + 81) * 18 * k, g[2] + (hash(i, s + 82) - 0.5) * 12];
+        const p = x.proj(p3);
+        x.c.glow(p[0], p[1], i % 2 ? DUST : DUST_DARK, 0.95 * k, x.behind(p3));
       }
     }
   };
 
-/** Dust flung back off the floor by the boot that drives off it (strength k): under the figure, so it never drifts over the face in a lunge at the viewer. */
+/**
+ * The left sabre dragged through the floor as a brake (the lunge's stop): a furrow of crimson
+ * light `len` px long behind its point, white-hot where it bites and cooling to blood red, and a
+ * plume of sparks thrown up and back along it; `k` its strength.
+ */
+const gouge =
+  (k: number, len: number) =>
+  (x: FxContext): void => {
+    const { c, rig, hash } = x;
+    const tip = bladeTip(rig.offhand);
+    const at = (d: number, up = 0, aside = 0): Vec => x.proj([tip[0] - d, up, tip[2] + aside]);
+    for (let i = 0; i <= len; i++) {
+      const t = i / len;
+      const p = at(i);
+      const w = Math.round(2.4 * (1 - t));
+      for (let j = -w; j <= w; j++) c.glow(p[0], p[1] + j, t < 0.3 && Math.abs(j) < 2 ? CUT.hot : t < 0.65 ? CUT.core : BLOOD, k * (1 - t * 0.7), true);
+    }
+    for (let i = 0; i < 22; i++) {
+      // Each spark a short streak somewhere along its own arc back from the point.
+      const t = 0.3 + 0.7 * hash(i, 221);
+      const far = (20 + 62 * hash(i, 222)) * (len / 96);
+      const high = 8 + 30 * hash(i, 223);
+      const aside = (hash(i, 224) - 0.5) * 34;
+      const spot = (u: number): Vec => at(far * u, 2 + high * 2.6 * u * (1 - 0.7 * u), aside * u);
+      const m = spot(t);
+      glowLine(c, spot(t - 4 / far), m, i % 3 ? CUT.core : CUT.thread, 0.9 * k, true);
+      c.glow(m[0], m[1], CUT.hot, k, true);
+      c.glow(m[0], m[1] + 1, CUT.core, 0.8 * k, true);
+    }
+  };
+
+/** Dust flung back off the floor by the back boot (strength k): under the figure, so it never drifts over the face or the coat in a deep pose. */
 const scuff =
   (k: number) =>
   ({ c, rig, proj, hash }: FxContext): void => {
@@ -233,32 +268,33 @@ const risers =
 
 /**
  * The light running up both blades as they stand crossed overhead (Executioner's wind-up):
- * a long blade of crimson light along each sabre, from its guard to `len` lengths of the steel,
- * pointed at its tip, white-hot down its middle; `k` its strength. Since both follow the steel, the
- * cross they make is the X about to come down.
+ * a long blade of crimson light along each sabre, from its guard through its point and on to `len`
+ * lengths of the steel, pointed at its tip, white-hot down its middle; `k` its strength. It passes
+ * behind the head. Since both follow the steel, the cross they make is the X about to come down.
  */
 const longBlades =
   (k: number, len: number) =>
   (x: FxContext): void => {
     const { c, rig } = x;
     for (const g of [rig.weapon, rig.offhand]) {
-      const a = x.proj(add(g.o, g.u, 6));
-      const b = x.proj(add(g.o, g.u, REACH * len));
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const d: Vec = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
-      // Behind the head where the blade is farther from the viewer than it is.
-      const under = x.depth(add(g.o, g.u, REACH)) < x.depth(rig.head.o);
-      const thick = 2 + 5.5 * k;
+      const o = x.proj(g.o);
+      const p = x.proj(bladeTip(g));
+      const v: Vec = [p[0] - o[0], p[1] - o[1]];
+      const L = Math.hypot(v[0], v[1]) * len || 1;
+      const d: Vec = [(v[0] * len) / L, (v[1] * len) / L];
+      const under = x.depth(bladeTip(g)) < x.depth(rig.head.o);
+      const thick = 2 + 7 * k;
       const e = Math.ceil(thick) + 1;
-      for (let py = Math.floor(Math.min(a[1], b[1])) - e; py <= Math.max(a[1], b[1]) + e; py++) {
-        for (let px = Math.floor(Math.min(a[0], b[0])) - e; px <= Math.max(a[0], b[0]) + e; px++) {
-          const dx = px + 0.5 - a[0];
-          const dy = py + 0.5 - a[1];
+      const b: Vec = [o[0] + d[0] * L, o[1] + d[1] * L];
+      for (let py = Math.floor(Math.min(o[1], b[1])) - e; py <= Math.max(o[1], b[1]) + e; py++) {
+        for (let px = Math.floor(Math.min(o[0], b[0])) - e; px <= Math.max(o[0], b[0]) + e; px++) {
+          const dx = px + 0.5 - o[0];
+          const dy = py + 0.5 - o[1];
           const t = (dx * d[0] + dy * d[1]) / L;
-          if (t <= 0 || t >= 1) continue;
+          if (t <= 0.04 || t >= 1) continue;
           const w = Math.max(0.5, thick * Math.min(1, 0.35 + t * 2.6) * Math.pow(1 - t, 0.7));
           const q = Math.abs(dy * d[0] - dx * d[1]) / w;
-          if (q > 1 || (!under && onFaceAt(x, [px, py]))) continue;
+          if (q > 1 || (!under && onHead(x, px, py))) continue;
           c.glow(px, py, q < 0.34 ? CUT.hot : q < 0.72 ? CUT.core : CUT.deep, Math.min(1, k * 1.2) * (q < 0.72 ? 1 : 0.7), under);
         }
       }
@@ -269,29 +305,29 @@ const longBlades =
 const GALE_R = 204;
 
 /**
- * Galeturn's wind: ribbons of violet-blue wind running in along the floor toward the feet from all
- * round, curling a little the way the body spins. Each lies on the floor in one long brush stroke from
- * the rim to the feet: pointed and white-hot at its head, which is its inner end, broad behind it,
- * pale along its leading edge, and fading out along its tail; bright beats run in along it, so which
- * way the wind goes shows even once it has arrived. Every other one follows a beat behind. `trip`
- * runs them in: 0 when the first set out from the rim, about 1 when they arrive, 2 when their
- * tails have been drawn in after them; advance it every frame. Flecks of light are dragged in over
- * the floor with them. All of it lies under the figure.
+ * Galeturn's wind: ribbons of violet-blue wind running in along the floor toward the feet from all round,
+ * curling a little the way the body spins. Each lies on the floor in one long brush stroke from the rim to
+ * the feet: pointed and white-hot at its head, which is its inner end, broad behind it, pale along its
+ * leading edge, a loose strand running beside it, and fading out along its tail; bright beats run in along
+ * it, so which way the wind goes shows even once it has arrived. Every other one follows a beat behind.
+ * `trip` runs them in: 0 when the first set out from the rim, about 1 when they arrive, 2 when their tails
+ * have been drawn in after them; advance it every frame. Flecks of light are dragged in over the floor
+ * with them. All of it lies under the figure.
  */
 const inflow =
-  (k: number, trip: number, n = 9) =>
+  (k: number, trip: number, n = 11) =>
   (x: FxContext): void => {
     const { c, rig, hash } = x;
     const g = rig.pelvis.o;
     const P = x.proj([g[0], 0, g[2]]);
     // How far round a ribbon curls on its way in, as a tangent: a little under 45 degrees off the straight way in.
-    const curl = 0.8;
+    const curl = 0.95;
     const slant = 1 / Math.hypot(1, curl);
     /** Where a ribbon's head is on its trip `u`: it gathers speed as it nears the middle. */
     const at = (u: number): number => 13 + (GALE_R - 13) * Math.pow(1 - clamp(u, 0, 1), 1.2);
     const lanes = Array.from({ length: n }, (_, i) => {
       const u = trip - (i % 2) * 0.18 - hash(i, 201) * 0.08;
-      return { u, head: at(u), tail: Math.min(GALE_R, at(u - 1)), wide: 22 + 8 * hash(i, 202), beat: hash(i, 206) };
+      return { u, head: at(u), tail: Math.min(GALE_R, at(u - 1)), wide: 17 + 6 * hash(i, 202), beat: hash(i, 206) };
     });
     const step = (Math.PI * 2) / n;
     /** The tone and strength of the wind at a point of the floor (from the feet, flat), or null. */
@@ -302,14 +338,18 @@ const inflow =
       const i = Math.round(a / step);
       const lane = lanes[((i % n) + n) % n] as (typeof lanes)[number];
       if (lane.u <= 0 || lane.tail - lane.head < 4) return null;
-      const t = (r - lane.head) / (lane.tail - lane.head);
+      // How far along the ribbon, measured the way it runs, so that its ends come to points.
+      const off = (a - i * step) * r;
+      const along = r - off * curl * slant * slant;
+      const t = (along - lane.head) / (lane.tail - lane.head);
       if (t < 0 || t > 1) return null;
       const w = lane.wide * (0.22 + 0.78 * (r / GALE_R)) * Math.sin(Math.PI * Math.pow(0.004 + 0.992 * t, 0.72));
-      const q = ((a - i * step) * r * slant) / Math.max(0.9, w);
-      if (Math.abs(q) > 1) return null;
+      const q = (off * slant) / Math.max(0.9, w);
+      // A ribbon is a broad band with a loose strand running beside it.
+      if (Math.abs(q) > 1 || (w > 4 && q < -0.5 && q > -0.74)) return null;
       // Each beat is an arrowhead pointing the way it runs.
       const beat = (r / 74 - Math.abs(q) * 0.2 + trip * 1.9 + lane.beat + 1) % 1;
-      const tone = r - lane.head < 9 ? 0 : q > 0.74 ? 1 : q > 0.5 ? 0 : beat < 0.22 && q > -0.6 ? 3 : q > -0.2 ? 2 : q > -0.36 ? 3 : 4;
+      const tone = along - lane.head < 10 ? 0 : q < -0.5 ? 3 : q > 0.74 ? 1 : q > 0.48 ? 0 : beat < 0.22 ? 3 : q > -0.12 ? 2 : 4;
       return [tone, 1 - 0.75 * Math.pow(t, 1.6)];
     };
     const tones: RGB[] = [GALE.hot, GALE.rim, GALE.core, GALE.thread, GALE.deep];
@@ -343,15 +383,15 @@ const inflow =
   };
 
 /**
- * The crimson streaks the two blades leave in the lunge: behind each a long swathe of light, as
- * broad at its head as the blade is seen from there (and never less than `least`), drawn out to a
- * point `len` behind along the line its tip took: a pale rim and a white-hot line along that, hot
- * crimson inside, darkening. Under the figure, so it is never hidden. Toward the viewer and away
- * they are drawn longer than they would show, or they would shrink to stubs, and close up with
- * distance.
+ * The crimson streaks the two blades leave in the lunge: behind each a long swathe of light, as broad at
+ * its head as the blade is seen from there (side on never less than `least`), drawn out to a point `len`
+ * behind along the line its tip took (`left` false leaves out the left blade's): a pale rim and a white-
+ * hot line along that, hot crimson inside, darkening. Under the figure, so it is never hidden. Toward the
+ * viewer and away they are drawn longer than they would show, or they would shrink to stubs, and close up
+ * with distance.
  */
 const wakes =
-  (k: number, len: number, least = 17) =>
+  (k: number, len: number, o: { least?: number; left?: boolean } = {}) =>
   (x: FxContext): void => {
     const { c, cam, rig, hash } = x;
     const v = cam.vec(dashWay(x));
@@ -360,8 +400,9 @@ const wakes =
     const L = len * (side ? vl : vl * 1.7);
     const dusky = mixRGB(CUT.core, CUT.deep, 0.4);
     const mid = x.proj([rig.pelvis.o[0], 30, rig.pelvis.o[2]]);
-    for (const g of [rig.weapon, rig.offhand]) {
-      const tip = x.proj(add(g.o, g.u, REACH));
+    const least = o.least ?? 17;
+    for (const g of o.left === false ? [rig.weapon] : [rig.weapon, rig.offhand]) {
+      const tip = x.proj(bladeTip(g));
       const root = x.proj(add(g.o, g.u, 5));
       // Which way it trails: straight back, and in toward the body's middle when seen end on.
       let d: Vec = [-v[0] / vl, -v[1] / vl];
@@ -375,9 +416,9 @@ const wakes =
       const rel: Vec = [root[0] - tip[0], root[1] - tip[1]];
       const back = rel[0] * d[0] + rel[1] * d[1];
       const across = rel[0] * n[0] + rel[1] * n[1];
-      // Side on the swathe rises from the blade's line; end on it lies in from the tip.
-      const s = side ? (n[1] < 0 ? 1 : -1) : Math.sign(across) || 1;
-      const A = side ? Math.max(least, Math.abs(across)) : clamp(Math.abs(across), 12, 20);
+      // It lies in from the line of the tip, over the steel; behind a blade level with the floor side on, it rises from it.
+      const s = side && Math.abs(across) < least ? (n[1] < 0 ? 1 : -1) : Math.sign(across) || 1;
+      const A = side ? Math.max(least, Math.abs(across)) : clamp(Math.abs(across), 14, 24);
       const e = Math.ceil(L + Math.abs(back) + A);
       for (let py = Math.max(0, Math.floor(tip[1] - e)); py <= Math.min(c.h - 1, tip[1] + e); py++) {
         for (let px = Math.max(0, Math.floor(tip[0] - e)); px <= Math.min(c.w - 1, tip[0] + e); px++) {
@@ -434,8 +475,9 @@ const pinwheel =
 
 /**
  * The two great arcs of Twin Tempo's cross, `right` and `left` their strengths: each from high over
- * its blade's own side out, down and round low across the body to just past the other foot (`grown` of
- * the way), so the two cross low in front.
+ * its blade's own side out, down and round under the body, then up again past the other foot (the left
+ * one `grown` of the way), so the two run through each other low down, like two links of a chain. They
+ * lie behind the figure, so the crossed blades show against them.
  */
 const tempo =
   (right: number, left: number, grown = 1) =>
@@ -445,7 +487,7 @@ const tempo =
     for (const [k, way, full] of [[right, own, 1], [left, own === 1 ? -1 : 1, grown]] as const) {
       if (k <= 0) continue;
       const at = add([g[0] + 8, 46, 0], x.cam.local([1, 0, 0]), way * 42);
-      facing(at, way, -84, -84 + 226 * full, k, 98, 42, { flat: 0.78 })(x);
+      facing(at, way, -84, -84 + 258 * full, k, 98, 42, { flat: 0.78, under: true })(x);
     }
   };
 
@@ -459,11 +501,11 @@ const add = (o: V3, u: V3, k: number): V3 => [o[0] + u[0] * k, o[1] + u[1] * k, 
 
 // ── Executioner ──────────────────────────────────────────────────────────────────────────────
 
-/** Both blades raised high and crossed overhead, the back arched, up on the toes. */
-const RAISED: ChibiPose = pose(S, { x: -4, y: 0, lean: -16, twist: 0, head: -2, look: 0, footF: [9, -4, 5.8], footB: [-10, -1, 5.2], handF: [-3, -14, 17], weapon: 12, roll: -22, yaw: 0, big: 1.25, handB: [-3, -14, 17], weaponB: -20, rollB: -22, yawB: 0, bigB: 1.25, face: 'grit', wind: 0.2, lift: 0.6 });
+/** Both blades raised high and crossed overhead, the back arched, up on the toes: the hands a little apart, so that they cross well above the crown in all three views. */
+const RAISED: ChibiPose = pose(S, { x: -4, y: 0, lean: -16, twist: 0, head: -2, look: 0, footF: [9, -4, 5.8], footB: [-10, -1, 5.2], handF: [-8, -15, 17], weapon: 12, roll: -34, yaw: 0, big: 1.25, handB: [8, -15, 17], weaponB: -12, rollB: -24, yawB: 0, bigB: 1.25, face: 'grit', wind: 0.2, lift: 0.6 });
 /** Brought down: both blades crossing low in front, dropped into the deepest of lunges. */
 const CHOP: ChibiPose = pose(S, { x: 13, y: 17, lean: 44, twist: 0, head: -30, look: -2, footF: [32, 0, 8], footB: [-13, 0, 7], handF: [15, 15, 3], weapon: 128, roll: 40, yaw: 0, big: 1.35, handB: [15, 15, 3], weaponB: 128, rollB: 40, yawB: 0, bigB: 1.35, face: 'shout', wind: 1.1, lift: 0.2, flare: 0.3 });
-/** Where the X stands: well ahead, from three times the figure's height to the floor. */
+/** Where the X stands: well ahead, from nearly three times the figure's height down to the floor. */
 const X_AHEAD = 98;
 const X_SIZE = 300;
 const X_THICK = 22;
@@ -471,18 +513,18 @@ const X_THICK = 22;
 const rend = (k: number, flung: number, wave: number, o: { flash?: number; up?: number; land?: number } = {}): ((x: FxContext) => void) => both(quake(wave, [56, 0, 0], 128), crossMark(k, X_SIZE, X_AHEAD, { thick: X_THICK, ...o }), flung < 1 ? splash(flung, [X_AHEAD - 20, 46, 0], 11, 3.2) : undefined);
 
 const special: ChibiPose[] = [
-  // Wind-up: a dip, the blades swept up from the stance...
-  fromReady(pose(S, { x: -4, y: 12, lean: 12, twist: 0, head: -4, handF: [14, 6, 12], weapon: 34, roll: 6, yaw: 0, handB: [14, 6, 13], weaponB: 402, rollB: 6, yawB: 0, face: 'grit', wind: 0.25, fx: { rune: 0.6, runeB: 0.6 } }), 0.65),
+  // Wind-up: a deep dip, both blades swept back like wings...
+  fromReady(pose(S, { x: -5, y: 17, lean: 40, twist: 0, head: -20, look: 0, footF: [14, 0, 6.8], footB: [-14, 0, 6.4], handF: [-9, 6, 15], roll: 0, yaw: -34, big: 1.15, handB: [-9, 6, 15], rollB: 0, yawB: -34, bigB: 1.15, face: 'grit', wind: 0.1, lift: 0.3, fx: { rune: 0.7, runeB: 0.7 } }), 0.85, { weapon: -100, weaponB: -100 }),
   // ...raised and crossed overhead, up on the toes, light running up out of them...
-  pose(RAISED, { phase: 0.1, fx: { rune: 0.9, runeB: 0.9, aura: 0.5, extra: both(longBlades(0.6, 1.7), crossGleam(1)) } }),
+  pose(RAISED, { phase: 0.1, fx: { rune: 0.9, runeB: 0.9, aura: 0.5, extra: both(longBlades(0.6, 2), crossGleam(1)) } }),
   // ...and a leap up off the floor, stretched tall, the two blades of light towering overhead.
-  pose(RAISED, { x: -2, y: -14, lean: -20, head: -4, footF: [10, -20, 5.8], footB: [-9, -14, 5.2], handF: [-4, -15, 17], handB: [-4, -15, 17], weapon: 10, weaponB: -20, big: 1.45, bigB: 1.45, lift: 1, flare: 0.3, phase: 0.2, face: 'shout', fx: { rune: 1, runeB: 1, aura: 1, extra: both(longBlades(1, 2.8), crossGleam(2)) } }),
-  // The chop: dropped from the leap, both at once, a crimson X three times the figure's height, white-hot
+  pose(RAISED, { x: -2, y: -14, lean: -20, head: -4, footF: [10, -20, 5.8], footB: [-9, -14, 5.2], handF: [-9, -16, 17], handB: [7, -16, 17], big: 1.45, bigB: 1.45, lift: 1, flare: 0.3, phase: 0.2, face: 'shout', fx: { rune: 1, runeB: 1, aura: 1, extra: both(longBlades(1, 3.6), crossGleam(2)) } }),
+  // The chop: dropped from the leap, both at once, a crimson X nearly three times the figure's height, white-hot
   // where its strokes cross...
-  pose(CHOP, { phase: 0.35, fx: { rune: 1, runeB: 1, dust: 1, extra: rend(1, 0, 0.12, { flash: 1, up: 24 }) } }),
+  pose(CHOP, { phase: 0.35, fx: { rune: 1, runeB: 1, extra: both(scuff(1), rend(1, 0, 0.12, { flash: 1, up: 24 })) } }),
   // ...slammed down through the floor as the lunge is held, the spray flying and the shock rolling out.
-  pose(CHOP, { y: 17.5, lean: 46, weapon: 132, weaponB: 132, big: 1.25, bigB: 1.25, wind: 0.8, lift: 0.5, phase: 0.5, face: 'shout', fx: { rune: 0.9, runeB: 0.9, dust: 0.8, extra: rend(0.95, 0.45, 0.4, { flash: 0.6, land: 1 }) } }),
-  pose(CHOP, { y: 17.5, lean: 46, weapon: 132, weaponB: 132, big: 1.15, bigB: 1.15, wind: 0.5, lift: 0.4, phase: 0.62, face: 'grit', fx: { rune: 0.7, runeB: 0.7, dust: 0.5, extra: rend(0.6, 0.9, 0.75) } }),
+  pose(CHOP, { y: 17.5, lean: 46, weapon: 132, weaponB: 132, big: 1.25, bigB: 1.25, wind: 0.8, lift: 0.5, phase: 0.5, face: 'shout', fx: { rune: 0.9, runeB: 0.9, extra: both(scuff(0.6), rend(0.95, 0.45, 0.4, { flash: 0.6, land: 1 })) } }),
+  pose(CHOP, { y: 17.5, lean: 46, weapon: 132, weaponB: 132, big: 1.15, bigB: 1.15, wind: 0.5, lift: 0.4, phase: 0.62, face: 'grit', fx: { rune: 0.7, runeB: 0.7, extra: rend(0.6, 0.9, 0.75) } }),
   // Rising out of it as the X fades.
   pose(CHOP, { y: 15, lean: 36, handF: [13, 14, 4], weapon: 126, handB: [13, 14, 4], weaponB: 122, big: 1.06, bigB: 1.06, wind: 0.3, lift: 0.3, phase: 0.8, face: 'stern', fx: { rune: 0.3, runeB: 0.3, extra: rend(0.24, 1, 1) } }),
   settle(CHOP, 0.45, { big: 1.04, bigB: 1.04, wind: 0.3, lift: 0.25, phase: 0.9, face: 'stern' }),
@@ -555,24 +597,22 @@ const q: ChibiPose[] = [
 
 // ── Blademaster's Lunge ──────────────────────────────────────────────────────────────────────
 
-/** The lunge: so low the body is nearly level, the lead knee drawn up under it and the back leg straight out behind, the right sabre driven out ahead, the left trailing like a wing. */
-const LUNGE: ChibiPose = pose(S, { x: 12, y: 13.5, lean: 80, twist: -16, head: -50, look: 6, footF: [31, -1, 6.4], footB: [-20, -2, 5], handF: [17, 2, 15], weapon: 95, roll: 0, yaw: 12, big: 1.45, handB: [-10, 2, 16], weaponB: -96, rollB: 0, yawB: -40, bigB: 1.35, face: 'shout', wind: 1.2, lift: 0.7 });
-/** The stop: thrown back against its own speed, both boots ploughing the floor, both blades swept round low and wide to the front. */
-const STOP: ChibiPose = pose(S, { x: -1, y: 18, lean: 38, twist: 0, head: -26, look: -2, footF: [27, 0, 8.4], footB: [-13, 0, 7.4], handF: [14, 9, 14], weapon: 96, roll: 0, yaw: 6, big: 1.3, handB: [4, 9, 17], weaponB: 96, rollB: 0, yawB: 74, bigB: 1.3, face: 'grit', wind: -0.2, lift: 0.8, flare: 0.7, phase: 0.6 });
-/** The two low moons the stop leaves, each blade's from behind round its own side to ahead (strength k). */
-const reap = (k: number, w: number): ((x: FxContext) => void) => both(level(-160, -24, k, { height: 14, r: 112, w, open: 0.04 }), level(160, 24, k, { height: 14, r: 112, w, open: 0.04 }));
+/** The lunge: so low the body is nearly level, the lead knee drawn up under it and the back leg straight out behind, the right sabre driven out ahead, the left thrown up and back like a raised wing. */
+const LUNGE: ChibiPose = pose(S, { x: 12, y: 13.5, lean: 80, twist: -16, head: -50, look: 6, footF: [31, -1, 6.4], footB: [-20, -2, 5], handF: [17, 2, 17], weapon: 95, roll: 0, yaw: 20, big: 1.45, handB: [-17, -8, 14], weaponB: -56, rollB: 0, yawB: -22, bigB: 1.4, face: 'shout', wind: 1.2, lift: 0.7 });
+/** The stop: thrown back against its own speed, both boots ploughing the floor, the right sabre held out ahead and the left dug into the floor behind as a brake. */
+const STOP: ChibiPose = pose(S, { x: -1, y: 18, lean: 36, twist: 12, head: -26, look: -2, footF: [27, 0, 8.4], footB: [-13, 0, 7.4], handF: [14, 7, 14], weapon: 84, roll: 0, yaw: 14, big: 1.3, handB: [-18, 0, 14], weaponB: 248, rollB: 0, yawB: -14, bigB: 1.4, face: 'grit', wind: -0.2, lift: 0.4, flare: 0.3, phase: 0.6 });
 
 const e: ChibiPose[] = [
   // Pressed right down over the back leg, both blades drawn back (as low as the stop, so that a second lunge springs straight out of the first).
-  fromReady(pose(S, { x: -6, y: 18, lean: 44, twist: 14, head: -20, look: -6, footF: [16, 0, 6.4], footB: [-22, 0, 6], handF: [-6, 6, 13], weapon: 84, roll: 0, yaw: 0, big: 1.12, handB: [-4, 8, 14], weaponB: -100, rollB: 0, yawB: -30, bigB: 1.12, face: 'grit', wind: 0.2, fx: { rune: 0.8, runeB: 0.8, aura: 0.4, dust: 0.6 } }), 0.85),
+  fromReady(pose(S, { x: -6, y: 18, lean: 44, twist: 14, head: -20, look: -6, footF: [16, 0, 6.4], footB: [-22, 0, 6], handF: [-6, 6, 13], weapon: 84, roll: 0, yaw: 0, big: 1.12, handB: [-10, 0, 14], weaponB: 300, rollB: 0, yawB: -22, bigB: 1.12, face: 'grit', wind: 0.2, fx: { rune: 0.8, runeB: 0.8, aura: 0.4, extra: scuff(0.4) } }), 0.85),
   // Launch: the back leg drives off the floor, the point goes out.
   pose(LUNGE, { x: 9, y: 13, lean: 70, head: -42, footF: [24, -8, 6], footB: [-22, 0, 5], phase: 0.1, fx: { rune: 1, runeB: 1, extra: both(wakes(1, 90), scuff(1)) } }),
   pose(LUNGE, { phase: 0.25, fx: { rune: 1, runeB: 1, extra: wakes(1, 190) } }),
   pose(LUNGE, { x: 14, y: 14.5, lean: 82, head: -51, footF: [34, 0, 6.4], footB: [-19, -5, 5], big: 1.35, phase: 0.4, fx: { rune: 1, runeB: 1, extra: wakes(0.75, 150) } }),
-  // The stop: boots ploughing the floor, the blades' light whipped on round.
-  pose(STOP, { fx: { rune: 1, runeB: 1, dust: 1, extra: both(reap(1, 36), skid(1.5)) } }),
-  settle(STOP, 0.4, { big: 1.1, bigB: 1.1, wind: 0, lift: 0.4, phase: 0.8, face: 'grit', fx: { dust: 0.5, rune: 0.4, runeB: 0.4, extra: both(reap(0.45, 26), skid(0.9)) } }),
-  settle(STOP, 0.85, { wind: 0.22, lift: 0.1, phase: 1, face: 'smirk', fx: { extra: skid(0.25) } }),
+  // The stop: boots and blade ploughing the floor as the streaks run out behind.
+  pose(STOP, { fx: { rune: 1, runeB: 1, extra: both(wakes(0.7, 170, { least: 10, left: false }), gouge(1, 96), skid(1.3)) } }),
+  settle(STOP, 0.35, { big: 1.1, bigB: 1.15, wind: 0, lift: 0.4, phase: 0.8, face: 'grit', fx: { rune: 0.4, runeB: 0.4, extra: both(wakes(0.3, 120, { least: 7, left: false }), gouge(0.5, 60), skid(0.9)) } }),
+  settle(STOP, 0.85, { wind: 0.22, lift: 0.1, phase: 1, face: 'smirk', fx: { extra: skid(0.3) } }),
 ];
 
 // ── Twin Tempo ───────────────────────────────────────────────────────────────────────────────
@@ -585,22 +625,22 @@ const e: ChibiPose[] = [
 const flung = (r: number, l: number, over: Partial<ChibiPose> = {}): ChibiPose =>
   pose(S, { x: 0, y: 2, lean: -8, twist: 22, head: -2, look: -14, footF: [10, 0, 7], footB: [-10, 0, 6.6], handF: [-9, 2, 15], weapon: 90 + r, roll: 0, yaw: 118, big: 1.3, handB: [7, 2, 16], weaponB: 90 + l, rollB: 0, yawB: 58, bigB: 1.3, face: 'shout', wind: 0.2, lift: 0.7, flare: 0.8, ...over });
 /** Crossed low in front in a deep crouch, forearm over forearm, the blades' points out to either side near the floor. */
-const LOCKED: ChibiPose = pose(S, { x: 3, y: 16, lean: 24, twist: 0, head: -14, look: 0, footF: [18, 0, 9], footB: [-14, 0, 8.4], handF: [13, 14, -3], weapon: 118, roll: 0, yaw: -58, big: 1.3, handB: [13, 12, -3], weaponB: 118, rollB: 0, yawB: -58, bigB: 1.3, face: 'shout', wind: 0.3, lift: 1, flare: 1 });
+const LOCKED: ChibiPose = pose(S, { x: 3, y: 16, lean: 24, twist: 0, head: -14, look: 0, footF: [18, 0, 9], footB: [-14, 0, 8.4], handF: [13, 14, -3], weapon: 115, roll: 0, yaw: -44, big: 1.3, handB: [13, 12, -3], weaponB: 109, rollB: 0, yawB: -90, bigB: 1.3, face: 'shout', wind: 0.3, lift: 1, flare: 1 });
 
 const r: ChibiPose[] = [
   // Wind-up: both blades gathered low in front.
   fromReady(pose(S, { x: -1, y: 11, lean: 16, twist: 0, head: 4, handF: [8, 14, -2], weapon: 124, roll: 0, yaw: -34, big: 1.1, handB: [8, 12, -2], weaponB: 124, rollB: 0, yawB: -34, bigB: 1.1, face: 'grit', wind: 0.1, fx: { rune: 0.7, runeB: 0.7 } }), 0.75),
   // Both flung wide...
-  flung(0, 0, { fx: { rune: 1, runeB: 1, aura: 0.4, extra: both(pinwheel('off', 95, 0.8, 66, 24), pinwheel('main', 95, 0.8, 66, 24)) } }),
+  flung(0, 0, { fx: { rune: 1, runeB: 1, aura: 0.4, extra: both(pinwheel('off', 150, 0.9), pinwheel('main', 150, 0.9)) } }),
   // ...and spun once round in the hands, the left a beat behind the right...
-  flung(130, 40, { phase: 0.15, fx: { rune: 1, runeB: 1, aura: 0.5, extra: both(pinwheel('off', 60, 1), pinwheel('main', 140, 1)) } }),
-  flung(260, 170, { phase: 0.3, y: 1, fx: { rune: 1, runeB: 1, aura: 0.6, extra: both(pinwheel('off', 180, 1), pinwheel('main', 250, 1)) } }),
-  flung(350, 300, { phase: 0.45, y: 0, footF: [10, -2, 7], lift: 1, fx: { rune: 1, runeB: 1, aura: 0.7, extra: both(pinwheel('off', 260, 1), pinwheel('main', 270, 0.8)) } }),
+  flung(130, 40, { phase: 0.15, fx: { rune: 1, runeB: 1, aura: 0.5, extra: both(pinwheel('off', 170, 1), pinwheel('main', 210, 1)) } }),
+  flung(260, 170, { phase: 0.3, y: 1, fx: { rune: 1, runeB: 1, aura: 0.6, extra: both(pinwheel('off', 220, 1), pinwheel('main', 270, 1)) } }),
+  flung(350, 300, { phase: 0.45, y: 0, footF: [10, -2, 7], lift: 1, fx: { rune: 1, runeB: 1, aura: 0.7, extra: both(pinwheel('off', 280, 1), pinwheel('main', 280, 0.85)) } }),
   // ...then down across the body, one hard on the other: the right's arc...
-  pose(mix(flung(350, 350), LOCKED, 0.6), { weapon: 118, yaw: -58, handF: [13, 14, -3], big: 1.35, bigB: 1.35, weaponB: 70, yawB: 40, handB: [12, 2, 14], face: 'shout', phase: 0.55, fx: { rune: 1, runeB: 1, dust: 0.8, aura: 0.8, extra: tempo(1, 0.8, 0.45) } }),
+  pose(mix(flung(350, 350), LOCKED, 0.6), { weapon: 115, yaw: -44, handF: [13, 14, -3], big: 1.35, bigB: 1.35, weaponB: 70, yawB: 40, handB: [12, 2, 14], face: 'shout', phase: 0.55, fx: { rune: 1, runeB: 1, aura: 0.8, extra: both(tempo(1, 0.9, 0.56), scuff(0.5)) } }),
   // ...and the left's over it, crossed low, coat and hair snapping up.
-  pose(LOCKED, { phase: 0.65, fx: { rune: 1, runeB: 1, dust: 1, aura: 1, extra: both(tempo(0.7, 1), splash(0, [20, 12, 0], 4, 2)) } }),
-  pose(LOCKED, { y: 15, lift: 0.6, flare: 0.7, wind: 0.2, big: 1.15, bigB: 1.15, face: 'grit', phase: 0.8, fx: { rune: 0.8, runeB: 0.8, dust: 0.4, aura: 0.6, extra: both(tempo(0.3, 0.5), splash(0.6, [20, 12, 0], 4, 2)) } }),
+  pose(LOCKED, { phase: 0.65, fx: { rune: 1, runeB: 1, aura: 1, extra: both(tempo(0.7, 1), scuff(0.8), splash(0, [20, 12, 0], 4, 2)) } }),
+  pose(LOCKED, { y: 15, lift: 0.6, flare: 0.7, wind: 0.2, big: 1.15, bigB: 1.15, face: 'grit', phase: 0.8, fx: { rune: 0.8, runeB: 0.8, aura: 0.6, extra: both(tempo(0.3, 0.5), splash(0.6, [20, 12, 0], 4, 2)) } }),
   settle(LOCKED, 0.5, { lift: 0.3, flare: 0.3, wind: 0.25, big: 1.08, bigB: 1.08, face: 'smirk', phase: 0.9, fx: { rune: 0.5, runeB: 0.5, aura: 0.25 } }),
   settle(LOCKED, 0.88, { lift: 0.08, wind: 0.22, face: 'smirk', phase: 1 }),
 ];
