@@ -421,15 +421,15 @@ const spBasic = combo('spear', 220, [
 ]);
 const spSkills: WeaponDef['skills'] = [
   def({
-    id: 'piercingThrust', name: 'Piercing Thrust', glyph: '⇑', hue: 225, slot: 'special', cooldown: 8, delivery: thrust(8, 1.8), opening: { times: 2, own: { kind: 'winding' } }, description: 'Run your lance through every foe in a line 8 tiles long: potency 300, and double on an open foe: one that is stunned, in the air, staggered or winding up a heavy attack.', effects: [dmg(300)],
-    gleam: { plate: 'POWER', text: 'Potency 450 instead of 300, and still double on an open foe.', effects: [dmg(450)] },
+    id: 'piercingThrust', name: 'Piercing Thrust', glyph: '⇑', hue: 225, slot: 'special', cooldown: 8, delivery: thrust(8, 1.8), opening: { times: 2, own: { kind: 'winding' } }, description: 'Run your lance through every foe in a line 8 tiles long: potency 400, and double on an open foe: one that is stunned, in the air, staggered or winding up a heavy attack or a spell (its cast bar shows).', effects: [dmg(400)],
+    gleam: { plate: 'POWER', text: 'Potency 500 instead of 400, and still double on an open foe.', effects: [dmg(500)] },
   }),
   def({
-    id: 'sweepingStrike', name: 'Sweeping Strike', glyph: '◠', hue: 215, slot: 'q', cooldown: 10, delivery: sweep(5, 200), description: 'Sweep your lance low through every foe within 5 tiles in front of you and take their legs from under them: potency 260 and a 1s stun, which leaves them open to Piercing Thrust. Builds a boss’s stagger.', effects: [dmg(260), { kind: 'stun', duration: 1, prone: true }, { kind: 'stagger', amount: 5 }],
+    id: 'sweepingStrike', name: 'Sweeping Strike', glyph: '◠', hue: 215, slot: 'q', cooldown: 8, delivery: sweep(5, 200), description: 'Sweep your lance low through every foe within 5 tiles in front of you and take their legs from under them: potency 160 and a 1s stun, which leaves them open to Piercing Thrust. Builds a boss’s stagger.', effects: [dmg(160), { kind: 'stun', duration: 1, prone: true }, { kind: 'stagger', amount: 5 }],
     gleam: { plate: 'SHIELD', text: 'The haft comes round to guard you: a barrier of 12% of your max HP.', effects: [{ kind: 'barrier', pct: 0.12, to: 'self' }] },
   }),
   def({
-    id: 'vaultStrike', name: 'Vault Strike', glyph: '⤒', hue: 205, slot: 'e', cooldown: 9, iframes: 0.4, delivery: { kind: 'leap', range: 7, radius: 2.5 }, description: 'Vault over everything, up to 7 tiles to your aim, where nothing can touch you, and strike as you land: potency 240 to every foe within 2.5 tiles. A way in, and a way out.', effects: [dmg(240)],
+    id: 'vaultStrike', name: 'Vault Strike', glyph: '⤒', hue: 205, slot: 'e', cooldown: 9, iframes: 0.4, delivery: { kind: 'leap', range: 7, radius: 2.5 }, description: 'Vault over the crowd, up to 7 tiles to your aim, where nothing can touch you, and strike as you land: potency 180 to every foe within 2.5 tiles. A way in, and a way out.', effects: [dmg(180)],
     gleam: { plate: 'STUN', text: 'Stuns the foes where you land for 1.5s, and builds a boss’s stagger.', effects: [{ kind: 'stun', duration: 1.5 }] },
   }),
   def({
@@ -449,19 +449,19 @@ const mgBasic = combo('twin_blades', 0, [
 ]);
 const mgSkills: WeaponDef['skills'] = [
   def({
-    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'special', cooldown: 8, windup: 0.4, delivery: thrust(5, 3), opening: { times: 2, own: { kind: 'below', hp: 0.5 } }, description: 'Raise both blades and bring them down in a cross, 5 tiles ahead: potency 300, and double on an open foe: one that is stunned, in the air, staggered or below half its health. Builds a boss’s stagger. Moving while you wind up cancels it.', effects: [dmg(300), { kind: 'stagger', amount: 25 }],
-    gleam: { plate: 'SWIFT', text: 'It strikes at once, with no wind-up, and with potency 450 instead of 300. Still double on an open foe.', instant: true, effects: [dmg(450)] },
+    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'special', cooldown: 8, windup: 0.4, delivery: thrust(5, 3), opening: { times: 2, own: { kind: 'below', hp: 0.5 } }, description: 'Raise both blades and bring them down in a cross, 5 tiles ahead: potency 450, and double on an open foe: one that is stunned, in the air, staggered or below half its health. Builds a boss’s stagger. Moving while you wind up cancels it.', effects: [dmg(450), { kind: 'stagger', amount: 25 }],
+    gleam: { plate: 'SWIFT', text: 'It strikes at once, with no wind-up, and with potency 550 instead of 450. Still double on an open foe.', instant: true, effects: [dmg(550)] },
   }),
   def({
-    id: 'galeturn', name: 'Galeturn', glyph: '◎', hue: 5, slot: 'q', cooldown: 10, spin: true, delivery: { kind: 'self', radius: 4.5 }, description: 'Spin so fast that the wind drags your foes in: potency 270 to every foe within 4.5 tiles, each drawn up to 3 tiles toward you and stunned for 1s, which leaves them open to Executioner. Builds a boss’s stagger.', effects: [dmg(270), { kind: 'pull', distance: 3 }, { kind: 'stun', duration: 1 }],
+    id: 'galeturn', name: 'Galeturn', glyph: '◎', hue: 5, slot: 'q', cooldown: 8, spin: true, delivery: { kind: 'self', radius: 4.5 }, description: 'Spin so fast that the wind drags your foes in: potency 160 to every foe within 4.5 tiles, each drawn up to 3 tiles toward you and stunned for 1s, which leaves them open to Executioner. Builds a boss’s stagger.', effects: [dmg(160), { kind: 'pull', distance: 3 }, { kind: 'stun', duration: 1 }],
     gleam: { plate: 'LIFE', text: 'Heals you for 20% of the damage dealt.', effects: [{ kind: 'drain', pct: 0.2 }] },
   }),
   def({
-    id: 'bladeLunge', name: 'Blademaster’s Lunge', glyph: '⇢', hue: 355, slot: 'e', cooldown: 9, again: 2, iframes: 0.25, delivery: { kind: 'dash', distance: 4, width: 2.2 }, description: 'Lunge 4 tiles through every foe in your path, untouchable on the way: potency 120 to each. Within 2s you can lunge once more, any way you like: on through them, or out.', effects: [dmg(120)],
+    id: 'bladeLunge', name: 'Blademaster’s Lunge', glyph: '⇢', hue: 355, slot: 'e', cooldown: 9, again: 2, iframes: 0.25, delivery: { kind: 'dash', distance: 4, width: 2.2 }, description: 'Lunge 4 tiles through every foe in your path, untouchable on the way: potency 80 to each. Within 2s you can lunge once more, any way you like: on through them, or out.', effects: [dmg(80)],
     gleam: { plate: 'COMBO', text: 'Strike a foe and your combo goes on from its third hit, Scissor Slash: three swings to the next Gleam instead of five.', effects: [{ kind: 'combo', at: 2 }] },
   }),
   def({
-    id: 'twinTempo', name: 'Twin Tempo', glyph: '⫽', hue: 345, slot: 'r', cooldown: 30, description: 'For 6s you attack twice as fast: a swing every 0.45s, and half the wind-up on Executioner. It does not protect you.', effects: [{ kind: 'status', status: 'twinTempo', duration: 6, to: 'self' }],
+    id: 'twinTempo', name: 'Twin Tempo', glyph: '⫽', hue: 345, slot: 'r', cooldown: 30, description: 'For 6s you attack twice as fast: a swing every 0.45s, and half the wind-up on Executioner and Cataclysm Blades. It does not protect you.', effects: [{ kind: 'status', status: 'twinTempo', duration: 6, to: 'self' }],
     gleam: { plate: 'LASTS', text: 'It lasts 8s instead of 6s.', effects: [{ kind: 'status', status: 'twinTempo', duration: 8, to: 'self' }] },
   }),
   def({ id: 'cataclysmBlade', name: 'Cataclysm Blades', glyph: '✹', hue: 10, slot: 'ult', cooldown: 40, windup: 0.6, spin: true, delivery: { kind: 'self', radius: 5.5 }, description: 'Ultimate. A ruinous spinning strike: potency 900 around you.', effects: [dmg(900), { kind: 'stagger', amount: 50 }] }),
@@ -481,19 +481,19 @@ const burning = (duration: number): Effect => ({ kind: 'status', status: 'burnin
 const ablaze: Effect = { kind: 'status', status: 'ablaze', duration: ABLAZE, to: 'hit' };
 const fwSkills: WeaponDef['skills'] = [
   def({
-    id: 'infernoBurst', name: 'Inferno Burst', glyph: '✺', hue: 30, slot: 'special', cooldown: 8, delivery: { kind: 'ground', radius: 3, range: 2.5 }, opening: { times: 2, own: { kind: 'status', status: 'ablaze' } }, description: `Blow up the ground ahead of you: potency 250 to every foe within 3 tiles of the blast, and double on an open foe: one that is stunned, in the air, staggered or that you set on fire in the last ${ABLAZE}s.`, effects: [dmg(250)],
-    gleam: { plate: 'SPREAD', text: 'Reaches 4.5 tiles instead of 3, with potency 375 instead of 250. Still double on an open foe.', delivery: { kind: 'ground', radius: 4.5, range: 2.5 }, effects: [dmg(375)] },
+    id: 'infernoBurst', name: 'Inferno Burst', glyph: '✺', hue: 30, slot: 'special', cooldown: 8, delivery: { kind: 'ground', radius: 3, range: 2.5 }, opening: { times: 2, own: { kind: 'status', status: 'ablaze' } }, description: `Blow up the ground ahead of you: potency 450 to every foe within 3 tiles of the blast, and double on an open foe: one that is stunned, in the air, staggered or that you set on fire in the last ${ABLAZE}s.`, effects: [dmg(450)],
+    gleam: { plate: 'SPREAD', text: 'Reaches 4.5 tiles instead of 3, with potency 500 instead of 450. Still double on an open foe.', delivery: { kind: 'ground', radius: 4.5, range: 2.5 }, effects: [dmg(500)] },
   }),
   def({
-    id: 'blazingCrescent', name: 'Blazing Crescent', glyph: '☾', hue: 24, slot: 'q', cooldown: 10, delivery: { kind: 'projectile', speed: 22, radius: 0.9, range: 11, pierce: true, look: 'flame' }, description: 'Fling a crescent of flame through every foe in line, up to 11 tiles away: potency 200 to each. They burn for 6s and are slowed for 3s, and the fresh fire leaves them open to Inferno Burst. Builds a boss’s stagger.', effects: [dmg(200), burning(6), ablaze, { kind: 'status', status: 'slow', duration: 3, to: 'hit' }, { kind: 'stagger', amount: 20 }],
+    id: 'blazingCrescent', name: 'Blazing Crescent', glyph: '☾', hue: 24, slot: 'q', cooldown: 8, delivery: { kind: 'projectile', speed: 22, radius: 0.9, range: 11, pierce: true, look: 'flame' }, description: 'Fling a crescent of flame through every foe in line, up to 11 tiles away: potency 100 to each. They burn for 6s and are slowed for 3s, and the fresh fire leaves them open to Inferno Burst. Builds a boss’s stagger.', effects: [dmg(100), burning(6), ablaze, { kind: 'status', status: 'slow', duration: 3, to: 'hit' }, { kind: 'stagger', amount: 20 }],
     gleam: { plate: 'WIDE', text: 'Twice as wide, and its fire burns for 12s instead of 6s.', delivery: { kind: 'projectile', speed: 22, radius: 1.8, range: 11, pierce: true, look: 'flame' }, effects: [burning(12)] },
   }),
   def({
-    id: 'flashfire', name: 'Flashfire', glyph: '⇝', hue: 16, slot: 'e', cooldown: 9, iframes: 0.25, delivery: { kind: 'dash', distance: 7, width: 2.2 }, description: 'Dash 7 tiles in a streak of fire, untouchable on the way: potency 200 to every foe in your path. They burn for 6s, and the fresh fire leaves them open to Inferno Burst. A way in, and a way out.', effects: [dmg(200), burning(6), ablaze],
+    id: 'flashfire', name: 'Flashfire', glyph: '⇝', hue: 16, slot: 'e', cooldown: 9, iframes: 0.25, delivery: { kind: 'dash', distance: 7, width: 2.2 }, description: 'Dash 7 tiles in a streak of fire, untouchable on the way: potency 100 to every foe in your path. They burn for 6s, and the fresh fire leaves them open to Inferno Burst. A way in, and a way out.', effects: [dmg(100), burning(6), ablaze],
     gleam: { plate: 'SLIP', text: 'You leave your aggro behind in the smoke: 40% of it on every foe you dash through.', effects: [{ kind: 'shed', pct: 0.4 }] },
   }),
   def({
-    id: 'kindle', name: 'Kindle', glyph: '♨', hue: 35, slot: 'r', cooldown: 30, description: 'Set your blade alight. For 6s every blow of yours flares for potency 100 more and sets the foe on fire, open to Inferno Burst. It does not protect you.', effects: [{ kind: 'status', status: 'kindle', duration: 6, to: 'self' }],
+    id: 'kindle', name: 'Kindle', glyph: '♨', hue: 35, slot: 'r', cooldown: 30, description: 'Set your blade alight. For 6s every blow of yours flares for potency 50 more and sets the foe on fire, open to Inferno Burst. It does not protect you.', effects: [{ kind: 'status', status: 'kindle', duration: 6, to: 'self' }],
     gleam: { plate: 'SHARE', text: `For those 6s the blows of everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles set foes on fire too.`, effects: [{ kind: 'status', status: 'embers', duration: 6, to: 'allies' }] },
   }),
   def({ id: 'firebeast', name: 'Firebeast', glyph: '♞', hue: 12, slot: 'ult', cooldown: 90, description: 'Ultimate. Flames engulf you and you become the Firebeast for 5s: no monster can hurt it, and its claws are all it has, potency 1000 a swipe to every foe within 3 tiles in front of it. Your other skills, the Elixir and rolls wait until it ends. Bloodrush and the Echo of Rhuin still raise the claws’ damage (use Bloodrush first); under Kindle they set foes on fire, but do not flare.', effects: [{ kind: 'status', status: 'firebeast', duration: 5, to: 'self' }] }),

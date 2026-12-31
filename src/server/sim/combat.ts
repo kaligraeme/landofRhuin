@@ -115,11 +115,14 @@ export function formEnded(inst: Instance, a: Actor, id: string): void {
   p.gleamUntil = -1;
 }
 
-/** Drops every status at once (a fall, a raise, a wipe), ending any form, any Gleam and any wind-up's guard. */
+/** Drops every status at once (a fall, a raise, a wipe), ending any form, any Gleam, any second use still to come and any wind-up's guard. */
 export function clearStatuses(inst: Instance, a: Actor): void {
   const forms = a.statuses.filter((s) => STATUSES[s.id]?.form);
   a.statuses = [];
-  if (a.team === 'party') (a as Player).gleamUntil = -1;
+  if (a.team === 'party') {
+    (a as Player).gleamUntil = -1;
+    (a as Player).again.clear();
+  }
   for (const s of forms) formEnded(inst, a, s.id);
 }
 
@@ -350,6 +353,21 @@ export function enemiesIn(inst: Instance, shape: Shape): Monster[] {
   return out;
 }
 
+/**
+ * The foes a swing, a thrust or a blast around the user strikes when sent toward `aim`. One that goes
+ * by sight stops at walls. What a lengthened weapon gains it reaches only by sight as well, but
+ * within its usual reach it strikes all it ever did: a longer lance never misses what a short one hits.
+ */
+export function struckBy(inst: Instance, p: Player, skill: SkillDef, aim: Vec): Monster[] {
+  const long = formOf(p) ? skill : lengthened(skill, extraReach(p));
+  const reached = (s: SkillDef): Monster[] => {
+    const d = s.delivery;
+    const shape = skillShape(inst, p, s, aim);
+    return shape ? enemiesIn(inst, shape).filter((m) => !('sight' in d && d.sight) || lineOfSight(inst.map, p, m)) : [];
+  };
+  return long === skill ? reached(skill) : [...new Set([...reached(skill), ...reached(long)])];
+}
+
 function alliesIn(inst: Instance, shape: Shape): Player[] {
   return inst.players.filter((o) => !o.dead && shapeHits(shape, o, o.radius));
 }
@@ -378,15 +396,13 @@ export function isGleaming(inst: Instance, p: Player): boolean {
   return inst.now <= p.gleamUntil + GLEAM_GRACE;
 }
 
-/** Whether a foe within a skill's area is one it reaches: a blast or a swing that goes by sight stops at walls. */
-const inSightOf = (inst: Instance, p: Player, skill: SkillDef, m: Monster): boolean => !('sight' in skill.delivery) || !skill.delivery.sight || lineOfSight(inst.map, p, m);
-
 /** Whether an attack sent toward `aim` now would find no foe (a projectile's flight is not foreseen). */
 function strikesNobody(inst: Instance, p: Player, skill: SkillDef, aim: Vec): boolean {
   if (!skill.effects.some((e) => e.kind === 'damage' || (e.kind === 'status' && e.to === 'hit'))) return false;
   const d = skill.delivery;
+  if (d.kind === 'arc' || d.kind === 'thrust' || d.kind === 'self') return !struckBy(inst, p, skill, aim).length;
   const shape = d.kind === 'dash' ? dashLane(inst, p, d, angleTo(p, aim)).shape : d.kind === 'leap' ? leapLanding(inst, p, d, aim).shape : skillShape(inst, p, skill, aim);
-  return !!shape && !enemiesIn(inst, shape).some((m) => inSightOf(inst, p, skill, m));
+  return !!shape && !enemiesIn(inst, shape).length;
 }
 
 /**
@@ -397,7 +413,7 @@ function strikesNobody(inst: Instance, p: Player, skill: SkillDef, aim: Vec): bo
 function gleamNow(inst: Instance, p: Player, plain: SkillDef, aim: Vec): SkillDef {
   if (!plain.gleam || !isGleaming(inst, p)) return plain;
   const lit = gleamed(plain);
-  return strikesNobody(inst, p, lengthened(lit, extraReach(p)), aim) ? plain : lit;
+  return strikesNobody(inst, p, lit, aim) ? plain : lit;
 }
 
 // ── Using skills ───────────────────────────────────────────────────────────────────────────
@@ -610,8 +626,7 @@ function releaseSkill(inst: Instance, p: Player, asked: SkillDef, aim: Vec): boo
     case 'thrust':
     case 'self': {
       const shape = skillShape(inst, p, skill, aim) as Shape;
-      // Blasts as wide as the battlefield reach only what the user can see, not packs in the next room.
-      const hits = enemiesIn(inst, shape).filter((m) => inSightOf(inst, p, skill, m));
+      const hits = struckBy(inst, p, asked, aim);
       // A spin (a combo's, or a skill's) shows as a sweep all the way round; any other skill around the user as a blast.
       const spin = d.kind === 'self' && (skill.slot === 'basic' || !!skill.spin);
       const fxKind = d.kind === 'arc' || spin ? 'arc' : d.kind === 'thrust' ? 'thrust' : 'burst';
@@ -702,7 +717,7 @@ function ignite(inst: Instance, p: Player, m: Monster): void {
 }
 
 /** What a blow of the player's flares for besides its own potency (Kindle). A form's blows do not. */
-function flareOf(p: Player): number {
+export function flareOf(p: Player): number {
   return formOf(p) ? 0 : p.statuses.reduce((n, s) => Math.max(n, STATUSES[s.id]?.flare ?? 0), 0);
 }
 

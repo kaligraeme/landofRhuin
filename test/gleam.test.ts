@@ -188,6 +188,8 @@ describe('the Gleam’s bonuses', () => {
           return ['stagger'];
         case 'combo':
           return [`${['first', 'second', 'third', 'fourth', 'fifth'][e.at]} hit`, 'Scissor Slash'];
+        case 'ready':
+          return [`${SKILLS[e.skill]!.name} is ready again at once`];
         default:
           throw new Error(`no words for ${e.kind}`);
       }
@@ -199,13 +201,13 @@ describe('the Gleam’s bonuses', () => {
       if (stronger(skill.gleam!.effects ?? [])) expect(text, skill.name).toContain(`${stronger(gleamed(skill).effects)}% more damage instead of ${stronger(skill.effects)}%`);
       for (const e of skill.gleam!.effects ?? []) for (const s of shown(e)) expect(text, skill.name).toContain(s);
       const d = skill.gleam!.delivery;
-      if (d?.kind === 'self') expect(text, skill.name).toContain(`${d.radius} tiles`);
+      if (d?.kind === 'self' || d?.kind === 'ground') expect(text, skill.name).toContain(`${d.radius} tiles`);
       // What it was before, where the text compares: a number of the plain skill's own.
-      const was = /instead of ([\d.]+)/.exec(text)?.[1];
-      const plain = skill.effects.flatMap((e) => ('potency' in e ? [e.potency] : 'duration' in e ? [e.duration] : 'pct' in e ? [Math.round(e.pct * 100)] : []));
+      const was = [...text.matchAll(/instead of ([\d.]+)/g)].map((m) => Number(m[1]));
+      const plain = skill.effects.flatMap((e) => [...('potency' in e ? [e.potency] : []), ...('duration' in e ? [e.duration] : []), ...('pct' in e ? [Math.round(e.pct * 100)] : [])]);
       if ('radius' in skill.delivery) plain.push(skill.delivery.radius);
       plain.push(stronger(skill.effects));
-      if (was) expect(plain, skill.name).toContain(Number(was));
+      for (const n of was) expect(plain, skill.name).toContain(n);
       if ((skill.gleam!.effects ?? []).some((e) => 'to' in e && (e.to === 'allies' || e.to === 'party'))) expect(text, skill.name).toContain(`within ${PARTY_EFFECT_RADIUS} tiles`);
     }
   });
@@ -287,7 +289,7 @@ describe('gleaming', () => {
   it('goes into a skill for a foe that only its wider reach finds', () => {
     for (const [weapon, id, gap] of [
       ['tank_greatsword', 'gravebreaker', 6.3],
-      ['spear', 'whirlingSpear', 5.3],
+      ['flame_sword', 'infernoBurst', 7.1],
     ] as const) {
       const f = fight(weapon);
       landCombo(f);
@@ -419,13 +421,18 @@ describe('what each Gleam does', () => {
     };
   });
 
-  it('POWER: Piercing Thrust, Executioner and Inferno Burst hit far harder, and Executioner at once', () => {
-    expect(potency('spear', 'piercingThrust', false)).toBeCloseTo(320, -1);
-    expect(potency('spear', 'piercingThrust', true) / 500).toBeCloseTo(1, 1);
-    expect(potency('flame_sword', 'infernoBurst', true) / 430).toBeCloseTo(1, 1);
-    expect(potency('twin_blades', 'executioner', false)).toBeNaN(); // still winding up
-    expect(potency('twin_blades', 'executioner', true) / 650).toBeCloseTo(1, 1);
-    expect(potency('twin_blades', 'executioner', true, true) / (650 * 1.6)).toBeCloseTo(1, 1);
+  it('POWER, SWIFT and SPREAD: Piercing Thrust, Executioner and Inferno Burst hit harder, and Executioner at once', () => {
+    for (const [weapon, id, plain, lit] of [
+      ['spear', 'piercingThrust', 400, 500],
+      ['flame_sword', 'infernoBurst', 450, 500],
+      ['twin_blades', 'executioner', NaN, 550], // plain, it is still winding up
+    ] as const) {
+      if (plain) expect(potency(weapon, id, false) / plain, id).toBeCloseTo(1, 1);
+      else expect(potency(weapon, id, false), id).toBeNaN();
+      expect(potency(weapon, id, true) / lit, id).toBeCloseTo(1, 1);
+    }
+    // And still double on an open foe.
+    expect(potency('twin_blades', 'executioner', true, true) / (550 * 2)).toBeCloseTo(1, 1);
   });
 
   it('BREAK and STUN: foes are stunned for longer, and a boss’s stagger builds faster', () => {
@@ -434,7 +441,6 @@ describe('what each Gleam does', () => {
       ['tank_greatsword', 'dreadLeap', 0, 1.5],
       ['sword_shield', 'dawnbreak', 1, 2],
       ['spear', 'vaultStrike', 0, 1.5],
-      ['twin_blades', 'risingSlash', 0.8, 2],
     ] as const) {
       for (const gleam of [false, true]) {
         const f = fight(weapon);
@@ -451,10 +457,9 @@ describe('what each Gleam does', () => {
     expect(getStatus(f.p, 'parry')!.expires - f.inst.now).toBeCloseTo(3, 5);
   });
 
-  it('GATHER: Gravebreaker and Whirling Lance reach further and drag foes in', () => {
+  it('GATHER: Gravebreaker reaches further and drags foes in', () => {
     for (const [weapon, id, plain, lit] of [
       ['tank_greatsword', 'gravebreaker', 4.5, 7],
-      ['spear', 'whirlingSpear', 3.8, 6],
     ] as const) {
       for (const gleam of [false, true]) {
         // One foe close by to land the combo on, one only the Gleam reaches, one beyond it.
@@ -498,9 +503,9 @@ describe('what each Gleam does', () => {
     expect(stronger(true)).toBeCloseTo(1.75, 1);
   });
 
-  it('LIFE: Whirlwind heals', () => {
+  it('LIFE: Galeturn heals', () => {
     for (const [weapon, id, plain, lit] of [
-      ['twin_blades', 'whirlwind', 0, 0.2],
+      ['twin_blades', 'galeturn', 0, 0.2],
     ] as const) {
       for (const gleam of [false, true]) {
         const f = fight(weapon);
@@ -562,7 +567,7 @@ describe('what each Gleam does', () => {
     landCombo(f);
     // Late in the Gleam, when the place in the combo has lapsed.
     f.inst.now += 3.5;
-    use(f, 'reaversLunge');
+    use(f, 'bladeLunge');
     expect(f.inst.meSnap(f.p)).toMatchObject({ chain: 2, hold: expect.closeTo(f.inst.now + 3, 1) });
     // Three swings later the weapon gleams again.
     f.p.x = f.foe.x - 2;
@@ -574,10 +579,10 @@ describe('what each Gleam does', () => {
     expect(isGleaming(f.inst, f.p)).toBe(true);
     f.p.chain = 3;
     f.p.chainResetAt = f.inst.now + 1;
-    use(f, 'reaversLunge');
+    use(f, 'bladeLunge');
     expect(f.p.chain).toBe(3);
     f.p.chain = 0;
-    use(f, 'reaversLunge');
+    use(f, 'bladeLunge');
     expect(f.p.chain, 'plain').toBe(0);
   });
 
@@ -608,12 +613,16 @@ describe('what each Gleam does', () => {
     }
   });
 
-  it('SHARE: Kindle lights the whole party for three seconds and the Flame Warden for his own eight', () => {
+  it('SHARE: Kindle puts the Flame Warden’s fire on the blows of everyone near, for the six seconds of their own', () => {
     const f = fight('flame_sword');
     landCombo(f);
     use(f, 'kindle');
-    for (const o of f.others) expect(getStatus(o, 'kindle')!.expires - f.inst.now, o.name).toBeCloseTo(3, 5);
-    expect(getStatus(f.p, 'kindle')!.expires - f.inst.now).toBeCloseTo(8, 5);
+    for (const o of f.others) {
+      expect(getStatus(o, 'embers')!.expires - f.inst.now, o.name).toBeCloseTo(6, 5);
+      expect(getStatus(o, 'kindle'), o.name).toBeUndefined();
+    }
+    expect(getStatus(f.p, 'kindle')!.expires - f.inst.now).toBeCloseTo(6, 5);
+    expect(getStatus(f.p, 'embers')).toBeUndefined();
     // And their blows catch: an ally's strike sets a foe alight.
     const ranger = f.others.find((o) => o.role === 'ranger')!;
     ranger.x = f.foe.x - 4;
@@ -622,7 +631,9 @@ describe('what each Gleam does', () => {
     f.foe.statuses = [];
     basicAttack(f.inst, ranger);
     for (let i = 0; i < 10; i++) f.inst.tick();
-    expect(getStatus(f.foe, 'burning')).toBeDefined();
+    expect(getStatus(f.foe, 'burning')).toMatchObject({ sourceId: ranger.id });
+    // But only the Warden's own fire lays a foe open to Inferno Burst.
+    expect(getStatus(f.foe, 'ablaze')).toBeUndefined();
   });
 });
 
@@ -661,7 +672,7 @@ describe('AI companions', () => {
         const ability = caster.mob!.abilities.find((a) => a.interruptible)!;
         caster.cast = { ability, name: ability.name, start: f.inst.now, end: f.inst.now + 2.5, telegraphs: [], targetId: f.p.id };
       };
-      expect(waits('twin_blades', 'risingSlash', gleam, bolt), `interrupt, ${gleam ? 'gleaming' : 'plain'}`).toBeLessThan(0.3);
+      for (const [weapon, id] of [['twin_blades', 'galeturn'], ['spear', 'sweepingStrike']] as const) expect(waits(weapon, id, gleam, bolt), `${id}, ${gleam ? 'gleaming' : 'plain'}`).toBeLessThan(0.3);
     }
   });
 

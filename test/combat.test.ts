@@ -178,7 +178,7 @@ describe('action combat', () => {
     basicAttack(inst, melee);
     basicAttack(inst, melee);
     expect(melee.chain).toBe(2);
-    expect(useSkill(inst, melee, 'risingSlash', melee.aim)).toBeNull();
+    expect(useSkill(inst, melee, 'galeturn', melee.aim)).toBeNull();
     run(inst, 0.5);
     expect(dodge(inst, melee, 0, 1)).toBeNull();
     run(inst, 0.5);
@@ -259,9 +259,9 @@ describe('action combat', () => {
     melee.x = dummy.x - 2;
     melee.y = dummy.y;
     const aim = { x: dummy.x, y: dummy.y };
-    expect(useSkill(inst, melee, 'whirlwind', aim)).toBeNull();
+    expect(useSkill(inst, melee, 'galeturn', aim)).toBeNull();
     run(inst, 0.3);
-    expect(useSkill(inst, melee, 'whirlwind', aim)).toBe('Not ready yet');
+    expect(useSkill(inst, melee, 'galeturn', aim)).toBe('Not ready yet');
     expect(useSkill(inst, melee, 'executioner', aim)).toBeNull();
     expect(melee.cast).not.toBeNull();
     melee.x -= 1;
@@ -591,7 +591,7 @@ describe('animation events', () => {
 
   it('shows each spinning skill as a sweep all the way round, as far as it strikes', () => {
     const spins = Object.values(SKILLS).filter((s) => s.spin);
-    expect(spins.map((s) => s.id).sort()).toEqual(['cataclysmBlade', 'whirlingSpear', 'whirlwind']);
+    expect(spins.map((s) => s.id).sort()).toEqual(['cataclysmBlade', 'galeturn']);
     for (const skill of spins) {
       const { inst, melee, dummy } = setup();
       inst.drainEvents();

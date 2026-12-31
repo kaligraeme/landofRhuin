@@ -815,7 +815,6 @@ export class Instance {
       p.roll = null;
       p.stamina = p.maxStamina;
       p.cooldowns.clear();
-      p.again.clear();
       p.targetId = null;
       p.ai = {};
       this.applyPassives(p);

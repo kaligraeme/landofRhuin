@@ -65,7 +65,7 @@ describe('the Flame Warden’s kit', () => {
     expect(ROLES.melee.heroes).toEqual(['dragoon', 'blademaster', 'flameWarden']);
     const blade = WEAPONS.flame_sword!;
     expect(blade).toMatchObject({ name: 'Ember Blade', role: 'melee', ranged: false });
-    expect(hotbarFor('melee', 'flame_sword')).toEqual(['flame_sword.basic1', 'blazingCrescent', 'flashfire', 'infernoBurst', 'kindle', 'firebeast', 'bloodrush', 'secondWind', 'elixir', 'dodge']);
+    expect(hotbarFor('melee', 'flame_sword')).toEqual(['flame_sword.basic1', 'infernoBurst', 'blazingCrescent', 'flashfire', 'kindle', 'firebeast', 'bloodrush', 'secondWind', 'elixir', 'dodge']);
 
     // Five short blows, swung faster than any other Duelist's: two cuts, a thrust, a ring and a wide drop.
     const hits = blade.basic.hits.map((id) => SKILLS[id]!);
@@ -84,15 +84,19 @@ describe('the Flame Warden’s kit', () => {
     }
 
     const [special, q, e, r, ult] = blade.skills.map((id) => SKILLS[id]!);
-    expect(special).toMatchObject({ name: 'Blazing Crescent', slot: 'special', delivery: { kind: 'projectile', pierce: true, look: 'flame' } });
-    expect(q).toMatchObject({ name: 'Flashfire', slot: 'q', delivery: { kind: 'dash', distance: 6 } });
-    expect(q!.effects).toContainEqual({ kind: 'status', status: 'burning', duration: 9, to: 'hit', potency: 60 });
-    expect(e).toMatchObject({ name: 'Inferno Burst', slot: 'e', delivery: { kind: 'ground', radius: 3 } });
-    expect((e!.delivery as Extract<Delivery, { kind: 'ground' }>).range).toBeLessThanOrEqual(3);
-    expect(e!.effects.some((x) => x.kind === 'knockback')).toBe(true);
+    expect(special).toMatchObject({ name: 'Inferno Burst', slot: 'special', delivery: { kind: 'ground', radius: 3 }, opening: { times: 2, own: { kind: 'status', status: 'ablaze' } } });
+    expect((special!.delivery as Extract<Delivery, { kind: 'ground' }>).range).toBeLessThanOrEqual(3);
+    expect(q).toMatchObject({ name: 'Blazing Crescent', slot: 'q', delivery: { kind: 'projectile', pierce: true, look: 'flame' } });
+    expect(e).toMatchObject({ name: 'Flashfire', slot: 'e', delivery: { kind: 'dash', distance: 7 } });
+    // The line and the dash set foes on fire, and the fresh fire is his own opening.
+    for (const lights of [q, e]) {
+      expect(lights!.effects).toContainEqual({ kind: 'status', status: 'burning', duration: 6, to: 'hit', potency: 60 });
+      expect(lights!.effects).toContainEqual({ kind: 'status', status: 'ablaze', duration: 2, to: 'hit' });
+    }
     expect(r).toMatchObject({ name: 'Kindle', slot: 'r' });
-    expect(r!.effects).toEqual([{ kind: 'status', status: 'kindle', duration: 8, to: 'self' }]);
-    expect(STATUSES.kindle).toMatchObject({ haste: 0.25, ignite: { potency: 60, duration: 6 } });
+    expect(r!.effects).toEqual([{ kind: 'status', status: 'kindle', duration: 6, to: 'self' }]);
+    expect(STATUSES.kindle).toMatchObject({ flare: 50, ignite: { potency: 60, duration: 6, fresh: { status: 'ablaze', duration: 2 } } });
+    expect(STATUSES.kindle!.haste).toBeUndefined();
     expect(ult).toMatchObject({ name: 'Firebeast', slot: 'ult', windup: 0 });
     expect(ult!.effects).toEqual([{ kind: 'status', status: 'firebeast', duration: 5, to: 'self' }]);
     // The ultimate is far stronger than the others, so it waits longest.
@@ -101,7 +105,7 @@ describe('the Flame Warden’s kit', () => {
     expect(ult!.cooldown).toBeGreaterThan(Math.max(...ults));
     // The tooltip says how buffs treat the claws.
     expect(ult!.description).toMatch(/Bloodrush and the Echo of Rhuin still raise the claws’ damage/);
-    expect(ult!.description).toMatch(/Kindle does not hurry them, but its flames still catch on every foe they strike/);
+    expect(ult!.description).toMatch(/under Kindle they set foes on fire, but do not flare/);
 
     // The Firebeast's claw chain.
     const claws = FORMS.firebeast!.basic.hits.map((id) => SKILLS[id]!);
@@ -113,7 +117,7 @@ describe('the Flame Warden’s kit', () => {
     expect(FORMS.firebeast!.basic.interval).toBeCloseTo(0.45);
   });
 
-  it('Blazing Crescent pierces a line of foes; Flashfire burns what it dashes through; Inferno Burst throws foes back', () => {
+  it('Blazing Crescent pierces a line of foes; Flashfire burns what it dashes through; Inferno Burst leaves foes where they stand', () => {
     const { inst, warden, dummy } = setup();
     const second = inst.spawnMob('skirmisher', dummy.x + 2, dummy.y, 0, 0);
     second.hp = second.maxHp = 1e9;
@@ -128,32 +132,43 @@ describe('the Flame Warden’s kit', () => {
     expect(getStatus(dummy, 'burning')).toMatchObject({ sourceId: warden.id });
     expect(getStatus(dummy, 'burning')!.potency).toBeGreaterThan(0);
 
+    // It used to throw them out of everyone's reach.
     const loose = inst.spawnMob('skirmisher', warden.x + 2, warden.y, 0, 0);
     loose.hp = loose.maxHp = 1e9;
-    const before = Math.hypot(loose.x - warden.x, loose.y - warden.y);
+    const at = { x: loose.x, y: loose.y };
     warden.lockUntil = 0;
-    expect(useSkill(inst, warden, 'infernoBurst', { x: loose.x, y: loose.y })).toBeNull();
-    expect(Math.hypot(loose.x - warden.x, loose.y - warden.y)).toBeGreaterThan(before);
+    expect(useSkill(inst, warden, 'infernoBurst', at)).toBeNull();
+    expect(loose.hp).toBeLessThan(loose.maxHp);
+    expect({ x: loose.x, y: loose.y }).toEqual(at);
   });
 
-  it('Kindle quickens the Ember Blade and sets every foe it strikes alight', () => {
+  it('Kindle makes every cut of the Ember Blade flare and sets every foe it strikes alight, without quickening it', () => {
     const { inst, warden, dummy } = setup();
     const cuts = new Set(WEAPONS.flame_sword!.basic.hits.map((id) => SKILLS[id]!.name));
-    const swings = (): number => {
+    const swings = (): { n: number; dealt: number } => {
       let n = 0;
+      let dealt = 0;
       warden.attacking = true;
-      run(inst, 6, (ev) => ev.e === 'dmg' && ev.s === warden.id && ev.t === dummy.id && cuts.has(ev.n ?? '') && n++);
+      run(inst, 6, (ev) => {
+        if (ev.e !== 'dmg' || ev.s !== warden.id || ev.t !== dummy.id || !cuts.has(ev.n ?? '')) return;
+        n++;
+        dealt += ev.v / (ev.c ? 1.5 : 1);
+      });
       warden.attacking = false;
-      run(inst, 1.5);
-      return n;
+      run(inst, 3.5); // long enough for the combo to lapse, so that both start with the first cut
+      return { n, dealt: dealt / (ROLES.melee.power / 100) };
     };
     const plain = swings();
-    expect(plain).toBeGreaterThanOrEqual(9);
+    expect(plain.n).toBeGreaterThanOrEqual(9);
     expect(getStatus(dummy, 'burning')).toBeUndefined();
     expect(useSkill(inst, warden, 'kindle', warden.aim)).toBeNull();
     expect(getStatus(warden, 'kindle')).toBeDefined();
     const kindled = swings();
-    expect(kindled).toBeGreaterThanOrEqual(plain * 1.15);
+    expect(kindled.n).toBe(plain.n);
+    // Potency 50 more a blow (each blow's damage varies by a twentieth either way).
+    const more = (kindled.dealt - plain.dealt) / plain.n;
+    expect(more).toBeGreaterThan(50 - 0.05 * (plain.dealt / plain.n));
+    expect(more).toBeLessThan(50 + 0.05 * (plain.dealt / plain.n));
     expect(getStatus(dummy, 'burning')).toMatchObject({ sourceId: warden.id });
   });
 });

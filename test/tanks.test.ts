@@ -149,7 +149,7 @@ describe('a wind-up the user is committed to', () => {
       it(`lasts ${skill.windup}s to the tick, its status with it, whatever haste says, and is paid for at the press`, () => {
         for (const hasted of [false, true]) {
           const f = fight(DK);
-          if (hasted) applyStatus(f.inst, f.p, 'kindle', 60, f.p.id);
+          if (hasted) applyStatus(f.inst, f.p, 'twinTempo', 60, f.p.id);
           use(f, skill.id);
           const pressed = f.inst.now;
           const act = f.inst.drainEvents().find((ev) => ev.e === 'act');
@@ -317,9 +317,9 @@ describe('a wind-up the user is committed to', () => {
     expect(f.p.cast).toBeNull();
     // Refused before it went off, it was never paid for.
     expect(f.p.cooldowns.has('luminaire')).toBe(false);
-    applyStatus(f.inst, f.p, 'kindle', 60, f.p.id);
+    applyStatus(f.inst, f.p, 'twinTempo', 60, f.p.id);
     use(f, 'luminaire');
-    expect(f.p.cast!.end - f.p.cast!.start).toBeCloseTo(0.6 * 0.75, 5);
+    expect(f.p.cast!.end - f.p.cast!.start).toBeCloseTo(0.6 * 0.5, 5);
   });
 });
 

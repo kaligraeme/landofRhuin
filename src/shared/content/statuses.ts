@@ -61,7 +61,7 @@ export interface StatusDef {
    * is a status it has besides, for as long as the fire is new (the Flame Warden's own fire only).
    */
   ignite?: { potency: number; duration: number; fresh?: { status: string; duration: number } };
-  /** Every blow the bearer lands, swing or skill, has this much more potency. A form's blows do not. */
+  /** Every blow the bearer lands, swing or skill, has this much more potency, no more of it on an open foe. A form's blows do not. */
   flare?: number;
   /** The bearer's swings and thrusts reach this many tiles further (see lengthened in classes.ts). */
   reach?: number;
@@ -113,7 +113,7 @@ const list: StatusDef[] = [
   { id: 'bloodrush', name: 'Bloodrush', description: '25% more damage dealt, but 15% more damage taken.', glyph: '✪', color: '#ff5a3c', debuff: false, dmgDealt: 0.25, dmgTaken: 0.15 },
   { id: 'wyrmsReach', name: 'Wyrm’s Reach', description: 'A giant lance of light: the combo and Piercing Thrust reach 5 tiles further, and 15% more damage dealt.', glyph: '⥉', color: '#b79cff', debuff: false, reach: 5, dmgDealt: 0.15 },
   { id: 'twinTempo', name: 'Twin Tempo', description: 'Attacks twice as fast.', glyph: '⫽', color: '#ff5470', debuff: false, haste: 0.5 },
-  { id: 'kindle', name: 'Kindle', description: 'Blade alight: every blow flares for potency 100 more and sets the foe on fire.', glyph: '♨', color: '#ff9a3c', debuff: false, flare: 100, ignite: { potency: 60, duration: 6, fresh: { status: 'ablaze', duration: ABLAZE } } },
+  { id: 'kindle', name: 'Kindle', description: 'Blade alight: every blow flares for potency 50 more and sets the foe on fire.', glyph: '♨', color: '#ff9a3c', debuff: false, flare: 50, ignite: { potency: 60, duration: 6, fresh: { status: 'ablaze', duration: ABLAZE } } },
   { id: 'embers', name: 'Shared Embers', description: 'The Flame Warden’s fire is on every blow: each foe struck burns.', glyph: '♨', color: '#ffb46b', debuff: false, ignite: { potency: 60, duration: 6 } },
   { id: 'ablaze', name: 'Ablaze', description: 'Freshly set on fire by the Flame Warden, and open to Inferno Burst.', glyph: '♨', color: '#ffb000', debuff: true, hidden: true },
   { id: 'firebeast', name: 'Firebeast', description: 'Transformed into the Firebeast: only its claws answer (potency 1000 a blow), and no monster can hurt it.', glyph: '♞', color: '#ff5a1f', debuff: false, form: true, monsterImmune: true },

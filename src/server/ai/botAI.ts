@@ -25,6 +25,12 @@
  * wide. The five seconds beyond the monsters' reach are kept for real danger, its own or (the
  * Guardian's) its friends'.
  *
+ * A Duelist plays for the opening. Their right click strikes twice as hard at a foe that is open, so
+ * they aim it where the most foes are, sweep a crowd off its feet or set it on fire first, and keep
+ * the blow a moment for an opening that is about to come; but never for long. They dash through foes,
+ * or out from under what is about to land, never into it. The six seconds all out are for a fight that
+ * will last them, once the tank has a firm hold of it and nothing is about to fall on them.
+ *
  * A tank-buster follows whoever it is on wherever they go. A hero with one on them never dashes or
  * leaps to where it would cover anyone else: a tank gliding through a boss would land it among the
  * Duelists behind, with no time for them to step out, so it goes another way. A hero
@@ -33,12 +39,12 @@
  * keeps it off the others.
  */
 import { PARTY_EFFECT_RADIUS, ROLL_DISTANCE, ROLL_STAMINA, SKILL_LOCK } from '../../shared/constants.js';
-import { gleamed, skillDef, WEAPONS, type FormDef, type SkillDef } from '../../shared/content/classes.js';
+import { gleamed, lengthened, skillDef, WEAPONS, type FormDef, type SkillDef } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleDiff, angleTo, dist, shapeHits, type Shape, type Vec } from '../../shared/geometry.js';
 import { circleFree, findPath, lineOfSight, moveCircle, segmentClear } from '../../shared/map.js';
-import { AGGRO } from '../sim/aggro.js';
-import { basicChain, chainStep, committedTo, dodge, enemiesIn, formOf, getStatus, isGleaming, isMonsterImmune, isStunned, missChance, skillBlocker, skillShape, speedOf, takenBy, useSkill } from '../sim/combat.js';
+import { AGGRO, heatOf } from '../sim/aggro.js';
+import { basicChain, chainStep, committedTo, cooldownReady, dodge, enemiesIn, extraReach, flareOf, formOf, getStatus, hasteMult, isGleaming, isMonsterImmune, isStunned, missChance, secondUse, skillBlocker, skillShape, speedOf, struckBy, takenBy, useSkill } from '../sim/combat.js';
 import type { Instance } from '../sim/instance.js';
 import type { Monster, Player, Telegraph } from '../sim/types.js';
 
@@ -52,6 +58,8 @@ interface BotMemory {
   thinkAt?: number;
   repositioning?: boolean;
   side?: number;
+  /** Since when a Duelist has kept their killing blow for an opening. */
+  heldSince?: number;
 }
 
 /** Each bot's quirks (reaction time, favourite flank) come from the dungeon's seed, so runs replay. */
@@ -143,18 +151,25 @@ export function updateBot(inst: Instance, p: Player, dt: number): void {
   const gap = dist(p, dest);
   const here = danger(ctx, p);
   const inDanger = here > 0;
-  const threshold = mem.repositioning ? 0.35 : ctx.inCombat ? (ctx.ranged ? 2.5 : 1) : 3;
+  // At the end of a giant lance's reach there is less room to stray in.
+  const threshold = mem.repositioning ? 0.35 : ctx.inCombat ? (ctx.ranged ? 2.5 : extraReach(p) > 0 ? 0.5 : 1) : 3;
   if (gap > threshold || inDanger) {
     mem.repositioning = true;
-    ctx.moving = !(p.cast && !inDanger && gap < 3);
+    ctx.moving = !(p.cast && !inDanger && (gap < 3 || p.role === 'melee'));
   } else mem.repositioning = false;
   if (gap <= 0.35) mem.repositioning = false;
+  // A killing blow that has to be wound up needs a hero who stands still for it.
+  if (ctx.moving && !inDanger && steadies(ctx)) ctx.moving = false;
 
-  // Roll out of anything about to land (a form cannot roll).
-  if (!ctx.form && inDanger && here >= 50 && p.stamina >= ROLL_STAMINA && gap > 1 && soonestDanger(ctx) < 0.5) {
-    const a = angleTo(p, dest);
-    dodge(inst, p, Math.cos(a), Math.sin(a));
-    return;
+  // Get out from under anything about to land: a Duelist through a foe on the way if they can, anyone
+  // else with a roll (a form can do neither).
+  if (!ctx.form && inDanger && here >= 50 && gap > 1 && soonestDanger(ctx) < 0.5) {
+    if (dashClear(ctx, dest)) return;
+    if (p.stamina >= ROLL_STAMINA) {
+      const a = angleTo(p, dest);
+      dodge(inst, p, Math.cos(a), Math.sin(a));
+      return;
+    }
   }
   // A buster on a hero who is not the tank follows them wherever they run: roll through it as it
   // lands, or dash through it on a skill that cannot be hurt (Flashfire). A form that still holds
@@ -245,8 +260,10 @@ function inBasicReach(ctx: Ctx, t: Monster): boolean {
   const { p, inst } = ctx;
   const basic = basicChain(p);
   if (!basic) return false;
-  const d = skillDef(basic.hits[chainStep(inst, p)] as string).delivery;
+  const plain = skillDef(basic.hits[chainStep(inst, p)] as string);
+  const d = (ctx.form ? plain : lengthened(plain, extraReach(p))).delivery;
   const edge = dist(p, t) - t.radius;
+  if ('sight' in d && d.sight && !lineOfSight(inst.map, p, t)) return false;
   switch (d.kind) {
     case 'arc':
       return edge <= d.radius + p.radius;
@@ -354,9 +371,10 @@ function evadeBuster(ctx: Ctx, dest: Vec): boolean {
     for (const id of p.hotbar) {
       const skill = skillDef(id);
       if (!skill.iframes || skill.slot === 'dodge' || skill.iframes <= left || skillBlocker(inst, p, skill)) continue;
-      const reach = skill.delivery.kind === 'dash' ? skill.delivery.distance : 0;
+      const reach = skill.delivery.kind === 'dash' ? skill.delivery.distance : skill.delivery.kind === 'leap' ? skill.delivery.range : 0;
       const a = clearHeading(ctx, reach, radius, buster.end, ctx.target ?? dest);
-      if (useSkill(inst, p, id, { x: p.x + Math.cos(a) * 3, y: p.y + Math.sin(a) * 3 }) === null) return true;
+      const far = Math.max(3, reach);
+      if (useSkill(inst, p, id, { x: p.x + Math.cos(a) * far, y: p.y + Math.sin(a) * far }) === null) return true;
     }
   }
   return false;
@@ -454,6 +472,14 @@ function besideTank(ctx: Ctx, tank: Player): Vec {
   return circleFree(ctx.inst.map, spot.x, spot.y, ctx.p.radius) ? spot : { x: tank.x, y: tank.y };
 }
 
+/**
+ * How far from a boss's edge the bearer of a giant lance stands: a boss's stomp reaches 7 tiles from
+ * it, the shortest hit of the lengthened combo 8.8.
+ */
+const LONG_LANCE = 8.1;
+/** Seconds before the lance fades from which its bearer walks back in. */
+const STEP_IN = 1;
+
 function combatSpot(ctx: Ctx, t: Monster): Vec {
   const { p, inst } = ctx;
   if (p.role === 'tank') {
@@ -464,8 +490,15 @@ function combatSpot(ctx: Ctx, t: Monster): Vec {
   if (!ctx.ranged) {
     // Melee: behind or beside the enemy, out of its frontal attacks, within weapon reach.
     const behind = t.facing + Math.PI + (ctx.mem.side ?? 1) * (t.kind === 'boss' ? 0.5 : 0.35);
-    const d = t.radius + p.radius + Math.min(ctx.reach, 2.2) * 0.6;
-    return { x: t.x + Math.cos(behind) * d, y: t.y + Math.sin(behind) * d };
+    const spot = (d: number): Vec => ({ x: t.x + Math.cos(behind) * d, y: t.y + Math.sin(behind) * d });
+    // A giant lance reaches from well out of a boss's stomp; its bearer steps back in as it fades.
+    if (p.statuses.some((s) => STATUSES[s.id]?.reach && s.expires - inst.now > STEP_IN)) {
+      for (const edge of t.kind === 'boss' ? [LONG_LANCE, 5.5, 3.5] : [3.8]) {
+        const q = spot(t.radius + edge);
+        if (circleFree(inst.map, q.x, q.y, p.radius) && lineOfSight(inst.map, q, t)) return q;
+      }
+    }
+    return spot(t.radius + p.radius + Math.min(ctx.reach, 2.2) * 0.6);
   }
   // Ranged: behind and to one side of the enemy, at the weapon's preferred distance. With a wall there,
   // the other side of its back, then its flanks, then nearer; in line with its front only when all of
@@ -733,6 +766,152 @@ function friendsInPeril(ctx: Ctx, radius: number, seconds: number): number {
   }).length;
 }
 
+// ── A Duelist's craft ──────────────────────────────────────────────────────────────────────
+
+/** Their six seconds all out: a buff of their own that is all attack (Wyrm's Reach, Twin Tempo, Kindle). */
+const goesAllOut = (s: SkillDef): boolean => s.slot === 'r' && s.effects.some((e) => e.kind === 'status' && e.to === 'self' && !!(STATUSES[e.status]?.reach || STATUSES[e.status]?.haste || STATUSES[e.status]?.flare));
+
+/** Whether a skill leaves the foes it strikes open to this killing blow: it takes them off their feet, or gives them the hero's own mark. */
+const makesOpening = (blow: SkillDef, s: SkillDef): boolean => s.effects.some((e) => e.kind === 'stun' || e.kind === 'knockup' || (e.kind === 'status' && e.to === 'hit' && blow.opening?.own.kind === 'status' && e.status === blow.opening.own.status));
+
+/** Until when a foe is open to a killing blow, as far as anyone can tell (instance time); 0 for one that is not. */
+function openUntil(ctx: Ctx, blow: SkillDef, m: Monster): number {
+  const own = blow.opening!.own;
+  if (own.kind === 'below' && m.hp < m.maxHp * own.hp) return Infinity;
+  let until = own.kind === 'winding' && m.cast && !m.cast.ability.minor ? m.cast.end : 0;
+  for (const s of m.statuses) if (STATUSES[s.id]?.stun || (own.kind === 'status' && s.id === own.status)) until = Math.max(until, s.expires);
+  return until > ctx.inst.now ? until : 0;
+}
+
+/**
+ * Seconds until a foe a killing blow would strike comes open to it, if the bot can see it coming: a
+ * skill of its own that opens it is ready, or about to be; the tank is in the air above it; it is
+ * about to wind up its next heavy blow (a boss: a companion knows what follows what); or it is about to
+ * fall below the health the blow waits for. Infinity otherwise.
+ */
+function opensIn(ctx: Ctx, blow: SkillDef, m: Monster): number {
+  const { inst, p, tank } = ctx;
+  let soonest = Infinity;
+  for (const id of p.hotbar) {
+    const s = skillDef(id);
+    if (s === blow || !s.effects.length || s.slot === 'ult' || !makesOpening(blow, s)) continue;
+    // No stun holds a boss or an elite; the hero's own mark takes on anyone.
+    if (m.stunImmune && !s.effects.some((e) => e.kind === 'status' && e.to === 'hit')) continue;
+    if (!strikes(ctx, s, m).includes(m)) continue;
+    soonest = Math.min(soonest, Math.max(SKILL_LOCK, (p.cooldowns.get(id) ?? 0) - inst.now));
+  }
+  const over = tank?.cast ? skillDef(tank.cast.skillId) : null;
+  if (tank && over && !m.stunImmune && isCrowdStun(over) && over.delivery.kind === 'self' && dist(tank, m) - m.radius < over.delivery.radius) soonest = Math.min(soonest, tank.cast!.end - inst.now);
+  const own = blow.opening!.own;
+  if (own.kind === 'winding' && m.boss) soonest = Math.min(soonest, Math.max(0, m.nextStepAt - inst.now));
+  if (own.kind === 'below') {
+    // What the party has been taking off it, by its heat: that halves every heatHalfLife seconds.
+    const rate = (inst.players.reduce((n, o) => n + heatOf(inst, m, o), 0) * Math.LN2) / AGGRO.heatHalfLife;
+    if (rate > 0) soonest = Math.min(soonest, Math.max(0, m.hp - m.maxHp * own.hp) / rate);
+  }
+  return soonest;
+}
+
+/** How far ahead a Duelist looks for an opening, and how long they ever keep a killing blow that is ready. */
+const OPENS_SOON = 2.5;
+const LONGEST_HOLD = 3;
+
+/** Whether to keep a killing blow a moment: more of the foes it would strike are about to come open than are open now. */
+function awaitsOpening(ctx: Ctx, blow: SkillDef, hits: Monster[], lands: number): boolean {
+  const { inst, mem } = ctx;
+  if (mem.heldSince !== undefined && inst.now - mem.heldSince > LONGEST_HOLD) return false;
+  let now = 0;
+  let soon = 0;
+  let wait = 0;
+  for (const m of hits) {
+    const until = openUntil(ctx, blow, m);
+    if (until > lands) now++;
+    const opens = opensIn(ctx, blow, m);
+    if (opens <= OPENS_SOON) {
+      soon++;
+      wait = Math.max(wait, opens);
+    } else if (until > lands + OPENS_SOON) soon++;
+  }
+  // Each second it waits is a share of its cooldown lost.
+  if (soon <= now || hits.length + soon < (hits.length + now) * (1 + wait / blow.cooldown)) return false;
+  mem.heldSince ??= inst.now;
+  return true;
+}
+
+/** Whether a Duelist had better stand still a moment: a killing blow with a wind-up is there to be used, on a foe that will still be open when it falls. */
+function steadies(ctx: Ctx): boolean {
+  const { inst, p } = ctx;
+  if (p.role !== 'melee' || !ctx.inCombat || p.cast) return false;
+  const blow = skillWith(p, (s) => !!s.opening && s.windup > 0);
+  if (!blow || !cooldownReady(inst, p, blow)) return false;
+  const lands = Math.max(inst.now, p.lockUntil) + blow.windup * hasteMult(p);
+  return strikes(ctx, blow, duelistAim(ctx, blow) ?? p.aim).some((m) => openUntil(ctx, blow, m) > lands);
+}
+
+/** Where a Duelist aims a skill: at the most foes, an open one counting for as many blows as it is worth, and through a spell to break off if there is one. */
+function duelistAim(ctx: Ctx, skill: SkillDef): Vec | null {
+  const { inst, p } = ctx;
+  const lands = inst.now + skill.windup * hasteMult(p);
+  const stuns = skill.effects.some((e) => e.kind === 'stun' || e.kind === 'knockup');
+  const worth = (m: Monster): number => (skill.opening && openUntil(ctx, skill, m) > lands ? skill.opening.times : 1) + (stuns && m.cast?.ability.interruptible && !m.stunImmune ? 10 : 0);
+  if (!isGapCloser(skill)) return fullestAim(ctx, skill, worth);
+  // A dash or a leap leaves them where it ends: never under something about to land.
+  let best: Vec | null = null;
+  let bestScore = 0;
+  for (const m of ctx.enemies) {
+    const struck = strikes(ctx, skill, m);
+    if (!struck.length) continue;
+    const to = landing(ctx, skill, m);
+    if (!to || danger(ctx, to) > 0) continue;
+    const score = struck.reduce((n, o) => n + worth(o), 0) + (struck.includes(ctx.target!) ? 0.5 : 0);
+    if (score > bestScore) {
+      best = { x: m.x, y: m.y };
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/**
+ * A Duelist gets out from under what is about to land with their dash or their vault, toward `dest`:
+ * if it takes them clear, and either strikes a foe on the way or there is no breath left for a roll.
+ */
+function dashClear(ctx: Ctx, dest: Vec): boolean {
+  const { inst, p } = ctx;
+  if (p.role !== 'melee' || p.cast) return false;
+  for (const id of p.hotbar) {
+    const skill = skillDef(id);
+    if (skill.slot !== 'e' || !isGapCloser(skill) || skillBlocker(inst, p, skill)) continue;
+    const to = landing(ctx, skill, dest);
+    if (!to || danger(ctx, to) > 0 || bustersAt(ctx, to).length) continue;
+    const buster = busterOn(ctx);
+    if (buster && crowdAt(ctx, to, buster.radius, buster.end) > 0) continue;
+    if (!strikes(ctx, skill, dest).length && p.stamina >= ROLL_STAMINA) continue;
+    if (useSkill(inst, p, id, dest) === null) return true;
+  }
+  return false;
+}
+
+/**
+ * What it is worth to a Duelist to go all out now: only in a fight that will last the six seconds, in
+ * reach, on foes the tank has a firm hold of, and with nothing about to land on them, for none of it
+ * protects them.
+ */
+function allOutValue(ctx: Ctx): number {
+  const { inst, p, target, tank } = ctx;
+  if (!target || !inBasicReach(ctx, target) || hpFrac(p) < 0.5) return 0;
+  const near = ctx.enemies.filter((m) => dist(p, m) - m.radius <= 6);
+  if (near.reduce((n, m) => n + m.hp, 0) < WORTH_ALL) return 0;
+  if (tank && (target.targetId !== tank.id || onMe(ctx).length || threatOn(inst, p, target) > 0.6)) return 0;
+  for (const t of inst.telegraphs.values()) {
+    if (t.minor || t.style === 'ally' || !noticed(ctx, t) || t.end - inst.now > 3) continue;
+    if (t.style === 'spread' || t.style === 'stack' || shapeHits(t.shape, p, p.radius + 0.4)) return 0;
+  }
+  return 700;
+}
+/** Six seconds of the party's damage. */
+const WORTH_ALL = 22000;
+
 // ── Skills ─────────────────────────────────────────────────────────────────────────────────
 
 interface Choice {
@@ -754,14 +933,25 @@ function answersFight(p: Player, skill: SkillDef): boolean {
 }
 
 /**
- * Whether a bot holds a skill back for the Gleam: a buff of its own (Kindle) for as long as it is
- * swinging, anything else only when its next swing is the last of the combo.
+ * Whether a bot holds a skill back for the Gleam: when its next swing is the last of the combo, or
+ * for its six seconds all out the last but one. Not a killing blow whose opening would close before
+ * that swing has landed, nor what makes the opening while the killing blow is there to follow it.
  */
 function waitsForGleam(ctx: Ctx, skill: SkillDef): boolean {
   const { inst, p } = ctx;
   if (!skill.gleam || !p.attacking || answersFight(p, skill)) return false;
-  return chainStep(inst, p) === (basicChain(p)?.hits.length ?? 0) - 1 || skill.effects.every((e) => e.kind === 'status');
+  const swings = (basicChain(p)?.hits.length ?? 0) - chainStep(inst, p);
+  if (swings > (goesAllOut(skill) ? 2 : 1)) return false;
+  if (skill.opening) {
+    const lit = Math.max(p.basicReadyAt, inst.now) + (skill.gleam.instant ? 0 : skill.windup) + SPARE_TICK;
+    const open = strikes(ctx, skill, duelistAim(ctx, skill) ?? p.aim).map((m) => openUntil(ctx, skill, m)).filter((until) => until > inst.now);
+    return !open.length || open.some((until) => until > lit);
+  }
+  const blow = skillWith(p, (o) => !!o.opening);
+  return !(blow && makesOpening(blow, skill) && cooldownReady(inst, p, blow));
 }
+/** A tick to spare. */
+const SPARE_TICK = 0.05;
 
 /** Whether another of the bot's Gleam skills will come off cooldown while its weapon still gleams. */
 function betterGleamDue(ctx: Ctx, skill: SkillDef): boolean {
@@ -791,9 +981,10 @@ function chooseAndUseSkill(ctx: Ctx): void {
   for (const id of p.hotbar) {
     const skill = skillDef(id);
     if (skill.slot === 'basic' || skill.slot === 'dodge') continue;
+    if (skill.opening && !cooldownReady(inst, p, skill)) ctx.mem.heldSince = undefined;
     if (skillBlocker(inst, p, skill)) continue;
     const choice = appraise(ctx, skill);
-    if (choice && choice.value >= 150 && (!best || choice.value > best.value)) best = choice;
+    if (choice && choice.value >= (p.role === 'melee' ? 80 : 150) && (!best || choice.value > best.value)) best = choice;
   }
   if (best) useSkill(inst, p, best.skill.id, best.aim);
 }
@@ -839,9 +1030,8 @@ function fullestAim(ctx: Ctx, skill: SkillDef, worth: (m: Monster) => number = (
   let best: Vec = p.aim;
   let bestScore = -1;
   for (const m of ctx.enemies) {
-    const shape = skillShape(inst, p, skill, m);
-    if (!shape) continue;
-    const struck = enemiesIn(inst, shape);
+    const struck = strikes(ctx, skill, m);
+    if (!struck.length) continue;
     const score = struck.reduce((n, o) => n + worth(o), 0) + (target && struck.includes(target) ? 0.5 : 0);
     if (score > bestScore) {
       best = { x: m.x, y: m.y };
@@ -849,6 +1039,19 @@ function fullestAim(ctx: Ctx, skill: SkillDef, worth: (m: Monster) => number = (
     }
   }
   return best;
+}
+
+/** The foes a skill would strike if the bot used it toward `aim` now. Those in a piercing shot's line count, if they can be seen. */
+function strikes(ctx: Ctx, skill: SkillDef, aim: Vec): Monster[] {
+  const { inst, p } = ctx;
+  const d = skill.delivery;
+  if (d.kind === 'arc' || d.kind === 'thrust' || d.kind === 'self') return struckBy(inst, p, skill, aim);
+  if (d.kind === 'projectile' && d.pierce) {
+    const line: Shape = { kind: 'line', x: p.x, y: p.y, dir: angleTo(p, aim), length: d.range, width: d.radius * 2 + 0.6 };
+    return enemiesIn(inst, line).filter((m) => lineOfSight(inst.map, p, m));
+  }
+  const shape = skillShape(inst, p, skill, aim);
+  return shape ? enemiesIn(inst, shape) : [];
 }
 
 /**
@@ -937,6 +1140,12 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
     if (isLoose(ctx, target) && shape && !enemiesIn(inst, shape).some((m) => isLoose(ctx, m))) return null;
   }
 
+  if (p.role === 'melee' && target && d.kind !== 'none') {
+    const at = duelistAim(ctx, skill);
+    if (!at) return null;
+    aim = at;
+  }
+
   // A dash or leap with a tank-buster on us takes the buster along: never onto the others. A tank
   // gliding through a boss would land it among the Duelists behind, so it goes the nearest way that
   // keeps them clear, or not at all.
@@ -980,7 +1189,8 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   // Damage and crowd control on enemies.
   const dmgPotency = skill.effects.reduce((s, e) => s + (e.kind === 'damage' ? e.potency : 0), 0);
   let hits: Monster[] = [];
-  if (target && d.kind !== 'none' && !(areaHeal && d.kind === 'ground')) {
+  if (p.role === 'melee' && d.kind !== 'none') hits = target ? strikes(ctx, skill, aim) : [];
+  else if (target && d.kind !== 'none' && !(areaHeal && d.kind === 'ground')) {
     if (d.kind === 'projectile') {
       const gap = dist(p, target) - target.radius;
       if (gap <= d.range * 0.9 && lineOfSight(inst.map, p, target)) {
@@ -1001,6 +1211,21 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   if (dmgPotency > 0) {
     if (hits.length === 0 && value === 0) return null;
     value += dmgPotency * hits.length * (d.kind === 'ground' ? d.repeat ?? 1 : 1);
+    if (skill.opening) {
+      const lands = inst.now + skill.windup * hasteMult(p);
+      if (awaitsOpening(ctx, skill, hits, lands)) return null;
+      value += dmgPotency * (skill.opening.times - 1) * hits.filter((m) => openUntil(ctx, skill, m) > lands).length;
+    }
+    value += flareOf(p) * hits.length;
+    // What lays foes open is worth the blow that follows it, if that is there to follow.
+    const blow = p.role === 'melee' ? skillWith(p, (o) => !!o.opening) : undefined;
+    if (blow && blow !== skill && cooldownReady(inst, p, blow) && makesOpening(blow, skill)) {
+      const marks = skill.effects.some((e) => e.kind === 'status' && e.to === 'hit' && blow.opening!.own.kind === 'status' && e.status === blow.opening!.own.status);
+      const more = blow.effects.reduce((n, e) => n + (e.kind === 'damage' ? e.potency : 0), 0) * (blow.opening!.times - 1);
+      value += more * hits.filter((m) => (marks || !m.stunImmune) && !openUntil(ctx, blow, m)).length;
+    }
+    // The first of two is worth both, and the second costs nothing.
+    if (skill.again) value += secondUse(inst, p, skill) ? 100 : dmgPotency * hits.length;
     // Damage dealers ease off a monster they are about to pull off the tank.
     if (p.role !== 'tank' && ctx.tank && hits.some((m) => threatOn(inst, p, m) > (committedTo(ctx.tank!) ? 0.55 : 0.8))) value *= 0.15;
     // A tank's great blows take hold of what is loose.
@@ -1026,9 +1251,9 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
           else if (m.kind !== 'boss' && !m.stunImmune && e.kind !== 'stagger') value += 40;
         }
         if (e.kind === 'stagger') break;
-        // A tank's stuns take in a crowd, so it looks for a spell anywhere in it, and for the heavy
-        // blows its stun would stop as well.
-        for (const m of p.role === 'tank' ? hits : hits.slice(0, 1)) {
+        // A tank's stuns take in a crowd, and a Duelist's, so they look for a spell anywhere in it; a
+        // tank for the heavy blows its stun would stop as well.
+        for (const m of p.role === 'tank' || p.role === 'melee' ? hits : hits.slice(0, 1)) {
           const cast = m.cast;
           if (!cast || cast.end - inst.now <= skill.windup) continue;
           if (cast.ability.interruptible) {
@@ -1093,8 +1318,20 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         if (def?.miss && e.to === 'hit') value += Math.min(2500, sentWide(ctx, hits, e.duration, (m) => (m.kind === 'boss' ? (def.missBoss ?? def.miss!) : def.miss!)) * 6500);
         // Foes that hit more softly: best just before a heavy blow.
         if (def && e.to === 'hit' && (def.dmgDealt ?? 0) < 0 && hits.length) value += ctx.raidwideSoon || ctx.busterOnMe ? 600 : hits.length * 60 + (hits.some((m) => m.kind === 'boss') ? 150 : 0);
+        // A Duelist's own fire, on foes it is not on yet: what it burns off them (its potency is every 3s).
+        if (def?.dot && e.to === 'hit' && p.role === 'melee') value += ((e.potency ?? 0) * e.duration * hits.filter((m) => !getStatus(m, e.status)).length) / 3;
         if (!def || e.to === 'hit' || e.to === 'area') break;
+        // The Warden's fire on the others' blows comes on top of going all out: no reason to by itself.
+        if (e.to === 'allies') {
+          value += def.ignite && value > 0 ? ctx.allies.filter((o) => o !== p && dist(o, p) <= PARTY_EFFECT_RADIUS).length * 50 : 0;
+          break;
+        }
         if (getStatus(p, e.status)) break;
+        if (e.to === 'self' && goesAllOut(skill)) {
+          // The longer it lasts the better.
+          value += (allOutValue(ctx) * e.duration) / 6;
+          break;
+        }
         if (e.to === 'party') {
           if ((def.haste ?? 0) > 0) value += 300;
           else if (ctx.raidwideSoon || hurtNear(ctx, p, PARTY_EFFECT_RADIUS, 0.6).length >= 2) value += 1500;
@@ -1107,6 +1344,12 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
         else if ((def.dmgDealt ?? 0) > 0 && ctx.inCombat && (ctx.enemies.some((m) => m.kind === 'boss') || ctx.enemies.length >= 3)) value += 600;
         else if (((def.haste ?? 0) > 0 || def.ignite) && ctx.inCombat && target && inBasicReach(ctx, target)) value += 500;
         else if (def.form) value += formValue(ctx);
+        break;
+      }
+      case 'ready': {
+        const other = skillDef(e.skill);
+        const left = (p.cooldowns.get(e.skill) ?? 0) - inst.now;
+        if (left > 0 && value > 0) value += (other.effects.reduce((n, o) => n + (o.kind === 'damage' ? o.potency : 0), 0) * left) / other.cooldown;
         break;
       }
       case 'barrier':
