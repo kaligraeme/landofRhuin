@@ -162,7 +162,7 @@ damage from your right click.**
 | Key | Its job | Dragoon | Blademaster | Flame Warden |
 | --- | --- | --- | --- | --- |
 | **Q** | Attack and crowd control | **Sweeping Strike**: potency 160 to every foe within 5 tiles in front of you, swept off its feet and stunned for 1s | **Galeturn**: potency 160 to every foe within 4.5 tiles, all around, dragged up to 3 tiles in and stunned for 1s | **Blazing Crescent**: potency 100 to every foe in a line up to 11 tiles long; they burn for 6s and are slowed for 3s |
-| **Right mouse** | The heavy blow, double on an open foe | **Piercing Thrust**: potency 400 to every foe in a line 8 tiles long | **Executioner**: potency 450 to every foe in a broad line 5 tiles long, after a 0.4s wind-up | **Inferno Burst**: potency 450 to every foe within 3 tiles of a blast just ahead of you |
+| **Right mouse** | The heavy blow, double on an open foe | **Piercing Thrust**: potency 400 to every foe in sight in a line 8 tiles long | **Executioner**: potency 450 to every foe in a broad line 5 tiles long, after a 0.4s wind-up | **Inferno Burst**: potency 450 to every foe within 3 tiles of a blast just ahead of you |
 | | Their own opening | A foe winding up a heavy attack or a spell (its cast bar shows) | A foe below half its health | A foe they set on fire in the last 2s |
 | **E** | In, or out | **Vault Strike**: over the crowd, up to 7 tiles to your aim, potency 180 to every foe within 2.5 tiles of where you land | **Blademaster's Lunge**: 4 tiles through your foes, potency 80 to each, and once more within 2s | **Flashfire**: 7 tiles through your foes, potency 100 to each; they burn for 6s |
 | **R** | Six seconds all out | **Wyrm's Reach**: your combo and Piercing Thrust reach 5 tiles further, and you deal 15% more damage | **Twin Tempo**: you attack twice as fast, a swing every 0.45s, and the wind-ups of Executioner and Cataclysm Blades are halved | **Kindle**: every blow flares for potency 50 more and sets the foe on fire |
@@ -422,7 +422,8 @@ its right click at the most foes, the open ones counting double, and holds it ba
 within 2.5 seconds, though never for more than 3. It breaks off spells with a stun if it has one, uses
 both lunges, and never ends a dash where something is about to land; to get out of a marker it would
 rather dash through a foe than roll. It goes all out only when the Tank has a firm hold, the fight will
-last and nothing is about to fall on it. A Dragoon in Wyrm's Reach stands about 8 tiles off a boss's edge,
+last and nothing is about to fall on it, and it holds back any single blow heavy enough to turn a foe
+from the Tank. A Dragoon in Wyrm's Reach stands about 8 tiles off a boss's edge,
 clear of its stomp, and steps back in as the lance of light fades.
 
 A hero with a tank-buster on them never dashes or leaps to where it would land on someone else, since

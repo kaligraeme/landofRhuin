@@ -160,7 +160,6 @@ export interface MeSnap {
   absorbed?: number;
   /** Skills that can be used a second time (SkillDef.again), and until when (server time), whatever their cooldown says. */
   again?: Record<string, number>;
-  lock: number;
 }
 
 export interface RoomInfo {

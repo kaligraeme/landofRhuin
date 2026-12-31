@@ -956,7 +956,7 @@ export class Instance {
     const absorbed = absorbedBy(p);
     const again: Record<string, number> = {};
     for (const [id, until] of p.again) if (until > this.now) again[id] = r2(until);
-    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), ...(p.gleamUntil > this.now ? { gleam: r2(p.gleamUntil) } : {}), ...(absorbed !== null ? { absorbed } : {}), ...(Object.keys(again).length ? { again } : {}), lock: r2(p.lockUntil) };
+    return { id: p.id, epoch: p.epoch, cds, stamina: Math.round(p.stamina), maxStamina: p.maxStamina, chain, ...(held ? { hold: r2(p.chainResetAt) } : {}), ...(p.gleamUntil > this.now ? { gleam: r2(p.gleamUntil) } : {}), ...(absorbed !== null ? { absorbed } : {}), ...(Object.keys(again).length ? { again } : {}) };
   }
 
   /** Drops events without sending them (used by headless simulations). */
