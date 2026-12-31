@@ -2,9 +2,9 @@
  * The Flame Warden's fire: the effects his moves paint through `fx.extra`, on top of the engine's
  * own (fx.ts). Everything burns in one ramp: a white-hot heart, gold, his orange and a deep red at
  * the tips, cooling to smoke-grey as it dies (fire fades by cooling, not by going see-through, so
- * it stays bright on any floor); the shock of an explosion rings pale violet, and his buff is a
- * gold starburst. Each painter takes a strength (and where it is), so a clip runs it on from frame
- * to frame, and most take a `seed` that changes their flicker: advance it every frame.
+ * it stays bright on any floor); only the shock of Inferno Burst's explosion rings pale violet. Each
+ * painter takes a strength (and where it is), so a clip runs it on from frame to frame, and most take
+ * a `seed` that changes their flicker: advance it every frame.
  *
  *   fireArc    a slash's swoosh: a great crescent of living fire swept by the blade, white at its
  *              cutting edge, its hollow side breaking into tongues of flame that cool through gold
@@ -15,12 +15,15 @@
  *   pyre       Pyre Drop: a blaze bursting up out of the ground ahead
  *   flames     tongues of fire licking up off the blade, and embers shed from it
  *   embers     sparks drifting up round a point or round him
- *   ghosts     afterimages of him in his fire, trailing a dash
+ *   indraw     Inferno Burst: fire sucked in toward the blade before it goes off
+ *   fireball   Inferno Burst: a round ball of fire bursting at the point, its pale violet shock ring
+ *              and its smoke
+ *   sling      Blazing Crescent: the wide, flat bowl of fire the blade is slung round in
  *   crescent   the Blazing Crescent: a crescent of flame flying off ahead of him
- *   bowWave    Flashfire: the crescent of fire he drives before him as he dashes
- *   fireball   Inferno Burst: a fireball blooming at a point, its pale violet shock ring and smoke
- *   trailFire  Flashfire: a lane of fire on the floor behind him
- *   kindle     Kindle: a gold starburst of rays round him and a ring of fire at his feet
+ *   comet      Flashfire: the long, low streak of fire they dash at the head of
+ *   trailFire  Flashfire: what is left of it burning on the floor behind them
+ *   torch      Kindle: the blade alight, from the guard to wherever the hand that lights it has come
+ *   torchFlare Kindle: the flare at its point once it is lit
  *   pillar     Firebeast: fire rising from the floor up his body into a pillar that swallows him
  *   flare      the cast: a flare in his hand, warm fire ringed with green light of healing
  */
@@ -768,64 +771,6 @@ export const embers =
     }
   };
 
-/**
- * Afterimages of him in his fire trailing a dash (strength k): two or three copies of his outline
- * spaced out behind him on screen, each an ember edge (gold on the nearest, then orange, then red)
- * round a dark, see-through inside, each fainter than the one before, under the figure so he stays
- * clean. Toward or away from the viewer the dash runs along the screen's depth, so two small, faint
- * copies are set off to one side and a little back, clear of his head, rather than stacked over it.
- */
-export const ghosts =
-  (k: number, gap = 15): Extra =>
-  (x) => {
-    if (k <= 0) return;
-    const { c } = x;
-    const { side } = facing(x);
-    const v = x.cam.vec([-1, 0, 0]);
-    const vl = Math.hypot(v[0], v[1]) || 1;
-    // On screen: straight back side on; toward or away from the viewer off to his right and up.
-    const step: Vec = side ? [(v[0] / vl) * gap, (v[1] / vl) * gap] : [gap * 0.62 * (x.cam.vec([0, 0, 1])[0] > 0 ? 1 : -1), -gap * 0.2];
-    const copies: [RGB, RGB, number][] = side
-      ? [
-          [GOLD, ORANGE, 0.9],
-          [ORANGE, RED, 0.62],
-          [RED, DEEP, 0.4],
-        ]
-      : [
-          [GOLD, ORANGE, 0.55],
-          [ORANGE, RED, 0.34],
-        ];
-    // How deep inside the silhouette each pixel lies: 1 on its edge, 2 just inside, 3 deeper.
-    const W = c.w;
-    const H = c.h;
-    const inside = new Uint8Array(W * H);
-    for (let y = 0; y < H; y++) for (let px = 0; px < W; px++) if (c.opaque(px, y)) inside[y * W + px] = 3;
-    for (let pass = 1; pass <= 2; pass++) {
-      for (let y = 0; y < H; y++) {
-        for (let px = 0; px < W; px++) {
-          const i = y * W + px;
-          if ((inside[i] as number) < 3) continue;
-          const nb = [px > 0 ? inside[i - 1] : 0, px < W - 1 ? inside[i + 1] : 0, y > 0 ? inside[i - W] : 0, y < H - 1 ? inside[i + W] : 0];
-          if (nb.some((q) => (q as number) < pass)) inside[i] = pass;
-        }
-      }
-    }
-    const inner: RGB = [44, 18, 14];
-    for (let j = copies.length - 1; j >= 0; j--) {
-      const [edge, mid, a] = copies[j] as [RGB, RGB, number];
-      const dx = Math.round(step[0] * (j + 1) * (0.55 + 0.45 * k));
-      const dy = Math.round(step[1] * (j + 1) * (0.55 + 0.45 * k));
-      for (let y = 0; y < H; y++) {
-        for (let px = 0; px < W; px++) {
-          const d = inside[y * W + px] as number;
-          if (!d) continue;
-          const col = d === 1 ? edge : d === 2 ? mid : inner;
-          c.glow(px + dx, y + dy, col, a * k * (d === 1 ? 1 : d === 2 ? 0.7 : 0.32), true);
-        }
-      }
-    }
-  };
-
 /** How a view sees his forward axis: side on, toward the viewer or away from them, and which way it runs on screen. */
 function facing(x: FxContext): { side: boolean; away: boolean; dir: Vec } {
   const fv = x.cam.vec([1, 0, 0]);
@@ -839,7 +784,7 @@ function facing(x: FxContext): { side: boolean; away: boolean; dir: Vec } {
  * `C` (hero space), its edge `R` out from there, `flat` how much it is foreshortened along its
  * flight on screen, `thick` its depth as a share of `R`, `cool` how far it has burnt out.
  */
-function bowed(x: FxContext, C: V3, R: number, flat: number, thick: number, cool: number, seed: number, under: boolean): void {
+function bowed(x: FxContext, C: V3, R: number, flat: number, thick: number, cool: number, seed: number): void {
   const { cam } = x;
   const { dir } = facing(x);
   const across: Vec = [-dir[1], dir[0]];
@@ -849,117 +794,347 @@ function bowed(x: FxContext, C: V3, R: number, flat: number, thick: number, cool
     const u: Vec = [dir[0] * Math.cos(a) * flat + across[0] * Math.sin(a), dir[1] * Math.cos(a) * flat + across[1] * Math.sin(a)];
     return cam.local([u[0], -u[1], 0]);
   });
-  blazeMoon(x, C, dirs, { rOut: R, thick: R * thick, cool, seed, lick: 5, twin: true }, () => under);
+  blazeMoon(x, C, dirs, { rOut: R, thick: R * thick, cool, seed, lick: 5, twin: true }, () => false);
 }
+
+/**
+ * The Blazing Crescent's throw: the blade slung flat round the Warden's right side at the arm's full
+ * stretch, from `from` to `to` (degrees round them: 0 straight ahead, 90 their right, 180 behind),
+ * rising from their knees behind them to their shoulders ahead (`climb`, how much of its radius). A
+ * broad band of fire laid out as a wide, shallow bowl, its near side dropped so that it passes under
+ * their feet: no other move of theirs is so wide and so flat, so it is not taken for the round arc of
+ * a slash. `radius` is how far out its edge runs, `cool` how far it has burnt out.
+ */
+export const sling =
+  (from: number, to: number, radius: number, cool = 0, seed = 0, climb: readonly [number, number] = [-0.24, 0.4]): Extra =>
+  (x) => {
+    const g = x.rig.pelvis.o;
+    const n = Math.max(2, Math.ceil(Math.abs(to - from) / 4));
+    const dirs = Array.from({ length: n + 1 }, (_, i): V3 => {
+      const a = rad(lerp(from, to, i / n));
+      const flat: V3 = [Math.cos(a), 0, Math.sin(a)];
+      return [flat[0], lerp(climb[0], climb[1], i / n) - 0.33 * x.cam.world(flat)[2], flat[2]];
+    });
+    const centre: V3 = [g[0] + 8, g[1] + 12, g[2]];
+    blazeMoon(x, centre, dirs, { rOut: radius, thick: radius * 0.52, cool, seed, lick: 8 }, x.behind);
+    shed(x, centre, dirs, radius, 1 - cool * 0.5, seed, 20);
+    if (cool < 0.3) thrown(x, centre, dirs, radius, seed, 0.8);
+  };
 
 /**
  * The Blazing Crescent just as it leaves the blade, `out` pixels on from where it is born and `cool`
  * how far it has thinned (0 as it is born): the game draws the crescent in flight, so the sprite
  * shows only its birth and first moment. A great crescent of living fire bowed the way it flies, a
  * white-hot leading edge, tongues of flame streaming back off its hollow side. Drawn as a sprite
- * artist would in each view: side on it stands taller than he does ahead of him, born off the end of
- * the rising slash; toward the viewer it is a broad, flat sliver leaving low and toward them below
- * his feet; away from them a wide arch flying off beyond his head. It never covers his head.
+ * artist would in each view: side on it stands upright ahead, taller than the Warden, where the flat
+ * sling of the blade runs out; toward the viewer it is a broad, flat sliver leaving low before their
+ * feet; seen from behind, a wide arch flying off beyond their head. It never covers their head.
  */
 export const crescent =
   (out: number, cool: number, seed = 0): Extra =>
   (x) => {
     const { side, away } = facing(x);
     const g = x.rig.pelvis.o;
-    const C: V3 = side ? [g[0] + 56 + out, 42, g[2]] : away ? [g[0] + out, 96, g[2]] : [g[0] + 8 + out, 2, g[2]];
-    bowed(x, C, side ? 66 : away ? 58 : 66, side ? 0.86 : away ? 0.72 : 0.6, (side ? 0.44 : 0.56) - cool * 0.2, cool, seed, false);
+    const C: V3 = side ? [g[0] + 56 + out, 42, g[2]] : away ? [g[0] + out, 96, g[2]] : [g[0] + 8 + out, -10, g[2]];
+    bowed(x, C, side ? 80 : away ? 68 : 86, side ? 0.72 : away ? 0.72 : 0.6, (side ? 0.5 : 0.56) - cool * 0.2, cool, seed);
   };
 
 /**
- * Flashfire's bow wave (`cool` 0 to 1 how far it has burnt out): the fire he drives before him as
- * he dashes, a crescent as wide as the lane he burns, bowed ahead of him and streaming back round
- * him on both sides, always under the figure. Toward the viewer it runs low before his feet, away
- * from them it arches over his head.
+ * Flashfire's streak (`k` how long it has drawn out, 1 full length; `cool` 0 to 1 how far it has
+ * burnt out): one long, low comet of fire with the Warden as its head. Its nose is a blunt, white-hot
+ * prow just ahead of them, and from there it draws out behind them to a point far back along the
+ * floor, its whole back edge tongues of flame raked the way they came, with licks and embers torn off
+ * it. It lies under the figure, which shows dark and clean against its own fire. Toward the viewer
+ * its tail climbs the screen over their head to a point, as a flame stands; seen from behind it hangs
+ * down the screen round them as a broad curtain with a ragged hem, never as a point at their back.
  */
-export const bowWave =
-  (cool: number, seed = 0): Extra =>
+export const comet =
+  (k: number, cool = 0, seed = 0): Extra =>
   (x) => {
-    const { side, away } = facing(x);
-    const g = x.rig.pelvis.o;
-    const C: V3 = side ? [g[0] - 2, 38, g[2]] : away ? [g[0] - 4, 54, g[2]] : [g[0] - 4, 30, g[2]];
-    bowed(x, C, side ? 54 : 50, side ? 1.12 : away ? 1 : 0.95, 0.42, cool, seed, true);
+    if (k <= 0) return;
+    const { c, rig, hash } = x;
+    const { side, away, dir } = facing(x);
+    const g = rig.pelvis.o;
+    // Which way it streams on screen, and square to that.
+    const back: Vec = side ? [-1, dir[1] * -0.55] : away ? [0, 1] : [0, -1];
+    const l = Math.hypot(back[0], back[1]);
+    const d: Vec = [back[0] / l, back[1] / l];
+    const m: Vec = [-d[1], d[0]];
+    const N = x.proj(side ? [g[0] + 62, 27, g[2]] : away ? [g[0], 96, g[2]] : [g[0], -16, g[2]]);
+    const len = (side ? 216 : 150) * (0.5 + 0.5 * k);
+    const fat = side ? 33 : away ? 44 : 40;
+    const belly = (side ? 46 : 42) / len;
+    // Half its width along it: a blunt, round prow, fullest round them, then drawn out to its point.
+    const w = (t: number): number => fat * (1 - cool * 0.45) * (t < belly ? Math.pow(Math.sin((t / belly) * Math.PI * 0.5), 0.6) : Math.pow((1 - t) / (1 - belly), side ? 0.78 : away ? 0.3 : 1));
+    const E: Vec = [N[0] + d[0] * len, N[1] + d[1] * len];
+    const wide = fat * 1.7;
+    for (let py = Math.floor(Math.min(N[1], E[1]) - wide); py <= Math.max(N[1], E[1]) + wide; py++) {
+      for (let px = Math.floor(Math.min(N[0], E[0]) - wide); px <= Math.max(N[0], E[0]) + wide; px++) {
+        const rx = px + 0.5 - N[0];
+        const ry = py + 0.5 - N[1];
+        const u = rx * d[0] + ry * d[1];
+        let t = u / len;
+        if (t <= 0 || t >= 1) continue;
+        const s = rx * m[0] + ry * m[1] + Math.sin(t * 7 - seed * 1.7) * 4.5 * t * t;
+        const e = Math.abs(s);
+        // Seen from behind its tail hangs toward the viewer as a broad curtain with a hem of long and
+        // short tongues, longest past their flanks and hidden by their coat in the middle.
+        if (away && t > belly) {
+          const hem = (0.52 + 0.55 * teeth(hash, s + 90, 17, 351, seed)) * (0.42 + 0.78 * Math.min(1, e / (fat * 0.55)));
+          t = belly + (t - belly) / Math.max(0.05, hem);
+          if (t >= 1) continue;
+        }
+        const half = w(t);
+        if (half <= 0.3 || e > half * 1.55 + 2) continue;
+        // Its edges are rows of tongues raked back toward the tail.
+        const row = s < 0 ? 311 : 321;
+        const lean = u - e * 1.7;
+        const tongues = teeth(hash, lean + 60, 25, row, seed) * 0.8 + teeth(hash, u - e * 1.2 + 60, 9, row + 4, seed) * 0.26;
+        const q = e / half;
+        const hot = (1 - smooth(0.05, 0.95, t)) * (1 - cool);
+        // Solid round its prow; past them its edges break up.
+        const rake = smooth(belly * 0.55, belly * 1.5, t);
+        const ragged = (v: number): number => lerp(1, v, rake);
+        // The white-hot rim of the prow, thickest at its nose.
+        const nose = half - e < 5 * (1 - smooth(belly * 0.15, belly * 1.1, t)) * (1 - cool) || u < 6 * (1 - cool);
+        let col: RGB | null = null;
+        if (nose && q <= 1) col = WHITE_HOT;
+        else if (q < 0.3 * smooth(0.25, 0.85, hot) * (0.8 + 0.5 * tongues)) col = WHITE_HOT;
+        else if (q < 0.55 * smooth(0.08, 0.7, hot) * (0.8 + 0.6 * tongues)) col = GOLD;
+        else if (q < 0.78 * smooth(-0.1, 0.5, hot) * ragged(0.7 + 0.75 * tongues)) col = FLAME;
+        else if (q < (0.34 + 0.6 * smooth(-0.1, 0.4, hot)) * ragged(0.62 + 0.95 * tongues)) col = ORANGE;
+        else if (q < (0.62 + 0.42 * smooth(-0.1, 0.3, hot)) * ragged(0.56 + 1.05 * tongues)) col = RED;
+        if (!col) continue;
+        // Burning out, its prow goes first and the rest parts into separate licks.
+        if (cool > 0.3 && t < belly * 1.3) continue;
+        if (cool > 0.2 && noise2(hash, 40 + (u + e) * 0.045, 40 + s * 0.17, 331 + seed) < cool * (0.95 - 0.3 * t)) continue;
+        c.glow(px, py, col, 1, true);
+      }
+    }
+    // Long, thin streaks of fire running past their flanks, and embers torn off the tail.
+    for (let i = 0; i < 9; i++) {
+      const sg = i % 2 ? 1 : -1;
+      const s = sg * fat * (0.5 + 0.75 * hash(i, 341 + seed));
+      const from = len * (0.12 + 0.5 * hash(i, 342 + seed));
+      const run = (16 + 34 * hash(i, 343 + seed)) * (1 - cool * 0.5);
+      for (let j = 0; j <= run; j++) {
+        const t = j / run;
+        const u = from + j;
+        if (u > len * 1.02) break;
+        c.glow(N[0] + d[0] * u + m[0] * s * (1 - t * 0.25), N[1] + d[1] * u + m[1] * s * (1 - t * 0.25), t < 0.35 ? GOLD : t < 0.7 ? FLAME : ORANGE, (1 - t * 0.7) * (1 - cool * 0.6), true);
+      }
+    }
+    for (let i = 0; i < 26; i++) {
+      const t = 0.15 + 0.82 * hash(i, 344 + seed);
+      const s = (hash(i, 345 + seed) - 0.5) * 2 * (w(t) + 9);
+      const p: Vec = [N[0] + d[0] * t * len + m[0] * s, N[1] + d[1] * t * len + m[1] * s];
+      c.glow(p[0], p[1], i % 3 ? GOLD : WHITE_HOT, 1 - cool * 0.4, true);
+      c.glow(p[0] + d[0], p[1] + d[1], ORANGE, 0.8 - cool * 0.4, true);
+    }
   };
 
 /**
- * Inferno Burst's fireball, blooming at the sword's point, `k` how far it has bloomed (0 a spark, 1
- * full size), `fade` (0 to 1) how far it has burnt out into smoke, `R0` its full radius in pixels: a
- * white-hot heart, gold, orange and red, its whole rim long, ragged tongues of flame whirling off
- * it, a pale violet shock ring flying out round it (`ring` 0 to 1 how far), embers and billows of
- * smoke. Side on it blooms at `at` (hero space) ahead of the thrust, its ring standing square to his
- * forward axis (a tall ellipse). The game draws the great blast at the target itself, so in the other
- * views this is a smaller bloom at the point, placed where it never covers him: toward the viewer low
- * and just below his feet, its ring a wide ellipse on the floor; away from them over and beyond his
- * head, painted over him.
+ * Fire sucked in toward the blade before Inferno Burst (`k` how far in it has come: 0 the first of
+ * it far out all round, 1 the last of it closing on the steel): curling streaks of flame, thin and
+ * red at their tails and broadening to white-hot heads as they fall in on the point `at` along the
+ * blade, which glares the brighter the more it has swallowed. None of it crosses their face.
+ */
+export const indraw =
+  (k: number, seed = 0, at = 36): Extra =>
+  (x) => {
+    const { c, rig, hash } = x;
+    const S = x.proj(add3(rig.weapon.o, rig.weapon.u, at));
+    const head = x.proj(rig.head.o);
+    const n = 15;
+    for (let i = 0; i < n; i++) {
+      const th = ((i + hash(i, 401) * 0.8) / n) * Math.PI * 2;
+      const big = i % 3 === 0 ? 1 : 0.55 + 0.3 * hash(i, 402);
+      const out = (58 + 26 * hash(i, 403 + seed)) * (1 - k * 0.42);
+      const inn = (24 - 17 * k) * (0.7 + 0.6 * hash(i, 404 + seed));
+      const steps = Math.ceil((out - inn) * 1.5);
+      for (let j = 0; j <= steps; j++) {
+        // From its tail far out (0) to its head by the blade (1), curling as it falls in.
+        const t = j / steps;
+        const r = lerp(out, inn, t);
+        const a = th + (1 - t) * (1 - t) * 0.85;
+        const px = S[0] + Math.cos(a) * r;
+        const py = S[1] + Math.sin(a) * r * 0.92;
+        const half = (0.5 + 2.9 * big * Math.pow(t, 1.2)) * (t > 0.9 ? 1 - (t - 0.9) * 6 : 1);
+        const nx = -Math.sin(a);
+        const ny = Math.cos(a);
+        for (let s = -half; s <= half; s += 0.6) {
+          const e = Math.abs(s) / half;
+          const v = 1.05 - t * 1.05 + e * e * 0.4;
+          const qx = px + nx * s;
+          const qy = py + ny * s;
+          const face = ((qx - head[0]) / 20) ** 2 + ((qy - head[1]) / 23) ** 2 < 1;
+          c.glow(qx, qy, fireAt(v), t < 0.2 ? 0.75 : 1, face || (i % 2 === 0 && r > 12));
+        }
+      }
+    }
+    // The glare in the steel where it all goes.
+    const r = 3.5 + 5 * k;
+    const reach = Math.ceil(r * 1.5);
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const d = Math.hypot(dx, dy) / r;
+        if (d < 0.62) c.glow(S[0] + dx, S[1] + dy, WHITE_HOT, 1);
+        else if (d < 1) c.glow(S[0] + dx, S[1] + dy, GOLD, 1);
+        else if (d < 1.4) c.glow(S[0] + dx, S[1] + dy, FLAME, 0.75, true);
+      }
+    }
+    starburst(c, S, 0.9 + 1.1 * k, WHITE_HOT, GOLD, 1);
+  };
+
+/**
+ * Inferno Burst's blast at the sword's point: a round ball of fire, `k` how far it has swollen (0 a
+ * spark, 1 full size, `R0` pixels in radius), `fade` (0 to 1) how far it has burnt out. Its body is
+ * boiling lobes of flame round a white-hot heart, its rim short, ragged tongues; while it swells
+ * (`ring` under about 0.3) long spikes of light are thrown out past it. Burning out it opens from the
+ * heart into separate billows, hot in the middle and deep red at their edges, and rolls away as
+ * smoke. A shock ring of pale violet flies out round it, `ring` (0 to 1) how far: broad and
+ * white-edged at first, then thinner, then broken into arcs. The game draws what the blast strikes,
+ * so this keeps to a ball as tall as the Warden just ahead of them.
+ *
+ * Side on it bursts at `at` (hero space) ahead of the drive, its ring standing square to the way they
+ * face, the far half of it behind the ball. Toward the viewer it lies low before their feet, its ring
+ * a wide ellipse on the floor; seen from behind it rises beyond them like a sun, under the figure,
+ * which stands dark against it.
  */
 export const fireball =
-  (at: V3, k: number, fade = 0, R0 = 34, ring = -1, seed = 0): Extra =>
+  (at: V3, k: number, fade = 0, R0 = 46, ring = 0, seed = 0): Extra =>
   (x) => {
     const { c, hash, rig } = x;
     const { side, away } = facing(x);
     const g = rig.pelvis.o;
-    const spot: V3 = side ? at : away ? [g[0] + (at[0] - g[0]) * 0.4, at[1] + 66, at[2]] : [g[0] + (at[0] - g[0]) * 0.95, 4, at[2]];
-    const R = side ? R0 : R0 * 0.8;
+    const spot: V3 = side ? at : away ? [g[0] + 30, 70, g[2]] : [g[0] + 40, -28, g[2]];
+    const R = side ? R0 : away ? R0 * 1.03 : R0 * 0.92;
     const P = x.proj(spot);
-    const under = side && x.behind(spot);
-    const r = R * (0.35 + 0.65 * clamp(k, 0, 1));
-    // Smoke billowing up round it as it burns out.
-    if (fade > 0) {
-      for (let i = 0; i < 12; i++) {
-        const th = (i / 12) * Math.PI * 2 + hash(i, 154);
-        const out = r * (0.35 + 0.5 * hash(i, 155));
-        puff(c, P[0] + Math.cos(th) * out, P[1] + Math.sin(th) * out * 0.8 - fade * 12, (4 + hash(i, 156) * 5) * (0.7 + 0.5 * fade), i % 2 ? SMOKE : SMOKE_DARK, Math.min(0.85, fade * 1.6) * (1.3 - fade), under);
+    // Side on the drive goes into it: their arm and most of the blade show dark against it, and it closes
+    // over the last of the steel.
+    const v = x.cam.vec(rig.weapon.u);
+    const grip = x.proj(rig.weapon.o);
+    const steel = Math.hypot(v[0], v[1]) * 31;
+    const under = (px: number, py: number): boolean => away || (side && ((px - grip[0]) * v[0] + (py - grip[1]) * v[1]) * 31 < steel * steel);
+    const ball = R * (0.3 + 0.7 * clamp(k, 0, 1));
+    // The shock ring as the camera sees it: its two half axes on screen, and how far out it is.
+    const rr = R * (1.02 + 0.72 * ring);
+    const half = (i: number): Vec => {
+      const cs = Math.cos(i);
+      const sn = Math.sin(i);
+      if (side) {
+        const p = x.proj(add3(spot, [0, cs * rr, sn * rr * 0.86]));
+        return [p[0] - P[0], p[1] - P[1]];
       }
-    }
-    // The ball: long tongues round it, all whirling off the same way and blown a little upward.
-    const ball = r * (1 - fade * 0.55);
-    const reach = Math.ceil(ball * 1.45);
-    const n = Math.max(7, Math.round(ball / 3));
-    for (let dy = -reach; dy <= reach && fade < 0.8; dy++) {
-      for (let dx = -reach; dx <= reach; dx++) {
-        const d = Math.hypot(dx, dy) / ball;
-        if (d > 1.45) continue;
-        const ang = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
-        const spun = (ang + 0.07 * d * d + 1) % 1;
-        const tongues = teeth(hash, spun * n * 10, 10, 151, seed) * smooth(0, 0.06, Math.min(spun, 1 - spun) + 0.03);
-        const q = d / (0.72 + 0.5 * tongues + (dy < 0 ? 0.1 : 0)) + fade * 0.55;
-        if (q > 1 + fade * 0.4) continue;
-        c.glow(P[0] + dx, P[1] + dy, q < 0.36 ? WHITE_HOT : q < 0.56 ? GOLD : q < 0.75 ? FLAME : q < 0.92 ? ORANGE : RED, 1, under);
-      }
-    }
-    const ringK = ring >= 0 ? ring : clamp(k * 0.6 + fade * 0.7, 0, 1);
-    if (ringK > 0.05) {
-      const ex = side ? 0.42 : 1;
-      const ey = side ? 1 : away ? 0.62 : 0.42;
-      const rr = R * (0.95 + 0.85 * ringK) * (side ? 1 : 1.25);
-      const ra = 1 - ringK * 0.75;
-      const m = Math.ceil(rr * 8);
+      return away ? [cs * rr * 1.12, sn * rr * 0.8] : [cs * rr * 1.2, sn * rr * 0.5];
+    };
+    const shock = (far: boolean): void => {
+      if (ring <= 0 || ring > 1) return;
+      const thick = lerp(6.5, 1.6, Math.pow(ring, 0.7));
+      const m = Math.ceil(rr * 9);
       for (let i = 0; i < m; i++) {
         const th = (i / m) * Math.PI * 2;
-        for (const [dr, col, al] of [[0, VIOLET_PALE, 1], [1, VIOLET_PALE, 0.9], [2, VIOLET, 0.75], [3, VIOLET, 0.4], [-1, WHITE_HOT, 0.6]] as [number, RGB, number][]) {
-          c.glow(P[0] + Math.cos(th) * (rr + dr) * ex, P[1] + Math.sin(th) * (rr + dr) * ey, col, al * ra, under);
+        // The half nearer the viewer goes over the ball; the rest behind it.
+        const near = side ? Math.sin(th) > 0 : !away && Math.sin(th) > 0;
+        if (near === far) continue;
+        // Spent, it breaks up into a few long arcs, each drawn out to a point at its ends.
+        const arc = ring > 0.4 ? 0.5 + 0.5 * Math.sin(th * 5 + 1.3) - (ring - 0.4) * 1.1 : 1;
+        if (arc <= 0) continue;
+        const w = thick * Math.min(1, arc * 2.2);
+        const o = half(th);
+        const l = Math.hypot(o[0], o[1]) || 1;
+        for (let j = -w * 0.5; j <= w * 0.5; j += 0.7) {
+          const e = j / (thick * 0.5);
+          const qx = P[0] + o[0] + (o[0] / l) * j;
+          const qy = P[1] + o[1] + (o[1] / l) * j;
+          c.glow(qx, qy, ring < 0.5 && Math.abs(e) < 0.35 ? WHITE_HOT : e > 0.45 || e < -0.8 ? VIOLET : VIOLET_PALE, 1 - ring * 0.35, far || under(qx, qy));
+        }
+      }
+    };
+    shock(true);
+    // Smoke rolling up out of it as it burns out: ragged billows with paler crowns, thinning to wisps.
+    if (fade > 0.15) {
+      const wide = Math.ceil(ball * 1.15);
+      const up = fade * 13;
+      const thin = 0.3 + 0.19 * fade;
+      const a = Math.min(0.85, fade * 1.6) * (1.2 - 0.55 * fade);
+      for (let dy = -wide; dy <= wide; dy++) {
+        for (let dx = -wide; dx <= wide; dx++) {
+          const d = Math.hypot(dx, dy) / ball;
+          if (d > 1.15) continue;
+          const at = (px: number, py: number): number => noise2(hash, 30 + (px / ball) * 3.1, 30 + (py / ball) * 3.6, 177) * 0.68 + noise2(hash, 70 + (px / ball) * 8, 70 + (py / ball) * 9, 178) * 0.32;
+          const left = at(dx, dy) - thin - 0.3 * d ** 3;
+          if (left < 0) continue;
+          const crown = left - (at(dx, dy - 3) - thin) > 0.02;
+          c.glow(P[0] + dx, P[1] + dy - up, crown ? SMOKE : SMOKE_DARK, a, true);
         }
       }
     }
-    for (let i = 0; i < 20; i++) {
-      const th = hash(i, 152) * Math.PI * 2;
-      const d = r * (1 + hash(i, 153) * 0.7) + fade * 12;
+    // Spikes of light thrown out as it bursts.
+    if (ring > 0 && ring < 0.34) {
+      const n = 14;
+      for (let i = 0; i < n; i++) {
+        const th = ((i + hash(i, 431 + seed) * 0.6) / n) * Math.PI * 2;
+        const long = Math.min(ball * (1.2 + (i % 2 ? 0.2 : 0.42) + hash(i, 432 + seed) * 0.16), R * 1.44);
+        for (let r = ball * 0.8; r < long; r += 0.7) {
+          const t = (r - ball * 0.8) / (long - ball * 0.8);
+          const w = (i % 2 ? 1.6 : 2.6) * (1 - t);
+          for (let s = -w; s <= w; s += 0.7) {
+            const qx = P[0] + Math.cos(th) * r - Math.sin(th) * s;
+            const qy = P[1] + (Math.sin(th) * r + Math.cos(th) * s) * (side || away ? 1 : 0.8);
+            c.glow(qx, qy, Math.abs(s) < w * 0.5 ? WHITE_HOT : GOLD, 1, under(qx, qy));
+          }
+        }
+      }
+    }
+    // The ball: lobes of boiling flame, its rim short, ragged tongues.
+    const reach = Math.ceil(ball * 1.36);
+    const n = Math.max(9, Math.round(ball / 2.6));
+    const flat = side || away ? 1 : 0.9;
+    for (let dy = -reach; dy <= reach && fade < 0.92; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const d = Math.hypot(dx, dy / flat) / ball;
+        if (d > 1.36) continue;
+        const ang = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
+        const spun = (ang + 0.03 * d * d + 1) % 1;
+        const tongues = teeth(hash, spun * n * 10, 10, 151, seed) * smooth(0, 0.06, Math.min(spun, 1 - spun) + 0.03);
+        const lobes = noise2(hash, 40 + Math.cos(ang * Math.PI * 2) * 2.3, 40 + Math.sin(ang * Math.PI * 2) * 2.3, 152 + seed);
+        const boil = noise2(hash, 80 + (dx / ball) * 3.4, 80 + (dy / ball) * 3.4 + seed * 0.4, 153);
+        // Burning out, holes open in it, from its heart outward, until it hangs as separate billows.
+        const rim = 0.88 + 0.12 * lobes + 0.2 * tongues * (0.6 + 0.8 * lobes) * (1 - 0.6 * fade);
+        if (d > rim) continue;
+        let edge = 0;
+        if (fade > 0.2) {
+          const wx = (dx / ball) * 3.4 + (boil - 0.5) * 1.6;
+          const wy = (dy / ball) * 3.4 + (lobes - 0.5) * 1.6;
+          const left = noise2(hash, 20 + wx, 20 + wy, 176) * 0.72 + noise2(hash, 60 + wx * 2.3, 60 + wy * 2.3, 158) * 0.28 - (fade - 0.2) * (1.08 - 0.42 * d);
+          if (left < 0) continue;
+          // Each billow burns brightest in its own middle.
+          edge = 0.3 * (1 - smooth(0, 0.2, left)) * smooth(0.2, 0.4, fade);
+        }
+        // How far from its heart it is, the lobes boiling through its bands; it cools as it burns out, from the middle.
+        const q = d / rim + (boil - 0.5) * 0.34 * smooth(0.1, 0.5, d) + fade * (0.5 + 0.35 * (1 - d)) + edge;
+        if (q > 1.45) continue;
+        c.glow(P[0] + dx, P[1] + dy, q < 0.44 ? WHITE_HOT : q < 0.63 ? GOLD : q < 0.8 ? FLAME : q < 0.96 ? ORANGE : q < 1.18 ? RED : DEEP, 1, under(P[0] + dx, P[1] + dy));
+      }
+    }
+    shock(false);
+    for (let i = 0; i < 24; i++) {
+      const th = hash(i, 158) * Math.PI * 2;
+      const d = ball * (1.02 + hash(i, 159) * (side ? 0.3 : 0.4)) + fade * 6;
       const px = P[0] + Math.cos(th) * d;
       const py = P[1] + Math.sin(th) * d * 0.9 - fade * 6;
       const a = clamp(1.2 * (1 - fade) * Math.min(1, k * 2), 0, 1);
-      c.glow(px, py, i % 3 ? GOLD : WHITE_HOT, a, under);
-      c.glow(px, py + 1, ORANGE, a * 0.7, under);
+      c.glow(px, py, i % 3 ? GOLD : WHITE_HOT, a, under(px, py));
+      c.glow(px, py + 1, ORANGE, a * 0.7, under(px, py));
     }
   };
 
 /**
  * Flashfire's wake (strength k): a straight lane of small flames on the floor behind him (`len`
  * pixels back from his feet, burning lower toward its far end), each standing on a glowing scorch,
- * now and then a tall one. What of it is behind him goes under the figure.
+ * now and then a tall one. As k falls they burn lower, redder and farther apart, never see-through.
+ * What of it is behind them goes under the figure.
  */
 export const trailFire =
   (k: number, len = 70, seed = 0): Extra =>
@@ -970,65 +1145,155 @@ export const trailFire =
     // Toward or away from the viewer the lane is seen end on: there it is a broader patch of
     // burning floor, so it never reads as a line trailing from his feet.
     const { side } = facing(x);
-    const spread = side ? 7 : 22;
-    const n = Math.ceil(len / (side ? 3.5 : 2.5));
+    const spread = side ? 9 : 36;
+    const n = Math.ceil(len / (side ? 2.6 : 4));
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const p3: V3 = [g[0] - t * len * (side ? 1 : 0.7), 0, g[2] + (hash(i, 161 + seed) - 0.5) * spread];
+      if (hash(i, 162) > 0.3 + k) continue;
+      const p3: V3 = [g[0] - t * len * (side ? 1 : 0.6), 0, g[2] + (hash(i, 161) - 0.5) * spread];
       const p = x.proj(p3);
-      const under = x.behind(p3);
-      const a = Math.min(1, k * (1.1 - t * 0.7));
-      const fade = 1 - t * 0.6;
-      // A glowing scorch on the floor, and a small flame standing up off it; now and then a tall one.
-      c.glow(p[0], p[1], ORANGE, a * 0.7, under);
-      c.glow(p[0] + 1, p[1], RED, a * 0.5, under);
-      tongue(c, p[0], p[1], (5 + hash(i, 165 + seed) * 7) * fade * Math.min(1, k * 1.2), 1.9, -0.5 + hash(i, 166 + seed) * 0.4, a, under);
-      if (hash(i, 162 + seed) > 0.8) tongue(c, p[0], p[1], (13 + hash(i, 163 + seed) * 15) * fade * Math.min(1, k * 1.2), 2.8, -0.7 + hash(i, 164 + seed) * 0.5, a, under);
+      const tall = (hash(i, 163) > 0.75 ? 2 : 0.7 + 0.6 * hash(i, 164)) * (1 - t * 0.45) * (0.45 + 0.55 * k);
+      const fat = (side ? 2.4 : 3.2) * (0.6 + 0.4 * tall);
+      blaze(x, [p[0], p[1] + 1], [0, -1], (8 + hash(i, 165 + seed) * 7) * tall, (u) => fat * (u < 0.28 ? 0.35 + u * 2.3 : Math.pow((1 - u) / 0.72, 0.85)), { cool: Math.min(0.72, (1 - k) * 0.7 + t * 0.2), bend: (hash(i, 166 + seed) - 0.7) * 6, seed: i + seed, under: x.behind(p3) });
     }
   };
 
 /**
- * Kindle (strength k): a gold starburst round him, `push` (0 to 1) how far its rays have pushed
- * out from him: ten long, tapering rays of opaque gold alternating with ten short ones, white-hot
- * near him, turned `spin` degrees and shining out from behind him (so they never cross his face),
- * a white flash at his chest, a ring of fire running round his feet and embers rising.
+ * Kindle's torch (strength k): the blade alight from its guard up to `lit` pixels along it (its point
+ * is at 45), in two coats of flame: a broad one of orange and red, and a gold and white-hot one
+ * inside it, both licking straight up the screen whichever way the blade points, so an upright blade
+ * burns as one tall flame and a level one as a row of tongues along the white-hot steel. Short of
+ * the point, it burns up to the hand that lights it: a white spark at the edge of the fire,
+ * throwing sparks back along the lit steel.
+ * None of it crosses their face, and what burns behind them goes under the figure.
  */
-export const kindle =
-  (k: number, spin = 0, seed = 0, push = 0.5): Extra =>
+export const torch =
+  (k: number, lit = 45, seed = 0): Extra =>
   (x) => {
     if (k <= 0) return;
     const { c, rig, hash } = x;
-    const heart = at3(rig.chest, 0, 14, 0);
-    const P = x.proj(heart);
-    const n = 20;
-    for (let i = 0; i < n; i++) {
-      const long = i % 2 === 0;
-      const ang = rad(spin + (i * 360) / n + (long ? 0 : 4));
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      const r0 = 7 + push * 8;
-      const len = (long ? 40 : 22) * (0.75 + 0.25 * Math.min(1, k)) * (0.85 + 0.3 * push);
-      const w0 = long ? 3.4 : 2.4;
-      for (let t = 0; t <= len; t += 0.5) {
-        const f = t / len;
-        const half = w0 * (1 - f) + 0.3;
-        for (let s2 = -half; s2 <= half; s2 += 0.5) {
-          const edge = Math.abs(s2) > half - 0.9;
-          const col = f < 0.22 && !edge ? WHITE_HOT : edge && f > 0.3 ? FLAME : GOLD;
-          c.glow(P[0] + ca * (r0 + t) - sa * s2, P[1] + sa * (r0 + t) + ca * s2, col, Math.min(1, k) * (1 - 0.3 * f), true);
-        }
+    const w = rig.weapon;
+    const from = 7;
+    const n = Math.max(2, Math.round((lit - from) / 1.6));
+    // An upright blade burns as one tall flame, tallest at its point; along a level one long and short
+    // tongues stand apart, raked back a little toward the guard, and draw in to a point at its end.
+    const seen = x.cam.vec(w.u);
+    const shown = Math.hypot(seen[0], seen[1]) || 1;
+    const level = Math.abs(seen[0]) / shown;
+    // It is before them or behind them as the middle of what is lit is, not as the hand on its hilt.
+    const at = add3(w.o, w.u, (from + lit) / 2);
+    const roots = Array.from({ length: n + 1 }, (_, i): Root => {
+      const t = i / n;
+      const p = x.proj(add3(w.o, w.u, lerp(from, lit, t)));
+      const tall = teeth(hash, 40 + t * (lit - from) * lerp(1, shown, level), 11, 441, seed);
+      const end = lit < 44 ? 1 : 1 - level * smooth(0.7, 1, t);
+      const upright = (12 + 19 * (0.35 + 0.65 * tall)) * (0.35 + 0.5 * smooth(0, 0.3, t) + 0.3 * t);
+      const flat = 7 + 27 * tall * (0.45 + 0.55 * smooth(0, 0.35, t));
+      return { p, h: Math.max(3, lerp(upright, flat, level) * k * end), w: lerp((4 + 2.8 * (0.35 + 0.65 * tall)) * (0.7 + 0.3 * k), 2.1 + 1.1 * tall, level) * (0.5 + 0.5 * end) };
+    });
+    burn(x, roots, seed, at);
+    // The hand that lights it.
+    if (lit < 44) {
+      const p = x.proj(add3(w.o, w.u, lit));
+      const under = hides(x, p, at, 6);
+      starburst(c, p, 2, WHITE_HOT, GOLD, 1, under);
+      for (let i = 0; i < 12; i++) {
+        const far = hash(i, 451 + seed) * 20;
+        const q: Vec = [p[0] - seen[0] * far + (hash(i, 452 + seed) - 0.5) * 12, p[1] - seen[1] * far - hash(i, 453 + seed) * 20];
+        c.glow(q[0], q[1], i % 2 ? WHITE_HOT : GOLD, 1, under);
+        c.glow(q[0], q[1] + 1, ORANGE, 0.8, under);
       }
     }
-    // The flash at his chest.
-    if (x.cam.view !== 'back') starburst(c, P, 0.55 * Math.min(1, k), WHITE_HOT, GOLD, Math.min(1, k));
-    const g = rig.pelvis.o;
-    for (let i = 0; i < 20; i++) {
-      const th = (i / 20) * Math.PI * 2 + rad(spin);
-      const p3: V3 = [g[0] + Math.cos(th) * 15, 0, g[2] + Math.sin(th) * 15];
-      const p = x.proj(p3);
-      tongue(c, p[0], p[1], (3 + hash(i, 171 + seed) * 7) * Math.min(1.2, k), 1.4, hash(i, 172 + seed) - 0.5, 0.9 * Math.min(1, k), x.behind(p3));
+    embers(Math.min(1, k), seed, x.tip, 18)(x);
+  };
+
+/** Where a flame stands on screen, how tall it burns and how wide it is at its foot. */
+interface Root {
+  p: Vec;
+  h: number;
+  w: number;
+}
+
+/**
+ * Does the figure hide an effect at a screen point? What is behind them (as the hero-space point `at`
+ * is) goes under their head and body, `pad` pixels round them counted in; what is before them keeps off
+ * their face alone.
+ */
+function hides(x: FxContext, p: Vec, at: V3, pad = 0): boolean {
+  const { rig, cam } = x;
+  const within = (o: Vec, rx: number, ry: number): boolean => ((p[0] - o[0]) / (rx + pad)) ** 2 + ((p[1] - o[1]) / (ry + pad)) ** 2 < 1;
+  if (!x.behind(at)) return cam.view !== 'back' && within(x.proj(at3(rig.head, 9, -4, 0)), 12, 12);
+  return within(x.proj(rig.head.o), 19, 20) || within(x.proj(at3(rig.chest, 0, 8, 0)), 15, 24);
+}
+
+/**
+ * One body of fire standing on a row of roots, each a tall drop of flame: they run together where they
+ * are close, and their tips flicker apart. White-hot at its feet, gold, orange and red toward its
+ * edges and tips; it leans a little one way and the other as it burns (`seed`). `at` is where it is
+ * in hero space, for what of them hides it (see `hides`).
+ */
+function burn(x: FxContext, roots: readonly Root[], seed: number, at: V3): void {
+  const { c, hash } = x;
+  const w = Math.max(...roots.map((r) => r.w)) + 4;
+  const x0 = Math.floor(Math.min(...roots.map((r) => r.p[0])) - w);
+  const x1 = Math.ceil(Math.max(...roots.map((r) => r.p[0])) + w);
+  const y0 = Math.floor(Math.min(...roots.map((r) => r.p[1] - r.h)));
+  const y1 = Math.ceil(Math.max(...roots.map((r) => r.p[1])) + 4);
+  for (let py = y0; py <= y1; py++) {
+    for (let px = x0; px <= x1; px++) {
+      const wob = (noise2(hash, 60 + fromFeet(x, px) * 0.16, 60 + (py + seed * 7) * 0.09, 455) - 0.5) * 7;
+      let q = 9;
+      for (const r of roots) {
+        const up = (r.p[1] + 1.5 - py) / r.h;
+        if (up >= 1 || up < -0.3) continue;
+        const h = Math.max(0, up);
+        const across = Math.abs(px + 0.5 - r.p[0] + wob * h) / (r.w * Math.pow(1 - h, 0.75));
+        const v = Math.sqrt(across * across * 0.8 + h * h * 0.75 + (up < 0 ? up * up * 9 : 0));
+        if (across <= 1 && v < q) q = v;
+      }
+      if (q > 1.1) continue;
+      const over = !hides(x, [px, py], at);
+      c.glow(px, py, q < 0.24 ? WHITE_HOT : q < 0.42 ? GOLD : q < 0.62 ? FLAME : q < 0.82 ? ORANGE : RED, 1, !over);
     }
-    embers(Math.min(1, k), seed, undefined, 30, 14)(x);
+  }
+}
+
+/**
+ * The flare at the end of Kindle's lighting (strength k): a tall flame leaping up off the blade's
+ * point, long rays of gold and white fanning out round it (turned `spin` degrees), and sparks
+ * showering down off it. The rays shine out from behind them, and nothing crosses their face.
+ */
+export const torchFlare =
+  (k: number, spin = 0, seed = 0): Extra =>
+  (x) => {
+    if (k <= 0) return;
+    const { c, rig, hash } = x;
+    const point = add3(rig.weapon.o, rig.weapon.u, 41);
+    const P = x.proj(point);
+    const under = hides(x, P, point);
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const long = i % 2 === 0;
+      const ang = rad(spin + (i * 360) / n);
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const len = (long ? 42 : 25) * (0.5 + 0.5 * k);
+      const w0 = (long ? 3.2 : 2.2) * (0.5 + 0.5 * k);
+      for (let r = 6; r <= len; r += 0.6) {
+        const f = r / len;
+        const half = w0 * (1 - f) + 0.2;
+        for (let s = -half; s <= half; s += 0.6) c.glow(P[0] + ca * r - sa * s, P[1] + sa * r + ca * s, f < 0.35 ? WHITE_HOT : f < 0.7 ? GOLD : FLAME, 1, true);
+      }
+    }
+    burn(x, ([[-6, 27, 7], [6, 31, 7], [0, 46, 10]] as const).map(([dx, h, w]) => ({ p: [P[0] + dx, P[1] + 5], h: h * (0.45 + 0.55 * k), w: w * (0.6 + 0.4 * k) })), seed, point);
+    starburst(c, P, 1.3 + 1.6 * k, WHITE_HOT, GOLD, 1, under);
+    for (let i = 0; i < 22; i++) {
+      const th = hash(i, 462) * Math.PI * 2;
+      const r = (12 + 30 * hash(i, 463)) * (1.35 - 0.35 * k);
+      const q: Vec = [P[0] + Math.cos(th) * r, P[1] + Math.sin(th) * r * 0.8 + (1 - k) * 16];
+      c.glow(q[0], q[1], i % 3 ? GOLD : WHITE_HOT, 1, true);
+      c.glow(q[0], q[1] + 1, ORANGE, 0.8, true);
+    }
   };
 
 /**
@@ -1049,6 +1314,9 @@ function lick(c: Canvas, x: number, y: number, h: number, w: number, sway: numbe
     }
   }
 }
+
+/** A column of the frame by how far it is from the ground point under them: noise laid out by it burns alike however wide the frame box is. */
+const fromFeet = (x: FxContext, px: number): number => px - x.cam.ax + 120;
 
 /** Smooth seeded noise in [0, 1) over the plane (value noise on a unit grid). */
 function noise2(hash: FxContext['hash'], x: number, y: number, salt: number): number {
@@ -1119,8 +1387,9 @@ export const pillar =
         const px = Math.round(cx + dx);
         const r = Math.abs(dx + 0.5) / hw;
         if (r > 1) continue;
-        const broad = noise2(hash, px * 0.24, (y + rise) * 0.085, 61);
-        const n = broad * 0.65 + noise2(hash, px * 0.55, (y + rise * 1.4) * 0.2, 62) * 0.35;
+        const nx = fromFeet(x, px);
+        const broad = noise2(hash, nx * 0.24, (y + rise) * 0.085, 61);
+        const n = broad * 0.65 + noise2(hash, nx * 0.55, (y + rise * 1.4) * 0.2, 62) * 0.35;
         const heat = 1.08 - r * r * 0.75 - n * 0.55 - nearTop * 0.45;
         if (heat < 0.06 && r > 0.6) continue;
         const core = r < 0.12 + 0.05 * Math.sin(y * 0.3 + seed) && heat > 0.55 && engulf > 0.6;
