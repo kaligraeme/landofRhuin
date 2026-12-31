@@ -8,7 +8,7 @@
  * crimson sash knotted at her left hip with its end hanging, dark grey tights, black boots
  * to the knee with straps and silver buckles, and fingerless gloves. She fights with two curved
  * sabres, dark steel with a crimson edge and a crimson streak that blazes as she strikes. Her cuts
- * leave crimson arcs; her spins (painted by her moves files) a violet-blue whirlwind. Everything
+ * leave crimson arcs, the great spins (painted by the moves files) violet-blue wind. Everything
  * here is data for the chibi engine; her moves are in the moves-*.ts files beside this one, and
  * hero.ts puts her together.
  */
@@ -281,6 +281,9 @@ const BODY: BodyDesign = {
 
 // ── The sabres ───────────────────────────────────────────────────────────────────────────────
 
+/** How far a sabre's steel curves back by its point, in pixels. */
+export const SABRE_CURVE = 6.5;
+
 /**
  * A curved sabre about 34 px from the guard: a single-edged blade widening a little toward its
  * clipped point, swept back along its length, dark steel with a crimson cutting edge and a crimson
@@ -317,7 +320,7 @@ export const SABRE_SPEC: BladeSpec = {
   pommel: { u: -7, r: 1.4, mat: SILVER, gem: GEM, gemR: 0.8 },
   grip2: -4,
   reach: [5, 35],
-  curve: 6.5,
+  curve: SABRE_CURVE,
 };
 
 const SABRE = blade(SABRE_SPEC);

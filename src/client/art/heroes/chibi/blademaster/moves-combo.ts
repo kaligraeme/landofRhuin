@@ -19,7 +19,7 @@
  *   atk4    8  (1 wind-up) Cyclone Slash: coiled, then one quick full turn, upright, with both
  *              blades out level and the coat flared: two vast flat crimson arcs, one long and broad
  *              and one slimmer chasing it, that ring the body nearly as far out as the spin hits
- *              (Whirlwind turns twice, in violet-blue wind)
+ *              (Galeturn turns twice, drawing in violet-blue wind)
  *   atk5   10  (2 wind-up) Twin Moons: both blades raised high side by side in a stretch up off the
  *              floor, then brought down together into the deepest of crouches, each leaving a giant
  *              crescent moon from twice the body's height down to the floor: one either side of the
@@ -28,7 +28,10 @@
  *
  * Each hit has an anticipation, a smear frame, a hit frame and a recovery into the battle stance,
  * the blades and the body stretched farthest at the hit, the coat and hair streaming hardest there
- * and floating up as the body stops.
+ * and floating up as the body stops. While Twin Tempo lasts the game plays them at twice their speed,
+ * so perhaps only every other frame shows: the arc is therefore at full strength on two frames in a
+ * row or more (or at full and at better than half), and each hit reads by its even frames and by its
+ * odd ones alone.
  */
 import { starburst } from '../fx.js';
 import { type ChibiPose, type FxContext, pose, rad, type V3 } from '../rig.js';
@@ -143,7 +146,7 @@ const atk3: ChibiPose[] = [
 
 // atk4: coiled right round to the left, then one full turn, upright on the ball of a foot with both
 // blades out level, the coat flared: two vast flat crimson arcs that chase each other round her, a
-// ring nearly as wide as what the spin hits, no wind in it (that is Whirlwind).
+// ring nearly as wide as what the spin hits, no wind in it (that is Galeturn).
 const A4_COIL = pose(READY, { x: -2, y: 13, lean: 18, twist: -34, turn: -46, head: 2, look: 22, footF: [12, 0, 6.6], footB: [-14, 0, 6.2], handF: [10, 11, -5], weapon: 94, roll: 0, yaw: -72, big: 1.12, handB: [-6, 10, 14], weaponB: 100, rollB: 0, yawB: 124, bigB: 1.12, wind: 0.3, sway: 0.5, phase: 0.1, face: 'grit', fx: { rune: 0.9, runeB: 0.9, dust: 0.4 } });
 /** How the cyclone's arcs lie, just inside what it hits: the right sabre's long and broad, the left's a slimmer one chasing it. */
 const CYCLONE: Level = { height: 32, r: 152, w: 80 };

@@ -29,19 +29,24 @@
  * Her other effects: the same crescents laid in any plane (`arc`), level round her (`level`) and in
  * pairs for her spins (`wheel`), in crimson (`CUT`), violet-blue wind (`GALE`) or the rose-violet
  * between them (`DUSK`); crimson splashes of sparks where her cuts land (`splash`), a giant crimson
- * X where both blades cross (`crossMark`), a shock rolling along the floor (`quake`), and for the
- * spins of her skills a violet-blue whirlwind (`vortex`) and her blade tips' trails (`tipTrails`).
+ * X standing on the floor where both blades came down (`crossMark`), a shock rolling along the floor (`quake`), for the spins
+ * of the skills the blade tips' trails (`tipTrails`), and for Cataclysm Blades a violet-blue
+ * whirlwind (`vortex`; Galeturn's wind runs in along the floor instead: moves-skills.ts).
  */
 import type { RGB, Vec } from '../../paint.js';
 import { glowLine, starburst } from '../fx.js';
-import { add3, type ChibiPose, type ChibiView, clamp, DEPTH, type FxContext, lerp, mix, norm3, pose, rad, solveRig, sub3, type V3, wave, weaponAxes } from '../rig.js';
-import { BLADEMASTER } from './design.js';
+import { add3, type ChibiPose, type ChibiView, clamp, DEPTH, type FxContext, type Grip, lerp, mix, norm3, pose, rad, solveRig, sub3, type V3, wave, weaponAxes } from '../rig.js';
+import { BLADEMASTER, SABRE_CURVE } from './design.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
 
 const BUILD = BLADEMASTER.build;
 const GRIP2 = BLADEMASTER.weapon.grip2;
-const REACH = BLADEMASTER.weapon.reach[1];
+/** How long the sabres are, from the grip to the tip. */
+export const REACH = BLADEMASTER.weapon.reach[1];
+
+/** Where a sabre's point is in fact (hero space): its steel curves back from the straight line of its reach. */
+export const bladeTip = (g: Grip): V3 => add3(add3(g.o, g.u, REACH), g.v, -SABRE_CURVE);
 
 /** Turns a hero-space point about the vertical by `deg` (as a change of `turn` does). */
 function turnPoint(p: V3, deg: number): V3 {
@@ -126,7 +131,7 @@ export const smearB = (start: ChibiPose, p: ChibiPose, width: number, alpha = 1,
 
 // ── Her effects ──────────────────────────────────────────────────────────────────────────────
 
-/** The violet-blue of her whirlwinds: a deep body, the core, a pale lilac-white edge and a white-hot head. */
+/** The violet-blue of the wind: a deep body, the core, a pale lilac-white edge and a white-hot head. */
 export const WIND = { deep: [70, 62, 178] as RGB, core: [154, 150, 255] as RGB, edge: [236, 232, 255] as RGB, hot: [255, 255, 255] as RGB };
 
 /** A deep blood crimson for the far side of her crimson effects. */
@@ -164,7 +169,7 @@ export interface ArcTones {
 /** Her cuts' colours: the pale pink rim, the white-hot line along the cutting edge, the hot crimson body. */
 export const CUT: ArcTones = { rim: [255, 184, 200], hot: [255, 244, 246], core: [255, 74, 98], thread: [255, 128, 146], deep: [150, 26, 52] };
 
-/** Her whirlwinds' bands: the same edge in lilac-white over a violet-blue body, a deep violet inside. */
+/** The wind's bands: the same edge in lilac-white over a violet-blue body, a deep violet inside. */
 export const GALE: ArcTones = { rim: [214, 206, 255], hot: WIND.hot, core: [138, 130, 246], thread: [190, 184, 255], deep: WIND.deep };
 
 /** Where her cuts and the wind run together: a deep rose-violet between the two. */
@@ -461,7 +466,7 @@ export const wheel = (turn: number, [right, left]: readonly [number, number], k:
  * A splash of crimson sparks where a cut lands (`at`, hero space; by default the right sabre's tip):
  * drops thrown out in a fan, each a hot two-pixel head and a short tail, falling as they fly. `k`
  * runs 0 (the instant of the blow, a tight bright burst) to 1 (flung out and falling); `size`
- * throws them farther and adds more (Executioner's spray is about 2).
+ * throws them farther and adds more (Executioner's spray is about 3).
  */
 export const splash =
   (k: number, at?: V3 | 'off', seed = 0, size = 1): Extra =>
@@ -487,53 +492,59 @@ export const splash =
  * A giant crimson X cut into the air where both blades crossed: two long strokes, each bowed a
  * little like the swing that cut it, broad in the middle and drawn out to a point at either end,
  * white-hot down their middles, hot crimson with a pale pink lip above and a deep crimson shadow
- * below. `k` 1 is the instant of the cut; toward 0 it thins and fades. It hangs ahead of her
- * (`ahead` px) with its middle at `high`: over the foe side on; toward the viewer the foe stands in
- * front of her, so it is low, its upper arms rising either side of her face; away from the viewer it
- * is beyond her, so it lies under her and stands up round her. `size` is a stroke's length, `thick`
- * its half-width in the middle, and `flash` (0 to 1) a white-hot burst where the strokes cross.
+ * below, the right blade's stroke lying over the left's. `k` 1 is the instant of the cut; toward 0
+ * it thins and fades. It stands on the floor `ahead` px away, taller than it is wide, and under the
+ * figure in every view, so it towers up behind the hero and never hides them: over the foe side on,
+ * beyond the hero away from the viewer, and toward the viewer straddling them, its feet on the floor
+ * in front and its strokes crossing over the crown. `size` is a stroke's length, `thick` its
+ * half-width in the middle, `flash` (0 to 1) a white-hot burst where the strokes cross, `up` how far
+ * short of the floor it still is and `land` two bursts where its feet strike it.
  */
 export const crossMark =
-  (k: number, size: number, ahead: number, o: { high: number; thick: number; flash?: number }): Extra =>
+  (k: number, size: number, ahead: number, o: { thick: number; flash?: number; up?: number; land?: number }): Extra =>
   (x) => {
-    const { c, cam, rig, aura } = x;
-    const fv = cam.vec([1, 0, 0]);
-    const side = Math.hypot(fv[0], fv[1]) > 0.45;
-    const away = !side && fv[1] < 0;
-    const high = side ? o.high : away ? o.high * 0.75 : o.high * 0.14;
-    const C = x.proj([rig.pelvis.o[0] + ahead, high, rig.pelvis.o[2]]);
-    const half = (size / 2) * (0.88 + 0.12 * k) * (side || away ? 1 : 0.88);
+    const { c, rig, aura } = x;
+    const half = (size / 2) * (0.9 + 0.1 * k);
     const thick = o.thick * (0.25 + 0.75 * k);
-    const bow = half * 0.12;
+    const bow = half * 0.1;
     const shade = mixRGB(CUT.core, CUT.deep, 0.55);
-    // Each stroke runs corner to corner, a little steeper than 45 degrees: its direction, and the way it bows (up).
-    const n0 = Math.hypot(0.66, 0.75);
-    const strokes = [1, -1].map((s) => ({ d: [(0.66 * s) / n0, 0.75 / n0] as Vec, n: [(0.75 * s) / n0, -0.66 / n0] as Vec }));
-    const ex = Math.ceil(half * 0.76) + 4;
-    for (let py = Math.floor(C[1]) - ex - 8; py <= C[1] + ex + 8; py++) {
+    // Each stroke runs corner to corner, steeper than 45 degrees: its direction, and the way it bows (up).
+    const [across1, down1] = X_SLANT;
+    const strokes = [1, -1].map((s) => ({ d: [across1 * s, down1] as Vec, n: [down1 * s, -across1] as Vec }));
+    const C = x.proj([rig.pelvis.o[0] + ahead, half * down1 + (o.up ?? 0) - 6, rig.pelvis.o[2]]);
+    const ex = Math.ceil(half * across1 + thick) + 4;
+    const ey = Math.ceil(half * down1) + 4;
+    const a = clamp(k * 1.35, 0, 1);
+    for (let py = Math.floor(C[1]) - ey; py <= C[1] + ey; py++) {
       for (let px = Math.floor(C[0]) - ex; px <= C[0] + ex; px++) {
         const dx = px + 0.5 - C[0];
         const dy = py + 0.5 - C[1];
-        // The stroke whose middle is nearest wins, so the two run through each other cleanly.
-        let best = 9;
+        // The second stroke is laid over the first, and the white-hot middle of either shows through.
+        let col: RGB | null = null;
         for (const { d, n } of strokes) {
           const t = (dx * d[0] + dy * d[1]) / half;
           if (Math.abs(t) >= 1) continue;
-          const across = dx * n[0] + dy * n[1] - bow * (0.35 - t * t);
-          if (Math.abs(across) > thick) continue;
-          const q = across / Math.max(0.6, thick * Math.pow(1 - t * t, 1.15));
-          if (Math.abs(q) < Math.abs(best)) best = q;
+          const q = (dx * n[0] + dy * n[1] - bow * (0.35 - t * t)) / Math.max(0.6, thick * Math.pow(1 - t * t, 1.35));
+          if (Math.abs(q) > 1) continue;
+          if (Math.abs(q) < 0.24) {
+            col = CUT.hot;
+            break;
+          }
+          col = q > 0.82 ? CUT.rim : q > -0.5 ? CUT.core : shade;
         }
-        if (Math.abs(best) > 1) continue;
-        if (!away && onFace(x, [px, py])) continue;
-        const [col, a]: [RGB, number] = Math.abs(best) < 0.24 ? [CUT.hot, 1] : best > 0.82 ? [CUT.rim, 0.95] : best > -0.5 ? [CUT.core, 1] : [shade, 0.9];
-        c.glow(px, py, col, a * clamp(k * 1.35, 0, 1), away);
+        if (col) c.glow(px, py, col, a, true);
       }
     }
     // The white-hot flash where they cross.
     const f = (o.flash ?? 0) * k;
-    if (f > 0) starburst(c, C, (size / 60) * f, aura.hot, CUT.rim, f, away);
+    if (f > 0) starburst(c, C, (size / 60) * f, aura.hot, CUT.rim, f, true);
+    // And where its feet bite into the floor.
+    const l = (o.land ?? 0) * k;
+    if (l > 0) for (const { d, n } of strokes) starburst(c, [C[0] + d[0] * half * 0.95 - n[0] * bow * 0.55, C[1] + d[1] * half * 0.95 - n[1] * bow * 0.55], 1.8 * l, aura.hot, CUT.core, l, true);
   };
+
+/** Which way the X's strokes run: across and down (unit length), a good deal taller than wide. */
+const X_SLANT: Vec = [0.545, 0.838];
 
 /**
  * A shockwave rolling out along the floor from `at` (hero space): a level ring `k` of the way out to
@@ -588,14 +599,14 @@ export const quake =
  * strength). Each band is laid down pixel by pixel, once, so it reads as one smooth sweep of wind.
  */
 export const vortex =
-  (k: number, spin: number, o: { r0?: number; r1?: number; top?: number; n?: number; streaks?: number; base?: number; thick?: number; ground?: number } = {}): Extra =>
+  (k: number, spin: number, o: { r0?: number; r1?: number; top?: number; n?: number; streaks?: number; thick?: number; ground?: number } = {}): Extra =>
   (x) => {
     if (k <= 0) return;
     const { c, rig, aura, hash } = x;
     const r0 = o.r0 ?? 20;
     const r1 = o.r1 ?? 38;
     const top = o.top ?? 70;
-    const base = o.base ?? 2;
+    const base = 2;
     const n = o.n ?? 3;
     const g: V3 = [rig.pelvis.o[0], 0, rig.pelvis.o[2]];
     const zc = x.depth(add3(g, [0, 30, 0]));

@@ -95,9 +95,9 @@ describe('when a sweep or a lance starts', () => {
 
   it('is as the painted blow does: at once out of a wind-up the server times, else after the one the clip shows', () => {
     const bm = hero('blademaster');
-    expect(blowDelay(bm, 'r', 0.4)).toBe(0);
+    expect(blowDelay(bm, 'special', 0.4)).toBe(0);
     // Its Gleam does away with the wind-up, not with the three frames that show one.
-    expect(blowDelay(bm, 'r', 0)).toBeCloseTo(3 * WINDUP_FRAME, 1);
+    expect(blowDelay(bm, 'special', 0)).toBeCloseTo(3 * WINDUP_FRAME, 1);
     for (const h of Object.values(CHIBI_HEROES) as ChibiHero[]) {
       for (const clip of ['atk1', 'atk5', 'q'] as ChibiClip[]) {
         if (!h.timing[clip]) continue;
@@ -120,7 +120,7 @@ describe('when a sweep or a lance starts', () => {
     const mage = hero('spellblade');
     expect(blowDelay(mage, 'ult', 0.5, 'thrust')).toBeCloseTo(frame(mage, 'ult'), 1);
     // The rest are driven home on the first frame after the wind-up.
-    for (const [id, clip] of [['dark-knight', 'atk5'], ['guardian', 'atk3'], ['dragoon', 'atk1'], ['dragoon', 'atk5'], ['dragoon', 'q'], ['blademaster', 'r'], ['flame-warden', 'atk3']] as const) expect(blowDelay(hero(id), clip, 0, 'thrust'), `${id} ${clip}`).toBe(blowDelay(hero(id), clip, 0));
+    for (const [id, clip] of [['dark-knight', 'atk5'], ['guardian', 'atk3'], ['dragoon', 'atk1'], ['dragoon', 'atk5'], ['dragoon', 'q'], ['blademaster', 'special'], ['flame-warden', 'atk3']] as const) expect(blowDelay(hero(id), clip, 0, 'thrust'), `${id} ${clip}`).toBe(blowDelay(hero(id), clip, 0));
   });
 
   it('is over well before the next blow of the combo', () => {
