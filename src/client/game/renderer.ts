@@ -11,9 +11,11 @@ import type { TelegraphSnap } from '../../shared/protocol.js';
 import { formSprite, spriteFor, type ChibiAnim, type ChibiFrame, type Facing, type Sprite, type SpriteAnim } from '../art/sprites.js';
 import type { Clip } from '../art/animation.js';
 import { actClip, formShow, shownClip, type ChibiPick, type FormShow } from './chibiState.js';
-import { dropping, flightPose, LANDING_DUST, shadowScale, sinceTouchdown, type FlightPose } from './flight.js';
+import { drawBurning, drawDuelFx, drawFireCrescent, drawKindled, drawLanceOfLight, drawOpen, drawShared, drawTempoEdge, drawTempoSign, inSight, KINDLE_SECS, LANCE_LONG, REACH_SECS, TEMPO_SECS, type Held } from './duelFx.js';
+import { dropping, flightPose, LANDING_DUST, middle, shadowScale, sinceTouchdown, type FlightPose } from './flight.js';
 import { findPlace, type Box, type Effects, type Fx } from './fx.js';
 import { fillMoon } from './moon.js';
+import { isFoeOpen, openingOf } from './openings.js';
 import { swingTurn } from './swing.js';
 import { auraStrength, DEATHLESS_SECS, drawBlinded, drawComet, drawDeathless, drawDome, drawDust, drawGuard, drawPlunge, drawSheltered, drawStunned, drawTankFx, drawWard, parryHeat, SHIELDS_UP_SECS, statusLeft, stunLeft } from './tankFx.js';
 import type { ClientEntity, World } from './world.js';
@@ -47,11 +49,16 @@ const TAKEOFF_DUST = 0.4;
 const DOME = STATUSES.shieldsUp?.aura?.radius ?? 8;
 /** A hero whose facing has a sine below this shows us their back. */
 const AWAY = -0.35;
+/** How far off (tiles) someone else's blow still shakes the ground under you. */
+const FELT = 12;
 /** A monster whose facing has a cosine below this is drawn mirrored. */
 const FLIPS = -0.05;
 
 /** Whether an effect lies on the ground under everyone's feet: a lance of light behind a hero (a dash's) or beyond them (a thrust up the screen), which over them would hide the hero whose it is. */
-const grounded = (f: Fx): boolean => f.kind === 'dash' || (f.kind === 'thrust' && Math.sin(f.d ?? 0) < AWAY);
+const grounded = (f: Fx): boolean => f.kind === 'dash' || ((f.kind === 'thrust' || f.kind === 'spear') && Math.sin(f.d ?? 0) < AWAY);
+
+/** Effects that lie along the floor even where they are drawn over the bodies. */
+const LOW: ReadonlySet<Fx['kind']> = new Set(['dust', 'gale']);
 
 /**
  * What a blow of light is painted with: its lightness (%), how thick, and how near its edge (0 to
@@ -96,6 +103,21 @@ function mulberry(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** Seconds the lance of light takes to grow to its full length. */
+const LANCE_GROWS = 0.3;
+
+/** How long a chibi's weapon is (frame pixels): the longest it is ever seen, for turned toward us it looks shorter. */
+const weaponLong = new WeakMap<object, number>();
+function longest(chibi: ChibiAnim): number {
+  let long = weaponLong.get(chibi.hero);
+  if (!long) {
+    long = 1;
+    for (const frames of Object.values(chibi.views.side?.frames ?? {})) for (const { held } of frames) if (held?.[0]) long = Math.max(long, Math.hypot(held[0].tip.x - held[0].butt.x, held[0].tip.y - held[0].butt.y));
+    weaponLong.set(chibi.hero, long);
+  }
+  return long;
 }
 
 /** Whether a mark that is `on` someone shows: a new one waits while a blow on them is `pending`, one already in `shown` stays. */
@@ -952,6 +974,9 @@ export class Renderer {
     g.clip(this.floorPath);
     for (const f of view.fx.fx) {
       if (now < f.born) continue;
+      if (f.quake && now >= f.born + (f.lead ?? 0)) this.felt(view, f);
+      if (f.kind === 'dust' || f.kind === 'gale') f.turn ??= this.sweepTurn(view, f);
+      drawDuelFx(g, f, this.stands(view, f), now - f.born, now, 'under', f.faint ? OTHERS : 1);
       if (grounded(f)) {
         this.drawOneFx(view, g, f, clamp((now - f.born) / f.life, 0, 1), now);
         continue;
@@ -972,6 +997,19 @@ export class Renderer {
     g.restore();
     // In the air, over walls and all, but behind him.
     for (const f of view.fx.fx) if (f.kind === 'comet' && now >= f.born) drawComet(g, f, now - f.born, f.faint ? OTHERS : 1);
+  }
+
+  /** Where an effect is now: where it went off, or with whoever it goes with. */
+  private stands(view: View, f: Fx): { x: number; y: number } {
+    return (f.follow != null && this.entityPos(view, f.follow)) || f;
+  }
+
+  /** The ground shakes as a blow falls on it, once. */
+  private felt(view: View, f: Fx): void {
+    const x = f.kind === 'vault' ? f.x2 : f.x;
+    const y = f.kind === 'vault' ? f.y2 : f.y;
+    if (Math.hypot(view.me.x - x, view.me.y - y) < FELT) this.shake((f.quake ?? 0) * (f.faint ? 0.5 : 1));
+    f.quake = 0;
   }
 
   /** How long ago (seconds) the latest snapshot of an entity was taken. */
@@ -1043,6 +1081,7 @@ export class Renderer {
     list.sort((a, b) => a.y - b.y);
     this.engaged = list.filter((e) => e.spawn.team === 'enemy' && !e.diedAt && e.snap.t !== undefined).map((e) => ({ x: e.x, y: e.y }));
     const g = this.g;
+    const opening = openingOf(world.hotbar);
     // Shadows and rings first so bodies sit on top.
     for (const e of list) {
       const r = e.spawn.radius;
@@ -1050,14 +1089,19 @@ export class Renderer {
       const sw = sp.ready ? (sp.def.height * sp.def.w) / sp.def.h : r * 3;
       const footW = Math.min(sw * 0.3, Math.max(r * 1.1, 0.45));
       // Off the ground, its shadow stays there, smaller and paler the higher it goes.
-      const small = shadowScale(this.raise(world, e, now).z);
+      const { z, tilt } = this.raise(world, e, now);
+      const small = shadowScale(z);
+      // Lying down, it is as long as they are tall.
+      const lies = z > 0 ? 0 : Math.abs(Math.sin(tilt));
+      const long = footW + (Math.max(footW, (sp.ready ? sp.def.height : r * 2) * 0.46) - footW) * lies;
       g.fillStyle = sp.def.floats ? `rgba(0,0,0,${0.25 * small})` : `rgba(0,0,0,${0.42 * small})`;
       g.beginPath();
-      g.ellipse(e.x, e.y + 0.15, footW * small, footW * 0.38 * small, 0, 0, Math.PI * 2);
+      g.ellipse(e.x, e.y + 0.15, long * small, footW * 0.38 * small, 0, 0, Math.PI * 2);
       g.fill();
       this.drawFlightDust(world, e, footW, now);
       if (e.spawn.kind === 'player' && world.formOf(e.id) && !e.snap.d) this.drawFormGlow(e, now);
       if (e.spawn.team === 'enemy' && !e.diedAt) this.drawTargetCircle(e, view.targetId === e.id, now);
+      if (opening && e.spawn.team === 'enemy') this.drawOpening(e, !e.diedAt && inSight(view.me, e) && isFoeOpen(opening, e.snap), world.heldBack(e.id, now), now);
       if (e.id === world.meId) {
         g.strokeStyle = `rgba(255, 224, 140, ${0.6 + Math.sin(now * 3) * 0.15})`;
         g.lineWidth = 0.07;
@@ -1091,13 +1135,18 @@ export class Renderer {
       const age = this.snapAge(e, serverNow);
       const { z, tilt, stretch } = this.raise(world, e, now);
       if (player && !e.snap.d) this.drawAuras(view, e, 'back', age, now);
-      const lifted = z > 0 || stretch !== 1;
+      const lifted = z > 0 || stretch !== 1 || tilt !== 0;
+      const tall = sprite.ready ? sprite.def.height : e.spawn.radius * 2;
+      const mid = tall * 0.45;
+      // One laid on the ground falls on its back, away from what it faces, and its middle is down there with it.
+      const flat = z > 0 ? 0 : Math.abs(Math.sin(tilt));
+      const lean = flat ? (Math.cos(e.f) < FLIPS ? tilt : -tilt) : e.id % 2 ? tilt : -tilt;
+      const up = flat ? middle(tilt, mid, this.girth(sprite, e)) : mid;
       if (lifted) {
         // The whole body goes up, leaning about its middle; where it stands is still the ground below.
-        const mid = (sprite.ready ? sprite.def.height : e.spawn.radius * 2) * 0.45;
         g.save();
-        g.translate(e.x, e.y + 0.15 - z - mid);
-        g.rotate(e.id % 2 ? tilt : -tilt);
+        g.translate(e.x, e.y + 0.15 - z - up);
+        g.rotate(lean);
         g.translate(0, mid);
         g.scale(1, stretch);
         g.translate(-e.x, -e.y - 0.15);
@@ -1119,15 +1168,33 @@ export class Renderer {
       // What a blow leaves on them shows once the blow is seen to land.
       const pending = world.heldBack(e.id, now);
       if (marked(this.dazed, e.id, !player && !e.diedAt && statusLeft(e.snap, 'blinded', age) > 0, pending)) this.drawDazed(e, sprite, now);
-      if (marked(this.starred, e.id, !e.diedAt && !e.snap.d && stunLeft(e.snap, age) > 0, pending)) this.drawHeld(e, sprite, age, now);
+      const starry = marked(this.starred, e.id, !e.diedAt && !e.snap.d && stunLeft(e.snap, age) > 0, pending);
+      if (starry && !flat) this.drawHeld(e, sprite, age, now);
       if (lifted) {
         g.restore();
-        // Its name and health go up with it. It can be picked where it is seen, and where it stands.
+        // Its name and health go up with it, or down. It can be picked where it is seen, and where it stands.
         const top = this.tops.get(e.id);
-        if (top !== undefined) this.tops.set(e.id, top - z);
+        if (top !== undefined) this.tops.set(e.id, top - z + (e.y + 0.15 - top) * 0.55 * flat);
         const box = this.hitBoxes.get(e.id);
-        if (box) box.y0 -= z;
+        if (box) {
+          box.y0 += flat ? (e.y + 0.15 - box.y0) * 0.5 * flat : -z;
+          box.x0 -= mid * 0.6 * flat;
+          box.x1 += mid * 0.6 * flat;
+        }
       }
+      if (!player && fade === 1) {
+        /** Where a spot on its body is: `across` from its middle and `high` above its feet, as it stands or lies. */
+        const spot = (across: number, high: number): { x: number; y: number } => {
+          const h = high - mid;
+          return { x: e.x + across * Math.cos(lean) + h * Math.sin(lean), y: e.y + 0.15 - z - up + across * Math.sin(lean) - h * Math.cos(lean) };
+        };
+        if (marked(this.burning, e.id, statusLeft(e.snap, 'burning', age) > 0, pending)) this.drawFireOn(e, sprite, spot, tall, age, now);
+        // Over the head of one that lies there, wherever that is.
+        if (starry && flat) {
+          const head = spot(0, tall * 0.86);
+          drawStunned(g, head.x, head.y - 0.42 - 0.2 * e.spawn.radius, Math.max(0.42, e.spawn.radius * 0.6), now, e.id, stunLeft(e.snap, age));
+        }
+      } else if (!player) this.burning.delete(e.id);
       g.globalAlpha = 1;
       if (player && !e.snap.d) this.drawAuras(view, e, 'front', age, now);
       if (player && world.formOf(e.id) && !e.snap.d) this.drawEmbers(e, now);
@@ -1160,9 +1227,37 @@ export class Renderer {
     if (landed >= 0) drawDust(this.g, e.x, e.y + 0.1, Math.max(0.6, footW * 1.35), landed, LANDING_DUST, e.id);
   }
 
-  /** Those seen with a band of light over their eyes, and those with stars over their heads. */
+  /** Those seen with a band of light over their eyes, those with stars over their heads, and those on fire. */
   private dazed = new Set<number>();
   private starred = new Set<number>();
+  private burning = new Set<number>();
+  /** The foes seen to be open to you, and since when. */
+  private open = new Map<number, number>();
+
+  /** The ring at the feet of a foe that is open to your heavy blow, as soon as it is (or as the blow that opens it is seen to land), and no longer. */
+  private drawOpening(e: ClientEntity, open: boolean, pending: boolean, now: number): void {
+    if (!open) {
+      this.open.delete(e.id);
+      return;
+    }
+    const since = this.open.get(e.id);
+    if (since === undefined && pending) return;
+    if (since === undefined) this.open.set(e.id, now);
+    drawOpen(this.g, e.x, e.y + 0.05, e.spawn.radius, now - (since ?? now), now);
+  }
+
+  /** Half as thick as a body is, for one that lies on its back. */
+  private girth(sprite: Sprite, e: ClientEntity): number {
+    const { height, w, h } = sprite.def;
+    return sprite.ready ? Math.min(height * 0.3, ((height * w) / h) * 0.24) : e.spawn.radius * 0.7;
+  }
+
+  /** Flames on whoever burns, whatever lit them: more of them, and higher, for as long as the fire is fresh. */
+  private drawFireOn(e: ClientEntity, sprite: Sprite, spot: (across: number, high: number) => { x: number; y: number }, tall: number, age: number, now: number): void {
+    const wide = sprite.ready ? Math.max(e.spawn.radius * 0.7, Math.min(e.spawn.radius * 1.3, ((sprite.def.height * sprite.def.w) / sprite.def.h) * 0.3)) : e.spawn.radius * 0.9;
+    const left = statusLeft(e.snap, 'burning', age);
+    drawBurning(this.g, spot, wide, tall, now, e.id, statusLeft(e.snap, 'ablaze', age) > 0, clamp(left / 0.3, 0, 1));
+  }
 
   /** Light and sparks over the eyes of a blinded foe. */
   private drawDazed(e: ClientEntity, sprite: Sprite, now: number): void {
@@ -1195,6 +1290,41 @@ export class Renderer {
     const shield = statusLeft(e.snap, 'shieldsUp', age);
     if (shield > 0) drawWard(g, e.x, e.y + 0.15, this.heights.get(e.id) ?? 2.15, layer, SHIELDS_UP_SECS - shield, now, auraStrength(SHIELDS_UP_SECS - shield, shield) * (mine ? 1 : 0.8));
     if (layer === 'front' && statusLeft(e.snap, 'sheltered', age) >= 0) drawSheltered(g, e.x, e.y, now, e.id, mine ? 1 : 0.7);
+    const tempo = statusLeft(e.snap, 'twinTempo', age);
+    if (layer === 'back' && tempo > 0) drawTempoSign(g, e.x, e.y + 0.12, now, auraStrength(TEMPO_SECS - tempo, tempo) * (mine ? 1 : 0.8));
+  }
+
+  /**
+   * What a skill of the Duelists' does to the weapon itself, for as long as it lasts: the giant lance
+   * of light of Wyrm's Reach, an edge of crimson for Twin Tempo, the fire of Kindle, and the sparks of it
+   * on friends. It lies along the weapon as the frame `f` shows it, scaled and placed as that is.
+   */
+  private drawOnWeapon(world: World, e: ClientEntity, chibi: ChibiAnim, f: ChibiFrame, feetY: number, flip: boolean, now: number): void {
+    const lines = f.held;
+    const all = e.snap.s;
+    if (!lines?.length || !all?.length) return;
+    const age = this.snapAge(e, world.serverNow());
+    const reach = statusLeft(e.snap, 'wyrmsReach', age);
+    const tempo = statusLeft(e.snap, 'twinTempo', age);
+    const kindle = statusLeft(e.snap, 'kindle', age);
+    const embers = statusLeft(e.snap, 'embers', age);
+    if (Math.max(reach, tempo, kindle, embers) <= 0) return;
+    const g = this.g;
+    const k = chibi.hero.scale;
+    const side = flip ? -k : k;
+    const strength = e.id === world.meId ? 1 : 0.75;
+    for (const [i, l] of lines.entries()) {
+      const line: Held = { butt: { x: e.x + l.butt.x * side, y: feetY + l.butt.y * k }, tip: { x: e.x + l.tip.x * side, y: feetY + l.tip.y * k } };
+      if (tempo > 0) drawTempoEdge(g, line, auraStrength(TEMPO_SECS - tempo, tempo) * strength);
+      if (i > 0) break;
+      if (reach > 0) {
+        const since = REACH_SECS - reach;
+        const full = LANCE_LONG / (longest(chibi) * k);
+        drawLanceOfLight(g, line, 1 + Math.max(0, full - 1) * clamp(since / LANCE_GROWS, 0, 1) ** 0.6, now, auraStrength(since, reach) * strength);
+      }
+      if (kindle > 0) drawKindled(g, line, now, e.id, auraStrength(KINDLE_SECS - kindle, kindle) * strength);
+      else if (embers > 0) drawShared(g, line, now, e.id, auraStrength(KINDLE_SECS - embers, embers) * strength);
+    }
   }
 
   /** The guard of a hero holding a parry, if they are. */
@@ -1435,6 +1565,9 @@ export class Renderer {
     const feetY = e.y + 0.15;
     const ox = f.ox * k;
     const oy = f.oy * k;
+    // Turned away, they hold it before them, out of our sight.
+    const behind = facing === 'back';
+    if (!dead && behind) this.drawOnWeapon(world, e, chibi, f, feetY, flip, now);
 
     g.save();
     g.translate(e.x, feetY);
@@ -1467,6 +1600,7 @@ export class Renderer {
       }
     }
     g.restore();
+    if (!dead && !behind) this.drawOnWeapon(world, e, chibi, f, feetY, flip, now);
 
     // Name tags and picking follow the standing figure (its idle pose in this view), or the fallen one.
     const body = (dead ? f : sheet.frames.idle[0]) ?? f;
@@ -1643,30 +1777,10 @@ export class Renderer {
           g.arc(-0.4, 0, pr.r + 0.4, -1, 1);
           g.stroke();
           break;
-        case 'flame': {
-          // A crescent of fire: a white-hot leading edge over orange flame, licking back as it flies.
-          const R = pr.r + 0.45;
-          const flick = Math.sin(now * 40 + pr.i) * 0.06;
-          for (const [back, width, color] of [
-            [0.55, 0.5, 'rgba(200, 50, 10, 0.35)'],
-            [0.3, 0.38, 'rgba(255, 110, 30, 0.75)'],
-            [0.12, 0.24, 'rgba(255, 190, 80, 0.95)'],
-            [0, 0.1, 'rgba(255, 246, 210, 1)'],
-          ] as const) {
-            g.strokeStyle = color;
-            g.lineWidth = width + flick;
-            g.beginPath();
-            g.arc(-R - back, 0, R, -1.05, 1.05);
-            g.stroke();
-          }
-          for (let k = 0; k < 4; k++) {
-            const a = -0.9 + k * 0.6;
-            const tail = 0.5 + ((now * 6 + k * 0.37 + pr.i) % 1) * 0.6;
-            g.fillStyle = `rgba(255, ${150 + k * 20}, 60, ${0.7 - tail * 0.5})`;
-            g.fillRect(Math.cos(a) * R - R - tail, Math.sin(a) * R - 0.04, 0.12, 0.08);
-          }
+        case 'flame':
+          // The Flame Warden's crescent: as wide as it strikes, twice as wide with its Gleam.
+          drawFireCrescent(g, pr.r, now, pr.i);
           break;
-        }
         default: {
           // Orbs, sparks and enemy shots: glowing balls.
           const radius = pr.k === 'orb' ? pr.r + 0.25 : pr.r + 0.15;
@@ -1959,7 +2073,14 @@ export class Renderer {
     for (const f of view.fx.fx) {
       if (now < f.born || grounded(f)) continue; // A swing's sweep waits for the weapon to come round.
       const k = clamp((now - f.born) / f.life, 0, 1);
+      // What rolls along the floor stops at the walls, before the bodies as behind them.
+      const low = LOW.has(f.kind);
+      if (low) {
+        g.save();
+        g.clip(this.floorPath);
+      }
       this.drawOneFx(view, g, f, k, now);
+      if (low) g.restore();
     }
     g.globalAlpha = 1;
   }
@@ -1969,7 +2090,8 @@ export class Renderer {
     const at = f.follow != null ? this.entityPos(view, f.follow) : null;
     const x = at?.x ?? f.x;
     const y = at?.y ?? f.y;
-    if (drawTankFx(g, f, now - f.born, 'over', f.faint ? OTHERS : 1)) return;
+    if (f.kind === 'tempo') f.turn ??= this.sweepTurn(view, f);
+    if (drawTankFx(g, f, now - f.born, 'over', f.faint ? OTHERS : 1) || drawDuelFx(g, f, { x, y }, now - f.born, now, 'over', f.faint ? OTHERS : 1)) return;
     switch (f.kind) {
       case 'proj': {
         const px = f.x + (f.x2 - f.x) * k;

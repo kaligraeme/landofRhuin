@@ -20,6 +20,7 @@ import { FORM_ART, formHero, heroForms } from './heroForms.js';
 import { ACTION_WINDUP, buildFrames, CLIP_LENGTH, CLIPS, posePoint, rigSprite, SKILL_CHARGE, type Clip, type FrameSet, type Raster } from './animation.js';
 import { auraFor, RIG_HINTS } from './rigs.js';
 import { CHIBI_CLIPS, CHIBI_HEROES, CHIBI_VIEWS, type ChibiClip, type ChibiHero, type ChibiView } from './heroes/chibi/index.js';
+import { heldLines } from './heroes/chibi/painter.js';
 import { FORM_CLIPS } from '../game/chibiState.js';
 
 /** A monster's frames in one atlas: a row per clip. */
@@ -51,6 +52,12 @@ export interface SpriteAnim extends Sheet {
   eyes?: Record<Clip, { x: number; y: number }[]>;
 }
 
+/** A weapon as a line across a chibi's frame, from its butt to its tip (frame pixels from the ground point under the feet, facing right). */
+export interface WeaponLine {
+  butt: { x: number; y: number };
+  tip: { x: number; y: number };
+}
+
 /**
  * One chibi frame, cropped to its opaque pixels plus a pixel of margin: where it sits in its view's
  * atlas, and where its top-left corner sits relative to the ground point under the feet (frame
@@ -63,6 +70,8 @@ export interface ChibiFrame {
   h: number;
   ox: number;
   oy: number;
+  /** What the hero holds in it, if anything: the weapon, then a second one in the off hand (or a bow, which is held there). */
+  held?: readonly WeaponLine[];
 }
 
 /** Every frame of every clip of a chibi hero in one view, shelf-packed into one atlas. */
@@ -251,11 +260,17 @@ function* monsterSteps(sprite: Sprite): Generator<void> {
 }
 
 /** Paints one chibi frame and crops it to the figure and its effects, a pixel of margin around. */
-function chibiCrop(hero: ChibiHero, clip: ChibiClip, frame: number, view: ChibiView): { raster: Raster; ox: number; oy: number } {
+function chibiCrop(hero: ChibiHero, clip: ChibiClip, frame: number, view: ChibiView): { raster: Raster; ox: number; oy: number; held: WeaponLine[] } {
   const box = hero.frame[view];
   const painted = hero.paint(clip, frame, view);
   const crop = opaqueBounds(painted, 1, { x: box.ax, y: box.ay });
-  return { raster: cropRaster(painted, crop), ox: crop.x - box.ax, oy: crop.y - box.ay };
+  return { raster: cropRaster(painted, crop), ox: crop.x - box.ax, oy: crop.y - box.ay, held: linesFrom(painted, box) };
+}
+
+/** The weapons in a painted frame, measured from the ground point under the feet. */
+function linesFrom(painted: Raster, box: { ax: number; ay: number }): WeaponLine[] {
+  const from = ([x, y]: readonly [number, number]): { x: number; y: number } => ({ x: x - box.ax, y: y - box.ay });
+  return heldLines(painted).map((l) => ({ butt: from(l.butt), tip: from(l.tip) }));
 }
 
 type Crop = ReturnType<typeof chibiCrop>;
@@ -298,7 +313,7 @@ function* chibiSteps(sprite: Sprite, hero: ChibiHero, clips: readonly ChibiClip[
     crops.forEach((c, i) => {
       const at = packed.at[i] as { x: number; y: number };
       g.putImageData(new ImageData(new Uint8ClampedArray(c.raster.data), c.raster.w, c.raster.h), at.x, at.y);
-      const frame = { sx: at.x, sy: at.y, w: c.raster.w, h: c.raster.h, ox: c.ox, oy: c.oy };
+      const frame = { sx: at.x, sy: at.y, w: c.raster.w, h: c.raster.h, ox: c.ox, oy: c.oy, held: c.held };
       for (let j = 0; j < c.hold; j++) frames[c.clip].push(frame);
     });
     for (const clip of CHIBI_CLIPS) if (!clips.includes(clip)) frames[clip] = frames.idle;
@@ -379,7 +394,7 @@ function portraitOf(hero: ChibiHero): string {
   const h = Math.max(groundY + 2, y1 + 1) - y0 + 2;
   const [c, g] = canvas(w, h);
   g.putImageData(new ImageData(new Uint8ClampedArray(f.data), f.w, f.h), 1 - x0, 1 - y0);
-  const pose = { sx: 0, sy: 0, w, h, ox: x0 - 1 - ax, oy: y0 - 1 - groundY };
+  const pose: ChibiFrame = { sx: 0, sy: 0, w, h, ox: x0 - 1 - ax, oy: y0 - 1 - groundY, held: linesFrom(f, { ax, ay: groundY }) };
   const frames = Object.fromEntries(CHIBI_CLIPS.map((clip) => [clip, [pose]])) as Record<ChibiClip, ChibiFrame[]>;
   stances.set(hero.id, { atlas: c, frames });
   return c.toDataURL('image/png');

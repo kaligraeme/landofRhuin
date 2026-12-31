@@ -133,4 +133,18 @@ describe('when a sweep or a lance starts', () => {
       });
     }
   });
+
+  it('comes sooner by as much as a hurried clip is played faster, and is no later for a slow one', () => {
+    const bm = hero('blademaster');
+    const { interval } = WEAPONS.twin_blades!.basic;
+    for (const clip of ['atk1', 'atk2', 'atk3', 'atk4', 'atk5'] as ChibiClip[]) {
+      for (const blow of ['arc', 'thrust'] as const) {
+        const usual = blowDelay(bm, clip, 0, blow);
+        const quick = blowDelay(bm, clip, 0, blow, interval / 2);
+        expect(quick, clip).toBeLessThanOrEqual(usual);
+        expect(quick, clip).toBeLessThan(interval / 4);
+        expect(blowDelay(bm, clip, 0, blow, 5), clip).toBeCloseTo(usual, 6);
+      }
+    }
+  });
 });

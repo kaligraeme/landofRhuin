@@ -3,7 +3,7 @@ import { HEROES, SKILLS, WEAPONS, weaponFor, type HeroId } from '../src/shared/c
 import type { ChibiClip, ClipTiming, PerClip } from '../src/client/art/heroes/chibi/index.js';
 import { CHIBI_CLIPS, CHIBI_HEROES, COMBO_CLIPS, SLOT_CLIPS } from '../src/client/art/heroes/chibi/index.js';
 import { heroArtId } from '../src/client/art/heroArt.js';
-import { actClip, actFrame, chibiClip, FORM_CLIPS, FORM_COLLAPSE, formShow, shownClip, type ChibiInput, type FormShowInput } from '../src/client/game/chibiState.js';
+import { actClip, actFrame, chibiClip, FORM_CLIPS, FORM_COLLAPSE, formShow, hurry, shownClip, type ChibiInput, type FormShowInput } from '../src/client/game/chibiState.js';
 
 /**
  * A fixed timing table, so the tests do not move when the painter retimes its clips. The flinch
@@ -124,6 +124,21 @@ describe('chibi attacks and skills', () => {
       expect(attacks, hero).toEqual(COMBO_CLIPS.slice(0, basic.hits.length));
       for (const clip of attacks) expect(art.timing[clip]!.seconds, `${hero} ${clip}`).toBeLessThanOrEqual(basic.interval);
     }
+  });
+
+  it('under Twin Tempo plays each hit of the combo right through before the next, and none slower than it was drawn', () => {
+    const every = WEAPONS.twin_blades!.basic.interval / 2;
+    const { timing } = CHIBI_HEROES[heroArtId('blademaster')]!;
+    for (const clip of COMBO_CLIPS) {
+      const t = timing[clip]!;
+      const seen = new Set<number | null>();
+      for (let at = 0; at < every; at += 1 / 240) seen.add(actFrame(t, at, 0, every));
+      for (let i = 0; i < t.frames; i++) expect(seen.has(i), `${clip} frame ${i}`).toBe(true);
+      expect(actFrame(t, every, 0, every), clip).toBeNull();
+    }
+    expect(hurry(0.3)).toBe(1);
+    expect(hurry(0.3, 0.9)).toBe(1);
+    expect(hurry(0.9, 0.45)).toBeGreaterThan(2);
   });
 
   it("plays each weapon skill its hotbar slot's clip, and role skills and items a cast", () => {
