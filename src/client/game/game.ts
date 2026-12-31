@@ -8,14 +8,15 @@ import { FORMS, SKILLS, WEAPONS } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleTo, dist } from '../../shared/geometry.js';
 import { findPath, moveCircle } from '../../shared/map.js';
-import type { GameEvent, InstanceStart, ServerMsg } from '../../shared/protocol.js';
+import type { EntitySnap, GameEvent, InstanceStart, ServerMsg } from '../../shared/protocol.js';
 import { h } from '../dom.js';
 import type { Net } from '../net.js';
 import { preloadClan } from '../art/sprites.js';
 import { music } from '../audio/music.js';
 import { actClip } from './chibiState.js';
 import { Effects } from './fx.js';
-import { Hud } from './hud.js';
+import { Hud, secondUseLeft } from './hud.js';
+import { OPEN_COLOR } from './openings.js';
 import { PendingForm } from './pendingForm.js';
 import { Rooted, roots } from './rooted.js';
 import { chibiOf, Renderer } from './renderer.js';
@@ -33,6 +34,19 @@ const CAUGHT_UP = 0.4;
 const CATCH_UP = 0.8;
 /** How far off (tiles) someone else's landing still shakes the ground under you. */
 const FELT = 12;
+/** The longest a press waits for the skill before it to let go (seconds): after that the moment it was meant for has passed. */
+const PRESS_WAITS = 0.4;
+/** How long after that it is sent (seconds), so that a quick message does not bring it a hair too soon. */
+const TURN_MARGIN = 0.02;
+/** One that came too soon all the same is sent again after this long (seconds). */
+const TRY_AGAIN = 0.05;
+
+/** A skill you pressed: its slot, and when (client seconds). */
+interface Press {
+  index: number;
+  id: string;
+  at: number;
+}
 
 export class Game {
   readonly el: HTMLElement;
@@ -130,7 +144,8 @@ export class Game {
       case 'skillFail':
         this.pendingForm.refused(msg.id);
         this.rooted.refused(msg.id);
-        if (msg.reason !== 'Not ready yet') this.hud.error(this.refusal(msg.reason));
+        if (msg.reason === 'Not ready yet') this.tooSoon(msg.id);
+        else this.hud.error(this.refusal(msg.reason));
         break;
       case 'chat':
         this.hud.chat(msg.from, msg.text);
@@ -232,7 +247,9 @@ export class Game {
             if (ev.t === w.meId && taken > 1500) this.renderer.shake(0.6);
           }
         } else if (mine) {
-          this.fx.text(`${ev.v}${ev.c ? '!' : ''}`, t.x, t.y, ev.c ? '#ffd76a' : '#ffffff', ev.c ? 20 : 15);
+          // A blow that found its foe open says so, in the colour of its ring; a critical one is bigger still, and has its mark.
+          if (ev.o) this.fx.text(`OPEN ${ev.v}${ev.c ? '!' : ''}`, t.x, t.y, OPEN_COLOR, ev.c ? 26 : 20);
+          else this.fx.text(`${ev.v}${ev.c ? '!' : ''}`, t.x, t.y, ev.c ? '#ffd76a' : '#ffffff', ev.c ? 20 : 15);
           if (ev.c) this.renderer.shake(0.25);
         } else if (ev.v > 0) {
           this.fx.text(String(ev.v), t.x, t.y, 'rgba(220, 225, 235, 0.6)', 11);
@@ -518,7 +535,7 @@ export class Game {
       const slot = KEY_SLOTS[k];
       if (slot !== undefined) {
         e.preventDefault();
-        this.useSlot(slot);
+        this.useSlot(slot, e.repeat);
         return;
       }
       if (k === 'm') music.toggleMute();
@@ -645,26 +662,37 @@ export class Game {
     this.hud.error(`Following ${pick.spawn.name}`);
   }
 
-  private useSlot(index: number): void {
+  /** You pressed a slot's key or clicked it. `held`: the key was down already, and only repeats itself. */
+  private useSlot(index: number, held = false): void {
     const id = this.world.hotbar[index];
     const def = id ? SKILLS[id] : undefined;
     if (!id || !def) return;
     if (def.slot === 'basic') return; // Hold the left mouse button instead.
+    // A key held a moment too long must not throw a skill's second use away: that takes a press of its own.
+    if (held && secondUseLeft(this.world, id) > 0) return;
     this.hud.pressed(index);
     if (def.slot === 'dodge') return this.dodge();
     const now = performance.now() / 1000;
-    const cooldown = (this.world.me?.cds[id] ?? 0) - this.world.serverNow();
-    // The server takes no skill for a moment after another. One to stand still for waits that out
-    // here, or you would be held in place for nothing until it said no.
-    if (roots(id) && cooldown <= 0) {
-      const wait = Math.max((this.world.me?.lock ?? 0) - this.world.serverNow(), this.lockedUntil - now);
-      if (wait > 0.01) {
-        this.forget();
-        this.waiting = () => { this.waiting = null; this.useSlot(index); };
-        return this.later(wait + 0.02, this.waiting);
-      }
+    // The server takes no skill for a moment after another. One that is ready waits that out here, for
+    // it would only be refused (and one to stand still for would hold you in place for nothing until
+    // it was); the last one pressed is the one that is wanted. A key held down will come round again.
+    if (this.cooldownOf(id) <= 0 && this.lockLeft(now) > 0) {
+      if (!held) this.waiting = { index, id, at: now };
+      return;
     }
-    if (roots(id)) this.forget();
+    this.sendSkill({ index, id, at: now }, now);
+  }
+  /** Until when the last skill sent keeps the server from taking another (client seconds). */
+  private lockedUntil = 0;
+  /** A skill waiting for that. */
+  private waiting: Press | null = null;
+  /** The last one sent that was ready, as far as was known. */
+  private tried: Press | null = null;
+
+  /** Sends a skill to go off toward where you point now. */
+  private sendSkill(press: Press, now: number): void {
+    const { id } = press;
+    const cooldown = this.cooldownOf(id);
     // Where you plant your feet is where you are now, not where you were when you last told the
     // server; a roll stops there too.
     if (roots(id) && this.canWindUp() && this.rooted.sent(id, cooldown, now)) {
@@ -672,25 +700,61 @@ export class Game {
       this.sendMove(performance.now());
     }
     this.net.send({ t: 'skill', id, ax: round(this.aim.x), ay: round(this.aim.y) });
-    // A form skill off cooldown is as good as taken until the server says otherwise.
-    if (cooldown <= 0) this.pendingForm.sent(id, now);
-    if (cooldown <= 0 && now >= this.lockedUntil) this.lockedUntil = now + SKILL_LOCK;
-  }
-  /** Until when the last skill sent keeps the server from taking another (client seconds). */
-  private lockedUntil = 0;
-  /** A skill waiting for that. */
-  private waiting: (() => void) | null = null;
-
-  /** Whatever skill is waiting its turn is not wanted any more: something pressed since comes first. */
-  private forget(): void {
-    this.due = this.due.filter((x) => x.run !== this.waiting);
+    if (cooldown > 0) return;
     this.waiting = null;
+    this.tried = press;
+    // A form skill off cooldown is as good as taken until the server says otherwise.
+    this.pendingForm.sent(id, now);
+    // One that winds up first locks nothing until it goes off (lockLeft), unless its Gleam spares it that.
+    const def = SKILLS[id];
+    const gleams = (this.world.me?.gleam ?? 0) > this.world.serverNow();
+    if (!def?.windup || def.commit || (gleams && def.gleam?.instant)) this.lockedUntil = now + SKILL_LOCK;
+  }
+
+  /** Seconds until a skill can be used, as far as is known: none for the second use of one, whatever its cooldown says. */
+  private cooldownOf(id: string): number {
+    return secondUseLeft(this.world, id) > 0 ? 0 : Math.max(0, (this.world.me?.cds[id] ?? 0) - this.world.serverNow());
+  }
+
+  /** Seconds to wait before the server will take another skill, as far as is known. */
+  private lockLeft(now: number): number {
+    const { me, meId, acts } = this.world;
+    const server = this.world.serverNow();
+    let left = this.lockedUntil - now;
+    // One that wound up locks from the moment it goes off, and the word that it has may still be on
+    // its way. (Of any other the server's word is no news, and a round trip behind the press.)
+    const cast = this.rooted.current(this.world.meEntity()?.snap.c, now);
+    const act = acts.get(meId);
+    if (cast && server >= cast[2]) left = Math.max(left, cast[2] + SKILL_LOCK - server);
+    else if (act?.k === 'sk' && act.d > 0) left = Math.max(left, (me?.lock ?? 0) - server);
+    return Math.max(0, left + TURN_MARGIN);
+  }
+
+  /** Lets the skill that is waiting go, as soon as the one before it does. Not if you fell or were stunned meanwhile, or it has waited too long. */
+  private takeTurn(now: number): void {
+    const press = this.waiting;
+    if (!press) return;
+    const snap = this.world.meEntity()?.snap;
+    if (!snap || snap.d || stunned(snap) || now - press.at > PRESS_WAITS) this.waiting = null;
+    else if (this.lockLeft(now) <= 0) {
+      this.waiting = null;
+      // On cooldown by now: it is the very skill it was waiting for, pressed twice.
+      if (this.cooldownOf(press.id) <= 0) this.sendSkill(press, now);
+    }
+  }
+
+  /** The server says a skill was not ready. If it should have been, the message only came a hair too soon: it has another turn, unless something else is waiting. */
+  private tooSoon(id: string): void {
+    const now = performance.now() / 1000;
+    if (this.tried?.id !== id || this.waiting || this.cooldownOf(id) > 0) return;
+    this.waiting = this.tried;
+    this.lockedUntil = now + TRY_AGAIN - TURN_MARGIN;
   }
 
   /** Whether the server could let you begin a wind-up now: you are up, free to act, and not in one already. */
   private canWindUp(): boolean {
     const snap = this.world.meEntity()?.snap;
-    return !!snap && !snap.d && !this.rooted.current(snap.c, performance.now() / 1000) && !this.world.formOf(this.world.meId) && !(snap.s ?? []).some(([id]) => STATUSES[id]?.stun);
+    return !!snap && !snap.d && !this.rooted.current(snap.c, performance.now() / 1000) && !this.world.formOf(this.world.meId) && !stunned(snap);
   }
 
   private dodge(): void {
@@ -701,7 +765,7 @@ export class Game {
     const form = this.world.formOf(this.world.meId) ?? this.pendingForm.form(performance.now() / 1000);
     if (form) return this.hud.error(FORMS[form]?.refusal ?? 'You cannot roll now');
     if (me.stamina < ROLL_STAMINA) return this.hud.error('Not enough stamina');
-    if ((snap.s ?? []).some(([id]) => STATUSES[id]?.stun)) return;
+    if (stunned(snap)) return;
     let { dx, dy } = this.moveInput();
     if (!dx && !dy) {
       const a = angleTo(this.local, this.aim);
@@ -713,7 +777,7 @@ export class Game {
     dy /= len;
     this.roll = { dx, dy, until: performance.now() / 1000 + ROLL_TIME };
     // A roll breaks out of a wind-up, and comes before one that has yet to begin.
-    this.forget();
+    this.waiting = null;
     this.rooted.rolled(this.world.meEntity()?.snap.c, performance.now() / 1000);
     this.windupBroken(this.world.meId);
     me.stamina -= ROLL_STAMINA; // Predicted; the next snapshot corrects it.
@@ -744,6 +808,7 @@ export class Game {
     this.offset.y *= k;
     const now = performance.now() / 1000;
     while (this.due[0] && this.due[0].at <= now) this.due.shift()?.run();
+    this.takeTurn(now);
     this.fx.prune(now);
     // While your weapon gleams it keeps twinkling, so you need not look down at the hotbar to know.
     if ((this.world.me?.gleam ?? 0) > this.world.serverNow() && now - this.twinkleAt > 0.42) {
@@ -762,7 +827,6 @@ export class Game {
     const snap = this.world.meEntity()?.snap;
     if (!snap) return;
     const statuses = snap.s ?? [];
-    const stunned = statuses.some(([id]) => STATUSES[id]?.stun);
     const rooted = this.rooted.holds(snap.c, this.world.serverNow(), performance.now() / 1000);
     const casting = rooted || (!!snap.c && !roots(snap.c[4]) && snap.c[2] - this.world.serverNow() > 0.1);
     const speedMod = statuses.reduce((s, [id, , stacks]) => s + (STATUSES[id]?.speed ?? 0) * stacks, 0);
@@ -795,7 +859,7 @@ export class Game {
         dy = wp.y - this.local.y;
       }
     }
-    if ((dx || dy) && !snap.d && !stunned && !casting && !this.roll) {
+    if ((dx || dy) && !snap.d && !stunned(snap) && !casting && !this.roll) {
       const len = Math.hypot(dx, dy);
       const step = speed * dt;
       const to = moveCircle(this.world.map, this.local, (dx / len) * step, (dy / len) * step, PLAYER_RADIUS);
@@ -831,3 +895,6 @@ export class Game {
 }
 
 const round = (v: number): number => Math.round(v * 1000) / 1000;
+
+/** Whether a hero can do nothing for now. */
+const stunned = (snap: EntitySnap): boolean => (snap.s ?? []).some(([id]) => STATUSES[id]?.stun);

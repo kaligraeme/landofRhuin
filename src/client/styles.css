@@ -1056,6 +1056,7 @@ select {
   margin: 2px 0 6px;
 }
 
+.tooltip .tt-open,
 .tooltip .tt-gleam {
   margin-top: 6px;
   padding-top: 6px;
@@ -1064,6 +1065,16 @@ select {
 
 .tooltip .tt-gleam b {
   color: #fff;
+}
+
+.tooltip .tt-open b,
+.tooltip .tt-again {
+  color: var(--open);
+}
+
+.tooltip .tt-again {
+  font-weight: 600;
+  color: #ffc2d4;
 }
 
 /* ── In-dungeon HUD ───────────────────────────────────────────────────────────────────── */
@@ -1784,6 +1795,76 @@ select {
     transform: scale(1.14);
     filter: brightness(2.2);
   }
+}
+
+/*
+ * A foe within reach is open to this skill (a Duelist's right click): a ring in the turquoise of the
+ * one at its feet, steady. It keeps inside the rim, clear of the Gleam's white frame round the slot,
+ * and under the shade of a cooldown, which uncovers it as the skill comes back.
+ */
+.open-ring {
+  display: none;
+  position: absolute;
+  inset: 1px;
+  border: 3px solid var(--open);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px rgba(3, 20, 22, 0.75),
+    inset 0 0 7px 2px var(--open);
+  pointer-events: none;
+}
+
+.slot.open .open-ring {
+  display: block;
+}
+
+/* Above the line of the Gleam. */
+.slot.gleam .open-ring {
+  bottom: 7px;
+}
+
+/* A skill that can be used a second time: lit, a 2 in its corner, its edge running down with the time left. */
+.again-edge,
+.again-mark {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
+.again-edge {
+  --left: 1;
+  inset: 0;
+  padding: 3px;
+  border-radius: 7px;
+  background: conic-gradient(#ffc2d4 calc(var(--left) * 360deg), rgba(10, 13, 24, 0.8) 0deg);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.again-mark {
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 800;
+  text-align: center;
+  color: #3a0716;
+  background: #ffc2d4;
+  box-shadow: 0 0 0 1.5px rgba(10, 13, 24, 0.9);
+}
+
+.slot.again .again-edge,
+.slot.again .again-mark {
+  display: block;
+}
+
+.slot.again img {
+  filter: brightness(1.25);
 }
 
 .slot.queued {
