@@ -6,9 +6,13 @@ export interface Fx {
    * burst of fire and embers (a form taking shape or collapsing). `gleam`: a white glint on a hero's
    * weapon (their Gleam), r its size. The rest are the Tanks' skills (tankFx.ts): `crater` and `dawn`
    * the landings of Gravebreaker and Dawnbreak, `blaze` a Flash, `reprisal` the slash a parry ends in,
-   * `clash` a spark off its guard, `comet` a Dread Leap, `glide` a Dawnglide.
+   * `clash` a spark off its guard, `comet` a Dread Leap, `glide` a Dawnglide; and the Duelists'
+   * (duelFx.ts): `dust` a Sweeping Strike, `spear` a Piercing Thrust, `vault` a Vault Strike, `gale` a
+   * Galeturn, `lunge` a Blademaster's Lunge, `cross` an Executioner, `tempo` a cut of the combo under
+   * Twin Tempo, `streak` a Flashfire, `inferno` an Inferno Burst, `pop` a foe struck by a burning blade,
+   * `opened` a blow that found its foe open.
    */
-  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'fan' | 'thrust' | 'roll' | 'flame' | 'gleam' | 'crater' | 'dawn' | 'blaze' | 'reprisal' | 'clash' | 'comet' | 'glide';
+  kind: 'proj' | 'slash' | 'burst' | 'heal' | 'buff' | 'dash' | 'rift' | 'impact' | 'shout' | 'spark' | 'arc' | 'fan' | 'thrust' | 'roll' | 'flame' | 'gleam' | 'crater' | 'dawn' | 'blaze' | 'reprisal' | 'clash' | 'comet' | 'glide' | 'dust' | 'spear' | 'vault' | 'gale' | 'lunge' | 'cross' | 'tempo' | 'streak' | 'inferno' | 'pop' | 'opened';
   x: number;
   y: number;
   /** Destination or second point. */
@@ -26,8 +30,14 @@ export interface Fx {
   turn?: 1 | -1;
   /** A blow of a blade on fire (the Flame Warden's, and the claws of the Firebeast): painted as flame. */
   burns?: boolean;
-  /** A reprisal: how hot it burns (0 to 1) for what the parry kept off. A crater: 1 if it drags foes in (GATHER). */
+  /** A reprisal: how hot it burns (0 to 1) for what the parry kept off. A crater: 1 if it drags foes in (GATHER). A cut under Twin Tempo: 1 for a thrust. */
   power?: number;
+  /** Seconds after it begins that the blow itself falls: a vaulter lands, the fire an Inferno Burst drew in goes up. */
+  lead?: number;
+  /** An Inferno Burst: where the foes it strikes stand (from its middle), and which of them were open. */
+  marks?: { x: number; y: number; open: boolean }[];
+  /** How hard it shakes the ground near it, once, as its blow falls. */
+  quake?: number;
   /** Someone else's skill: drawn fainter than your own. */
   faint?: boolean;
   /** The colour of the floor it breaks up ("#rrggbb"). */

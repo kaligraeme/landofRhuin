@@ -22,6 +22,8 @@ export interface ChibiAct {
   d: number;
   s?: string;
   c?: number;
+  /** Seconds until the next swing, when something hurries them (Twin Tempo): the clip is played out by then. */
+  every?: number;
 }
 
 export interface ChibiInput {
@@ -91,18 +93,24 @@ export function actClip(act: Pick<ChibiAct, 'k' | 's' | 'c'>): ChibiClip {
 /**
  * The frame of an act's clip `elapsed` seconds in, or null once it has played out. The wind-up
  * frames are stretched over the server's wind-up `d` (or take WINDUP_FRAME each without one); the
- * rest play over the clip's seconds.
+ * rest play over the clip's seconds. With `every` seconds to the next swing the whole of it is
+ * hurried along if it would not be over by then.
  */
-export function actFrame(t: ClipTiming, elapsed: number, d: number): number | null {
+export function actFrame(t: ClipTiming, elapsed: number, d: number, every?: number): number | null {
   const wind = Math.min(Math.max(0, t.windup), t.frames);
   const windTime = d > 0 ? d : wind * WINDUP_FRAME;
-  const at = Math.max(0, elapsed);
+  const at = Math.max(0, elapsed) * hurry(windTime + t.seconds, every);
   if (at < windTime) return wind > 0 ? Math.min(wind - 1, Math.floor((at / windTime) * wind)) : 0;
   const rest = t.frames - wind;
   const r = (at - windTime) / t.seconds;
   if (rest <= 0 || r >= 1) return null;
   return wind + Math.min(rest - 1, Math.floor(r * rest));
 }
+
+/** The share of the time to the next swing a hurried clip takes: its last frame shows before the next begins. */
+const IN_TIME = 0.96;
+/** How many times as fast a clip `secs` long is played to be over before a swing `every` seconds after it: never slower than it was drawn. */
+export const hurry = (secs: number, every?: number): number => (every ? Math.max(1, secs / (every * IN_TIME)) : 1);
 
 /** Which clip and frame a chibi hero shows now. */
 export function chibiClip(input: ChibiInput): ChibiPick {
@@ -112,7 +120,7 @@ export function chibiClip(input: ChibiInput): ChibiPick {
     const named = actClip(input.act);
     // A hit past the end of a hero's own combo (none has one today) shows the first.
     const clip = T[named] ? named : 'atk1';
-    const frame = actFrame(T[clip] ?? T.atk1, now - input.act.at, input.act.d);
+    const frame = actFrame(T[clip] ?? T.atk1, now - input.act.at, input.act.d, input.act.every);
     if (frame !== null) return { clip, frame };
   }
   if (input.rolling || input.moving) return { clip: 'move', frame: stride(T.move, input.phase) };

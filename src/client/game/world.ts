@@ -1,13 +1,13 @@
 /** The client's copy of the dungeon: map, entities (interpolated between snapshots), telegraphs. */
 import { SNAPSHOT_EVERY, TICK_DT } from '../../shared/constants.js';
-import { SKILLS } from '../../shared/content/classes.js';
+import { SKILLS, WEAPONS } from '../../shared/content/classes.js';
 import { THEMES, type ThemeDef } from '../../shared/content/monsters.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { lerp, lerpAngle } from '../../shared/geometry.js';
 import { decodeTiles, T_FLOOR, T_GATE, type TileMap } from '../../shared/map.js';
 import type { DutyState, EntitySnap, EntitySpawn, GateInfo, InstanceStart, MeSnap, ProjectileSnap, TelegraphSnap } from '../../shared/protocol.js';
 import type { FormSeen } from './chibiState.js';
-import { flightOver, throwHeight, type Flight } from './flight.js';
+import { felled, flightOver, throwHeight, VAULT_HIGH, VAULT_SECS, vaulted, type Flight } from './flight.js';
 
 /** How far behind the newest snapshot other entities are drawn, for smooth motion. */
 export const INTERP_DELAY = 0.12;
@@ -40,6 +40,8 @@ export interface Act {
   c?: number;
   /** It goes off with its Gleam. */
   g?: 1;
+  /** A swing hurried by a status (Twin Tempo): seconds until the next. */
+  every?: number;
 }
 
 /** A parry being held, as the client has seen it. */
@@ -50,6 +52,10 @@ export interface Guard {
   /** All it has kept off so far. */
   kept: number;
 }
+
+/** Seconds a helpless foe that is dragged along the ground takes to slide to where it was dragged, and how far (tiles) it must go between two snapshots for that: further than any is pushed about by a crowd. */
+export const SLIDE_SECS = 0.34;
+const SLIDES = 0.5;
 
 /** Seconds another hero faces the way a dash or a leap takes them: until they are there, and see where they point again. */
 const CARRIED = 0.45;
@@ -101,7 +107,9 @@ export class World {
    * missed: when it began and when it ended (client seconds).
    */
   forms = new Map<number, FormSeen>();
-  /** Who is off the ground, drawn: foes thrown into the air, heroes leaping (see flight.ts). */
+  /** Foes a gale (or anything else) drags along: how far from where they now are they were seen, and since when they slide there (client seconds). */
+  private slides = new Map<number, { dx: number; dy: number; at: number }>();
+  /** Who is off the ground, or off their feet, drawn: foes thrown into the air or laid on their backs, heroes leaping (see flight.ts). */
   flights = new Map<number, Flight>();
   /** Heroes holding a parry. */
   guards = new Map<number, Guard>();
@@ -206,7 +214,12 @@ export class World {
         if (SKILLS[id]?.commit) this.actBegan(e.id, { at: start - (this.offset ?? 0), k: 'sk', d: end - start, s: id });
       }
       // Thrown into the air (Gravebreaker): it comes down as the status runs out.
-      for (const [id, left] of s.s ?? []) if (STATUSES[id]?.airborne) this.thrown(e, left);
+      // Swept off its feet (Sweeping Strike): it lies there until then.
+      for (const [id, left] of s.s ?? []) {
+        if (STATUSES[id]?.airborne) this.thrown(e, left);
+        else if (STATUSES[id]?.prone) this.laid(e, left);
+      }
+      this.dragged(e, s);
       e.snap = s;
       e.samples.push({ t: time, x: s.x, y: s.y, f: s.f });
       if (e.samples.length > 12) e.samples.shift();
@@ -224,9 +237,52 @@ export class World {
     this.flights.set(e.id, { kind: 'thrown', at, secs: now + left - at, high: throwHeight(e.spawn.radius) });
   }
 
+  /** A foe is on its back for this much longer: it goes down with the blow that fells it, and lies on if it is felled again. */
+  private laid(e: ClientEntity, left: number, now = performance.now() / 1000): void {
+    const f = this.flights.get(e.id);
+    // One in the air comes down first.
+    if (left < 0.15 || (f?.kind === 'thrown' && now < f.at + f.secs)) return;
+    if (f?.kind === 'felled' && now < f.at + f.secs) {
+      const longer = felled(f.at, now + left).secs;
+      if (longer > f.secs + 0.15) f.secs = longer;
+      return;
+    }
+    this.flights.set(e.id, felled(Math.max(now, Math.min(this.held.get(e.id)?.until ?? 0, now + 0.3)), now + left));
+  }
+
+  /** A helpless foe that is suddenly elsewhere was dragged there: it is seen to slide, once the blow that drags it is. */
+  private dragged(e: ClientEntity, s: EntitySnap): void {
+    const was = e.samples[e.samples.length - 1];
+    if (!was || e.spawn.team !== 'enemy' || Math.hypot(s.x - was.x, s.y - was.y) < SLIDES || !(s.s ?? []).some(([id]) => STATUSES[id]?.stun)) return;
+    const now = performance.now() / 1000;
+    this.slides.set(e.id, { dx: e.x - s.x, dy: e.y - s.y, at: Math.max(now, Math.min(this.held.get(e.id)?.until ?? 0, now + 0.3)) });
+  }
+
+  /** A hero vaults from here to wherever the server has put them. */
+  vaults(id: number, from: { x: number; y: number }, now = performance.now() / 1000): void {
+    this.flights.set(id, { kind: 'vault', at: now, secs: VAULT_SECS, high: VAULT_HIGH, from: { x: from.x, y: from.y } });
+  }
+
+  /** Where a hero vaulting to `to` is seen, or null if they are not. */
+  vaulting(id: number, to: { x: number; y: number }, now = performance.now() / 1000): { x: number; y: number } | null {
+    const f = this.flights.get(id);
+    if (f?.kind !== 'vault' || !f.from || now >= f.at + f.secs) return null;
+    const k = vaulted((now - f.at) / f.secs);
+    return { x: lerp(f.from.x, to.x, k), y: lerp(f.from.y, to.y, k) };
+  }
+
+  /** Seconds between a hero's swings while a status hurries them, if one does. (A form's blows keep their own time.) */
+  private hurried(id: number): number | undefined {
+    const e = this.ents.get(id);
+    const interval = WEAPONS[e?.spawn.weapon ?? '']?.basic.interval;
+    const haste = (e?.snap.s ?? []).reduce((sum, [s]) => sum + (STATUSES[s]?.haste ?? 0), 0);
+    return interval && haste > 0 && !this.formOf(id) ? interval * Math.max(0.5, 1 - haste) : undefined;
+  }
+
   /** An attack or skill begins: one wound up in the air takes its user there, and a parry raises their guard. */
   actBegan(id: number, act: Act): void {
-    this.acts.set(id, act);
+    const every = act.k === 'atk' ? this.hurried(id) : undefined;
+    this.acts.set(id, every ? { ...act, every } : act);
     this.guards.delete(id);
     this.travels.delete(id);
     const skill = SKILLS[act.s ?? ''];
@@ -268,11 +324,13 @@ export class World {
   interpolate(dt: number): void {
     const rt = this.serverNow() - INTERP_DELAY;
     const wall = performance.now() / 1000;
-    for (const [id, f] of this.flights) if (flightOver(f, wall)) this.flights.delete(id);
+    // (One that dies on its back does not get up again.)
+    for (const [id, f] of this.flights) if (flightOver(f, wall) && !(f.kind === 'felled' && this.ents.get(id)?.diedAt)) this.flights.delete(id);
     for (const [id, t] of this.travels) if (id !== this.meId && wall - t.at > CARRIED) this.travels.delete(id);
     for (const e of this.ents.values()) {
       if (e.removed && e.diedAt !== null && wall - e.diedAt > 1.5) {
         this.ents.delete(e.id);
+        this.flights.delete(e.id);
         continue;
       }
       const s = e.samples;
@@ -298,6 +356,23 @@ export class World {
       e.x = lerp(e.x, tx, ease);
       e.y = lerp(e.y, ty, ease);
       e.f = this.travels.get(e.id)?.d ?? lerpAngle(a.f, b.f, k);
+      const last = s[s.length - 1] as (typeof s)[number];
+      const slide = this.slides.get(e.id);
+      if (slide) {
+        const gone = (wall - slide.at) / SLIDE_SECS;
+        if (gone >= 1) this.slides.delete(e.id);
+        else {
+          // It starts with a jerk and comes to rest.
+          const left = (1 - Math.max(0, gone)) ** 2.2;
+          e.x = last.x + slide.dx * left;
+          e.y = last.y + slide.dy * left;
+        }
+      }
+      const vault = this.vaulting(e.id, last, wall);
+      if (vault) {
+        e.x = vault.x;
+        e.y = vault.y;
+      }
       const hp = this.hpShown(e, performance.now() / 1000);
       e.ghostHp = hp >= e.ghostHp ? hp : Math.max(hp, e.ghostHp - e.snap.mh * dt * 0.5);
     }

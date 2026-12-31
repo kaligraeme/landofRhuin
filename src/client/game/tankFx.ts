@@ -122,10 +122,11 @@ export const blazeWash = (age: number): number => (age < 0 ? 0 : BLAZE_WASH * cl
 
 // ── Tools ────────────────────────────────────────────────────────────────────────────────────
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 /** The same scatter every frame: a number from 0 to 1 for the nth thing about the ith bit of an effect. */
-const roll = (seed: number, i: number, n: number): number => Math.abs(Math.sin(seed + i * 12.9898 + n * 78.233) * 43758.5453) % 1;
-const out = (k: number, p: number): number => 1 - (1 - clamp(k, 0, 1)) ** p;
+export const roll = (seed: number, i: number, n: number): number => Math.abs(Math.sin(seed + i * 12.9898 + n * 78.233) * 43758.5453) % 1;
+/** From 0 to 1 as `k` goes, fast at first and slower as it gets there (the more so the higher `p`). */
+export const out = (k: number, p: number): number => 1 - (1 - clamp(k, 0, 1)) ** p;
 
 /** A soft round glow of one colour ("r, g, b"), painted once and stamped wherever it is wanted. */
 const glows = new Map<string, HTMLCanvasElement>();
@@ -145,7 +146,7 @@ function glow(rgb: string): HTMLCanvasElement {
   }
   return c;
 }
-function stamp(g: G, rgb: string, x: number, y: number, rx: number, ry: number, alpha: number): void {
+export function stamp(g: G, rgb: string, x: number, y: number, rx: number, ry: number, alpha: number): void {
   if (alpha <= 0.003) return;
   const was = g.globalAlpha;
   g.globalAlpha = was * alpha;
@@ -185,7 +186,7 @@ function shaft(g: G, rgb: string, x: number, y: number, w: number, tall: number,
 }
 
 /** A four-pointed star. */
-function star(g: G, x: number, y: number, size: number, turn = 0, waist = 0.16): void {
+export function star(g: G, x: number, y: number, size: number, turn = 0, waist = 0.16): void {
   g.beginPath();
   for (let i = 0; i < 8; i++) {
     const a = turn + (i / 8) * TAU;
@@ -197,7 +198,7 @@ function star(g: G, x: number, y: number, size: number, turn = 0, waist = 0.16):
 }
 
 /** A wave of force rolling out to `R`: a thin bright edge, ragged, with tongues of light streaming back from it `depth` deep, the gaps between them `notch` of that. */
-function shockFront(g: G, R: number, depth: number, width: number, seed: number, edge: string, body: string, alpha = 0.8, notch = 0.22): void {
+export function shockFront(g: G, R: number, depth: number, width: number, seed: number, edge: string, body: string, alpha = 0.8, notch = 0.22): void {
   if (R <= 0.05) return;
   const n = 84;
   const far = Math.max(0, R - depth * 1.3);
@@ -224,7 +225,7 @@ function shockFront(g: G, R: number, depth: number, width: number, seed: number,
 }
 
 /** A colour ("#rrggbb") lighter (k above 0) or darker. */
-function tone(hex: string, k: number): string {
+export function tone(hex: string, k: number): string {
   const v = parseInt(hex.slice(1), 16);
   const f = (c: number): number => Math.round(clamp(k >= 0 ? c + (255 - c) * k : c * (1 + k), 0, 255));
   return `rgb(${f((v >> 16) & 255)}, ${f((v >> 8) & 255)}, ${f(v & 255)})`;
@@ -885,7 +886,7 @@ export const DREAD_LEAP_HIGH = 1.7;
 
 /** How far along a dash or a leap the hero is drawn `age` seconds in: the game eases the jump on screen (Game.offset). */
 const EASE = 14;
-const eased = (age: number): number => 1 - Math.exp(-EASE * age);
+export const eased = (age: number): number => 1 - Math.exp(-EASE * age);
 /** Tiles a Dawnglide goes at its longest. */
 const GLIDE_REACH = 8;
 
@@ -1093,7 +1094,7 @@ export function drawDust(g: G, x: number, y: number, size: number, age: number, 
 // ── Auras ────────────────────────────────────────────────────────────────────────────────────
 
 /** One tongue of flame standing at (x, y), bent by the draught. */
-function tongue(g: G, x: number, y: number, wide: number, tall: number, sway: number): void {
+export function tongue(g: G, x: number, y: number, wide: number, tall: number, sway: number): void {
   g.beginPath();
   g.moveTo(x - wide, y);
   g.bezierCurveTo(x - wide * 1.25, y - tall * 0.35, x - wide * 0.2 + sway * 0.4, y - tall * 0.55, x + sway, y - tall);

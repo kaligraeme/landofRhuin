@@ -1,20 +1,24 @@
 /**
- * How a body off the ground is drawn: foes a Gravebreaker throws into the air, and heroes who leap.
- * Only the picture leaves the ground. Where an entity is, what can hit it and where its shadow lies
+ * How a body off its feet is drawn: foes a Gravebreaker throws into the air, foes a Sweeping Strike
+ * lays on the ground, and heroes who leap. Only the picture leaves the ground. Where an entity is, what can hit it and where its shadow lies
  * stay as the server says. Pure functions of time, so they can be tested without a browser.
  */
 export interface Flight {
   /**
    * `thrown`: hurled up helpless, tumbling, with a bounce as it lands. `aloft`: a wind-up in the air
    * (SkillDef.aloft), up fast, a hang, then a plunge that lands exactly as the wind-up ends. `leap`:
-   * one long bound that comes down hard.
+   * one long bound that comes down hard. `vault`: over the heads of a crowd and down again, carried
+   * across from where it began (`from`). `felled`: legs swept from under it, it tips over, lies flat
+   * and gets up again, never off the ground.
    */
-  kind: 'thrown' | 'aloft' | 'leap';
-  /** When it left the ground (client seconds), and for how long. */
+  kind: 'thrown' | 'aloft' | 'leap' | 'vault' | 'felled';
+  /** When it left the ground, or its feet (client seconds), and for how long. */
   at: number;
   secs: number;
   /** Tiles off the ground at the top. */
   high: number;
+  /** A vault: where it set out. */
+  from?: { x: number; y: number };
 }
 
 /** How to draw the body: tiles off the ground, radians it leans, and its height against its usual. */
@@ -35,6 +39,30 @@ const BOUNCE = 0.09;
 /** The shares of a wind-up aloft spent going up, and up and hanging there. */
 const RISE = 0.4;
 const HANG = 0.7;
+
+/** Seconds a felled body takes to go down, and to be back on its feet. */
+const TOPPLE = 0.2;
+const GET_UP = 0.26;
+/** Of the time it takes to get up, how much is after it can act again: it is seen a moment late as it is. */
+const LATE_UP = 0.14;
+/** How far over a felled body lies (radians): flat on its back. */
+export const FLAT = 1.5;
+
+/** Seconds a Vault Strike is in the air on screen, about as long as nothing can touch its user, and how high it goes: over the heads of a crowd. */
+export const VAULT_SECS = 0.4;
+export const VAULT_HIGH = 2.3;
+
+/** A foe laid on the ground at `at`, helpless until `until`. */
+export const felled = (at: number, until: number): Flight => ({ kind: 'felled', at, secs: Math.max(TOPPLE + GET_UP, until + LATE_UP - at), high: 0 });
+
+/**
+ * How high the middle of a body is while it leans `tilt` with its foot or its flank on the ground:
+ * `mid` standing, `half` (half as thick as it is) lying.
+ */
+export const middle = (tilt: number, mid: number, half: number): number => mid * Math.abs(Math.cos(tilt)) + half * Math.abs(Math.sin(tilt));
+
+/** The share of a vault's way across done `k` (0 to 1) of the way through it: off with a spring, and slower into the landing. */
+export const vaulted = (k: number): number => 1 - (1 - Math.min(1, Math.max(0, k))) ** 1.35;
 
 /** Writes how the body looks at `now` into `out` (standing on the ground before and after). */
 export function flightPose(f: Flight, now: number, out: FlightPose): FlightPose {
@@ -75,12 +103,30 @@ export function flightPose(f: Flight, now: number, out: FlightPose): FlightPose 
       out.z = f.high * 4 * u * (1 - u);
       break;
     }
+    case 'vault': {
+      out.z = f.high * (4 * k * (1 - k)) ** 0.85;
+      // Drawn out as they spring, gathered as they land.
+      out.stretch = 1 + 0.12 * Math.max(0, 1 - k * 5) - 0.12 * Math.max(0, (k - 0.92) / 0.08);
+      break;
+    }
+    case 'felled': {
+      const down = (now - f.at) / TOPPLE;
+      const up = (f.at + f.secs - now) / GET_UP;
+      // Slow to go, hard to land, with one short rock as it does.
+      if (down < 1) out.tilt = FLAT * down ** 2.2;
+      else if (up < 1) out.tilt = FLAT * up * up * (3 - 2 * up);
+      else out.tilt = FLAT - 0.16 * Math.sin(Math.PI * Math.min(1, (down - 1) / 0.7));
+      break;
+    }
   }
   return out;
 }
 
-/** Seconds since a thrown body first struck the ground, or -1 before that. */
-export const sinceTouchdown = (f: Flight, now: number): number => (f.kind === 'thrown' && now - f.at >= f.secs * TOUCHDOWN ? now - f.at - f.secs * TOUCHDOWN : -1);
+/** When (seconds into it) a body thrown or felled strikes the ground, or never for one that lands on its feet. */
+const strikes = (f: Flight): number => (f.kind === 'thrown' ? f.secs * TOUCHDOWN : f.kind === 'felled' ? TOPPLE : Infinity);
+
+/** Seconds since a body thrown or felled first struck the ground, or -1 before that. */
+export const sinceTouchdown = (f: Flight, now: number): number => (now - f.at >= strikes(f) ? now - f.at - strikes(f) : -1);
 
 /** Whether there is nothing left of the flight to draw, its dust included. */
 export const flightOver = (f: Flight, now: number): boolean => now - f.at > f.secs + LANDING_DUST;

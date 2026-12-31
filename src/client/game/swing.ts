@@ -7,7 +7,7 @@
 import { faceCamera } from '../art/heroes/chibi/fx.js';
 import type { ChibiClip, ChibiHero, ChibiView } from '../art/heroes/chibi/index.js';
 import { camera, clamp, lerp, rad, weaponAxes, type ChibiPose, type V3 } from '../art/heroes/chibi/rig.js';
-import { WINDUP_FRAME } from './chibiState.js';
+import { hurry, WINDUP_FRAME } from './chibiState.js';
 
 /** Turning this far (degrees) in the frames that strike makes it a spin. */
 const SPIN = 180;
@@ -85,15 +85,16 @@ function thrustFrame(hero: ChibiHero, clip: ChibiClip): number {
  * Seconds from the word that a blow goes off to the moment it is painted: at once out of a wind-up
  * the server has timed (`windup`, seconds), else once the clip's own has shown. A sweep ('arc')
  * waits for the blade to come round, where a clip strikes with something else before it, and a
- * 'thrust' for one that is brought down to come down.
+ * 'thrust' for one that is brought down to come down. A swing hurried along (`every` seconds to the
+ * next, see actFrame) falls so much sooner.
  */
-export function blowDelay(hero: ChibiHero, clip: ChibiClip, windup: number, blow?: 'arc' | 'thrust'): number {
+export function blowDelay(hero: ChibiHero, clip: ChibiClip, windup: number, blow?: 'arc' | 'thrust', every?: number): number {
   const t = hero.timing[clip];
   if (!t) return 0;
   const cocked = windup > 0 ? 0 : t.windup * WINDUP_FRAME;
   const falls = blow === 'arc' ? swingFrame(hero, clip) : blow === 'thrust' ? thrustFrame(hero, clip) : t.windup;
   const later = ((falls - t.windup) * t.seconds) / Math.max(1, t.frames - t.windup);
-  return Math.max(0, cocked + later - AHEAD);
+  return Math.max(0, (cocked + later) / hurry((windup > 0 ? windup : t.windup * WINDUP_FRAME) + t.seconds, every) - AHEAD);
 }
 
 const known = new WeakMap<ChibiHero, Map<string, 1 | -1>>();

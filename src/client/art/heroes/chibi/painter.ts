@@ -20,9 +20,26 @@ import { paintFx } from './fx.js';
 import { hairItems, paintHead } from './head.js';
 import { blaze, mainHeld } from './held.js';
 import { dim, Part } from './raster.js';
-import { add3, at3, camera, type ChibiPose, type ChibiView, type Limb, lerp3, norm3, rotate, SIDE_LOOK, solveRig, sub3, type V3 } from './rig.js';
+import { add3, at3, camera, type ChibiPose, type ChibiView, len3, type Limb, lerp3, norm3, rotate, SIDE_LOOK, solveRig, sub3, type V3 } from './rig.js';
 
 const FAR = -0.16;
+
+/** Where something a hero holds runs in a painted frame, from its butt (or pommel) to its tip, in frame pixels. */
+export interface HeldLine {
+  butt: Vec;
+  tip: Vec;
+}
+
+/** Anything shorter than this (pixels) is a fist, not a weapon. */
+const WEAPON_LEAST = 8;
+/** The lines of what is held in each frame painted, for as long as the frame itself is kept. */
+const lines = new WeakMap<Raster, readonly HeldLine[]>();
+/**
+ * Where what a hero holds runs in a frame `paint` gave: their weapon, then what is in the off hand.
+ * None of it for a weapon they have let go of, a shield on the forearm or bare fists. The game lays
+ * light and fire along these (renderer.ts), so they come from the very rig the frame was painted from.
+ */
+export const heldLines = (frame: Raster): readonly HeldLine[] => lines.get(frame) ?? [];
 
 /** Paints one frame of a chibi hero in a pose, seen from a view. */
 export function paintChibi(d: ChibiDesign, pose: ChibiPose, view: ChibiView, box: FrameBox): Raster {
@@ -169,7 +186,9 @@ export function paintChibi(d: ChibiDesign, pose: ChibiPose, view: ChibiView, box
   c.outline(INK);
   closePinholes(c);
   paintFx(ctx, d, pose.fx ?? {}, torsoTrue + up - 3);
-  return c.flatten();
+  const frame = c.flatten();
+  lines.set(frame, held.filter((h) => len3(sub3(h.b, h.a)) >= WEAPON_LEAST).map((h) => ({ butt: proj(h.a), tip: proj(h.b) })));
+  return frame;
 }
 
 /** A held item as a line from `a` to `b` (hero space), and the depth it is sorted at. */
