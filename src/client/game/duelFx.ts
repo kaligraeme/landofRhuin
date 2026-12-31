@@ -73,7 +73,7 @@ const BLOWS: Partial<Record<DuelLook, 'arc' | 'thrust'>> = { dust: 'arc', gale: 
  * Seconds from the word that a blow of one of these skills hit until it is seen to, as blowSeen has it
  * for the Tanks': a Vault Strike hits as its user lands (`sinceAct` seconds after it began), a dash as
  * they go by, `far` tiles from where they set out, and the rest as their effect goes off, with the
- * painted blow (`strike`, as for duelFx).
+ * painted blow (`strike`, as for duelFx): a Sweeping Strike as its wave is half way round.
  */
 export function duelSeen(skill: string, sinceAct: number, strike: Strike, far: number): number {
   const look = Object.hasOwn(LOOKS, skill) ? LOOKS[skill]?.look : undefined;
@@ -81,7 +81,7 @@ export function duelSeen(skill: string, sinceAct: number, strike: Strike, far: n
   const d = SKILLS[skill]?.delivery;
   if (d?.kind === 'dash') return look ? passing(far / d.distance) : 0;
   if (look === 'inferno') return Math.max(INDRAWN, strike());
-  return look ? strike(BLOWS[look]) : 0;
+  return look ? strike(BLOWS[look]) + (look === 'dust' ? sweptAt(0.5) : 0) : 0;
 }
 /** Seconds until a dash is seen to come this share of its way: the inverse of `eased`. */
 function passing(share: number): number {

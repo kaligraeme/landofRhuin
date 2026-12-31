@@ -197,7 +197,7 @@ export interface Room {
   down: number;
   up: number;
 }
-/** What the thrusts have but for Piercing Thrust, whose light has less of the screen to itself (P_ROOM in moves-skills.ts). */
+/** What the thrusts have but for Piercing Thrust, which has its own (P_ROOM in moves-skills.ts). */
 const ROOM: Room = { down: 84, up: 201 };
 
 /**

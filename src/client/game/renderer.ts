@@ -376,9 +376,15 @@ export class Renderer {
     g.clip(this.floorPath);
     for (const t of world.telegraphs) if (t.style === 'aoe') this.drawTelegraph(view, t, serverNow, now);
     g.restore();
-    for (const t of world.telegraphs) if (t.style !== 'aoe') this.drawTelegraph(view, t, serverNow, now);
+    for (const t of world.telegraphs) if (t.style === 'ally') this.drawTelegraph(view, t, serverNow, now);
     this.drawParticles(world, dt, x0, y0, x1, y1);
     this.drawGround(view, now, serverNow);
+    // Whatever a hero's blow leaves on the floor, where the foes are about to strike shows on top of it.
+    g.save();
+    g.clip(this.floorPath);
+    for (const t of world.telegraphs) if (t.style === 'aoe') this.drawTelegraphEdge(view, t, now);
+    g.restore();
+    for (const t of world.telegraphs) if (t.style !== 'aoe' && t.style !== 'ally') this.drawTelegraph(view, t, serverNow, now);
     this.drawEntities(view, now, serverNow);
     this.drawProjectiles(view, serverNow, now);
     this.drawFx(view, now);
@@ -837,14 +843,40 @@ export class Renderer {
     return p;
   }
 
+  /** The ground a telegraph marks now: some go with whoever they are on. */
+  private markedGround(view: View, t: TelegraphSnap): Shape {
+    const { shape } = t;
+    const pos = t.follow != null ? this.entityPos(view, t.follow) : null;
+    return pos && (shape.kind === 'circle' || shape.kind === 'donut') ? { ...shape, x: pos.x, y: pos.y } : shape;
+  }
+
+  /** The edge of ground a foe is about to strike, which stays in sight whatever else is on that ground. */
+  private drawTelegraphEdge(view: View, t: TelegraphSnap, now: number): void {
+    const g = this.g;
+    const full = this.shapePath(this.markedGround(view, t));
+    const lw = 2.2 / this.zoom;
+    // Dark under it: hardly to be seen on stone, but on burning ground the line would else be lost.
+    g.strokeStyle = 'rgba(38, 10, 4, 0.5)';
+    g.lineWidth = lw * (t.m ? 2 : 4);
+    g.stroke(full);
+    if (t.m) {
+      g.strokeStyle = 'rgba(255, 130, 80, 0.55)';
+      g.lineWidth = lw * 0.8;
+      g.stroke(full);
+      return;
+    }
+    g.strokeStyle = 'rgba(255, 140, 60, 0.35)';
+    g.lineWidth = lw * 3;
+    g.stroke(full);
+    g.strokeStyle = `rgba(255, 200, 140, ${0.75 + Math.sin(now * 10) * 0.15})`;
+    g.lineWidth = lw;
+    g.stroke(full);
+  }
+
   private drawTelegraph(view: View, t: TelegraphSnap, serverNow: number, now: number): void {
     const g = this.g;
     const p = clamp((serverNow - t.start) / Math.max(0.01, t.end - t.start), 0, 1);
-    let shape = t.shape;
-    if (t.follow != null) {
-      const pos = this.entityPos(view, t.follow);
-      if (pos && (shape.kind === 'circle' || shape.kind === 'donut')) shape = { ...shape, x: pos.x, y: pos.y };
-    }
+    const shape = this.markedGround(view, t);
     const lw = 2.2 / this.zoom;
     switch (t.style) {
       case 'ally':
@@ -852,26 +884,17 @@ export class Renderer {
         this.drawFriendly(shape, p, 1);
         break;
       case 'aoe': {
-        const full = this.shapePath(shape);
+        // Its edge comes over what heroes leave on the ground (drawTelegraphEdge).
         if (t.m) {
           // A routine monster swing: a quick, faint warning.
           g.fillStyle = `rgba(255, 80, 40, ${0.1 + p * 0.18})`;
           g.fill(this.shapePath(shape, p), 'evenodd');
-          g.strokeStyle = 'rgba(255, 130, 80, 0.55)';
-          g.lineWidth = lw * 0.8;
-          g.stroke(full);
           break;
         }
         g.fillStyle = 'rgba(255, 110, 30, 0.2)';
-        g.fill(full, 'evenodd');
+        g.fill(this.shapePath(shape), 'evenodd');
         g.fillStyle = `rgba(255, 150, 60, ${0.18 + p * 0.12})`;
         g.fill(this.shapePath(shape, p), 'evenodd');
-        g.strokeStyle = 'rgba(255, 140, 60, 0.35)';
-        g.lineWidth = lw * 3;
-        g.stroke(full);
-        g.strokeStyle = `rgba(255, 200, 140, ${0.75 + Math.sin(now * 10) * 0.15})`;
-        g.lineWidth = lw;
-        g.stroke(full);
         break;
       }
       case 'stack': {

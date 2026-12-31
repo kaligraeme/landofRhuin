@@ -67,7 +67,9 @@ describe('a blow and the picture of it', () => {
 
   it('waits for the slash of a sweep, the thrust of a lance, and the fire to be drawn in', () => {
     const strike = (blow?: 'arc' | 'thrust'): number => (blow === 'arc' ? 0.11 : blow === 'thrust' ? 0.22 : 0.05);
-    expect(duelSeen('sweepingStrike', 0, strike, 2)).toBe(0.11);
+    // Halfway round its sweep: nobody is hurt before there is a wave to see.
+    expect(duelSeen('sweepingStrike', 0, strike, 2)).toBeGreaterThan(0.11 + 0.05);
+    expect(duelSeen('sweepingStrike', 0, strike, 2)).toBeLessThan(0.11 + 0.1);
     expect(duelSeen('galeturn', 0, strike, 2)).toBe(0.11);
     expect(duelSeen('piercingThrust', 0, strike, 2)).toBe(0.22);
     expect(duelSeen('executioner', 0, strike, 2)).toBe(0.22);
