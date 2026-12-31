@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_RADIUS } from '../src/shared/constants.js';
 import { HEROES, SKILLS, WEAPONS, weaponFor, type HeroId } from '../src/shared/content/classes.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
-import { createMap, encodeTiles, T_FLOOR } from '../src/shared/map.js';
+import { createMap, encodeTiles, T_FLOOR, T_WALL } from '../src/shared/map.js';
 import type { EntitySnap, EntitySpawn, GameEvent, InstanceStart } from '../src/shared/protocol.js';
 import { heroArtId } from '../src/client/art/heroArt.js';
 import { CHIBI_HEROES, CHIBI_VIEWS } from '../src/client/art/heroes/chibi/index.js';
@@ -523,6 +523,33 @@ describe('what the client keeps of them', () => {
     expect(thrust(9.5).ev.r).toBeCloseTo(own, 5);
     // A sweep keeps its size, and is cut off at the walls instead.
     expect(thrust(9.5, 'arc')).toMatchObject({ walled: true, ev: { r: own + 5 } });
+  });
+
+  it('a Piercing Thrust ends at the wall it meets, long or not, for it strikes only what is in sight', () => {
+    const { snap, world } = stage();
+    const map = createMap(40, 9);
+    // A long room, a wall right across it at 12, and another room past it.
+    for (let y = 1; y < 8; y++) for (let x = 1; x < 39; x++) if (x < 12 || x > 13) map.tiles[y * map.w + x] = T_FLOOR;
+    Object.assign(world, { map });
+    const own = reach('piercingThrust');
+    const { width } = SKILLS.piercingThrust!.delivery as { width: number };
+    const thrust = (x: number, y = 4.5) => reached({ e: 'fx', k: 'thrust', s: 1, x, y, d: 0, r: own, a: width }, world).ev.r;
+    world.applySnapshot(1, [snap(1), snap(3)], []);
+    world.actBegan(1, act('piercingThrust', 100));
+    expect(thrust(2.5)).toBe(own);
+    expect(thrust(9.5)).toBeCloseTo(2.5, 0);
+    // Right up against it there is still something to see.
+    expect(thrust(11.6)).toBe(1);
+    // A pillar in the middle of its lane stops all of it; one it only brushes does not, for the foes beside that are struck.
+    for (const y of [3, 4, 5]) map.tiles[y * map.w + 5] = T_WALL;
+    expect(thrust(2.5)).toBeCloseTo(2.5, 0);
+    map.tiles[3 * map.w + 5] = T_FLOOR;
+    expect(thrust(2.5, 4.1)).toBe(own);
+    // The longer one is stopped too. A blow that does go through walls is left alone.
+    world.applySnapshot(1.1, [snap(1, [['wyrmsReach', 5, 1]]), snap(3)], []);
+    expect(reached({ e: 'fx', k: 'thrust', s: 1, x: 9.5, y: 4.5, d: 0, r: own + 5, a: width }, world).ev.r).toBeCloseTo(2.5, 0);
+    world.actBegan(3, act('executioner', 100 - SKILLS.executioner!.windup));
+    expect(reached({ e: 'fx', k: 'thrust', s: 3, x: 10.5, y: 4.5, d: 0, r: 5, a: 3 }, world).ev.r).toBe(5);
   });
 
   it('a foe thrown into the air is where it is thrown at once: it does not slide', () => {

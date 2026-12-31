@@ -88,7 +88,7 @@ describe('the Flame Warden’s kit', () => {
     expect((special!.delivery as Extract<Delivery, { kind: 'ground' }>).range).toBeLessThanOrEqual(3);
     expect(q).toMatchObject({ name: 'Blazing Crescent', slot: 'q', delivery: { kind: 'projectile', pierce: true, look: 'flame' } });
     expect(e).toMatchObject({ name: 'Flashfire', slot: 'e', delivery: { kind: 'dash', distance: 7 } });
-    // The line and the dash set foes on fire, and the fresh fire is his own opening.
+    // The line and the dash set foes on fire, and the fresh fire is the Flame Warden's own opening.
     for (const lights of [q, e]) {
       expect(lights!.effects).toContainEqual({ kind: 'status', status: 'burning', duration: 6, to: 'hit', potency: 60 });
       expect(lights!.effects).toContainEqual({ kind: 'status', status: 'ablaze', duration: 2, to: 'hit' });
