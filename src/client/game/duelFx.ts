@@ -283,15 +283,18 @@ function drawOpened(g: G, f: Fx, age: number): void {
 
 // ── Fire ─────────────────────────────────────────────────────────────────────────────────────
 
+/** Chance, thrown once: a table to look noise up in, for a sheet of fire asks for it a million times. */
+const CHANCE = Float32Array.from({ length: 1024 }, (_, i) => roll(3, i, 100));
 /** Smooth noise (0 to 1) over the plane, that comes round again every `tall` up it. */
 function noise(x: number, y: number, tall: number, seed: number): number {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
-  const ease = (t: number): number => t * t * (3 - 2 * t);
-  const u = ease(x - xi);
-  const v = ease(y - yi);
-  const at = (i: number, j: number): number => roll(seed, xi + i, 100 + ((((yi + j) % tall) + tall) % tall));
-  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+  const u = (x - xi) ** 2 * (3 - 2 * (x - xi));
+  const v = (y - yi) ** 2 * (3 - 2 * (y - yi));
+  const low = (((yi % tall) + tall) % tall) * 131 + Math.floor(seed * 37);
+  const high = ((((yi + 1) % tall) + tall) % tall) * 131 + Math.floor(seed * 37);
+  const at = (i: number): number => CHANCE[i & 1023] as number;
+  return (at(xi * 57 + low) * (1 - u) + at(xi * 57 + 57 + low) * u) * (1 - v) + (at(xi * 57 + high) * (1 - u) + at(xi * 57 + 57 + high) * u) * v;
 }
 /** The colours fire goes through as it gets hotter: how hot, red, green, blue, and how thick. */
 const HEATS = [
