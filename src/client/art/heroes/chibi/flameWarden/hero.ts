@@ -15,7 +15,7 @@ import { STATE_MOVES } from './moves-states.js';
  * His clip timing (frame counts match his moves files). His combo strikes every 0.65 s, less with
  * haste, so every hit plays out within 0.44 s, wind-up included: one wind-up frame, two for the
  * finisher's hop, then the blow. The five hits: `atk1` Ember Slash, `atk2` Searing Cut, `atk3` Flare
- * Thrust, `atk4` Ring of Fire, `atk5` Pyre Drop. His weapon skills: `special` Inferno Burst, `q`
+ * Thrust, `atk4` Ring of Fire, `atk5` Pyre Drop. Their weapon skills: `special` Inferno Burst, `q`
  * Blazing Crescent, `e` Flashfire, `r` Kindle, `ult` Firebeast (the game plays it in the first half of
  * the form's 0.8 s emergence, whatever its seconds); `cast` his role skills and the Elixir. None has
  * a server wind-up, so wind-up frames take 0.06 s each: Inferno Burst has two, one for the fire
@@ -43,14 +43,14 @@ const TIMING: PerClip<ClipTiming> = {
 };
 
 /**
- * Frames: side on there is room ahead of him for Pyre Drop's falling crescent, Flare Thrust's jet of
- * flame and Inferno Burst's blast (about 150 px, sparks and all), and behind for the long tail of
- * Flashfire's streak (about 155 px); toward and away from the viewer he stands centred, with room for
- * the ring of fire round his spin either side (about 115 px). All are tall enough for the pillar of
- * fire that takes him (about 160 px up) and deep enough below the ground point for what comes out
- * toward the viewer: the blast before his feet from the front (about 95 px), the tail of Flashfire
- * from behind (about 35 px). The game crops every frame to what is painted, so the spare room costs
- * nothing there.
+ * Frames: side on there is room ahead for Pyre Drop's falling crescent, Flare Thrust's jet of flame,
+ * Inferno Burst's blast and the Blazing Crescent as it flies (about 150 px, sparks and all), and
+ * behind for the long tail of Flashfire's streak (about 150 px); toward and away from the viewer the
+ * Warden stands centred, with room for the ring of fire round their spin either side (about 115 px).
+ * All are tall enough for the pillar of fire that takes them (about 160 px up) and deep enough below
+ * the ground point for what comes out toward the viewer: the blast before their feet from the front
+ * (about 100 px), the near side of the Blazing Crescent's sling and the hem of Flashfire from behind
+ * (about 45 px). The game crops every frame to what is painted, so the spare room costs nothing there.
  * He stands about 98 px tall, 2.1 tiles in game.
  */
 const FRAMES: Record<ChibiView, FrameBox> = {
@@ -86,8 +86,22 @@ const HEAT: Partial<Record<ChibiClip, readonly number[]>> = {
 const FRONT_NOD = 2;
 const NOD_FREE: ReadonlySet<ChibiClip> = new Set(['ko', 'ult']);
 
-/** A pose as the view shows it: front on, the head lifted to FRONT_NOD. */
-function forView(p: ChibiPose, clip: ChibiClip, view: ChibiView): ChibiPose {
+/**
+ * Seen end on, the deepest lunges of all (the drive of Inferno Burst, Flashfire's bound) would fold
+ * the body away: from the front the chest comes up before the face and the cape hides it to the
+ * eyes, from behind nothing is left but hair and hips. So in those views these clips lean at most
+ * END_ON_LEAN degrees, the head held at the angle it was posed at, and from behind the coat streams
+ * no harder than END_ON_WIND, so that it falls down their back.
+ */
+const END_ON_LEAN = 20;
+const END_ON_WIND = 0.7;
+const LAID_OUT: ReadonlySet<ChibiClip> = new Set(['special', 'e']);
+
+/** A pose as the view shows it: seen end on the deepest leans eased, and front on the head lifted to FRONT_NOD. */
+function forView(from: ChibiPose, clip: ChibiClip, view: ChibiView): ChibiPose {
+  if (view === 'side') return from;
+  const deep = LAID_OUT.has(clip) && from.lean > END_ON_LEAN;
+  const p = deep ? { ...from, lean: END_ON_LEAN, head: (from.head ?? 0) + (from.lean - END_ON_LEAN) * 0.5, wind: view === 'back' ? Math.min(from.wind ?? 0, END_ON_WIND) : from.wind } : from;
   if (view !== 'front' || NOD_FREE.has(clip)) return p;
   const nod = (p.lean ?? 0) * 0.5 + (p.head ?? 0);
   return nod > FRONT_NOD ? { ...p, head: (p.head ?? 0) - (nod - FRONT_NOD) } : p;
