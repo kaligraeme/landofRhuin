@@ -14,6 +14,7 @@ import type { Net } from '../net.js';
 import { preloadClan } from '../art/sprites.js';
 import { music } from '../audio/music.js';
 import { actClip } from './chibiState.js';
+import { duelFx, duelHit, duelSeen } from './duelFx.js';
 import { Effects } from './fx.js';
 import { Hud, secondUseLeft } from './hud.js';
 import { OPEN_COLOR } from './openings.js';
@@ -179,7 +180,8 @@ export class Game {
     const from = this.world.ents.get(ev.s);
     const at = this.world.ents.get(ev.t);
     if (!act?.s || !from || !at || SKILLS[act.s]?.name !== ev.n) return 0;
-    return blowSeen(act.s, performance.now() / 1000 - act.at, this.strikeDelay(ev.s), dist(from, at));
+    const since = performance.now() / 1000 - act.at;
+    return Math.max(blowSeen(act.s, since, this.strikeDelay(ev.s), dist(from, at)), duelSeen(act.s, since, (blow) => this.strikeDelay(ev.s, blow), dist(from, at)));
   }
 
   /** `msg`: the message it came in, for what else that says of the same moment. */
@@ -237,6 +239,7 @@ export class Game {
         if (now - (w.lastHit.get(ev.t) ?? -1) > 0.28) w.lastHit.set(ev.t, now);
         const target = w.ents.get(ev.t);
         const mine = ev.s === w.meId;
+        duelHit(ev, w, this.fx);
         if (ev.ab) this.parried(ev.t, ev.s, ev.ab, t, now);
         if (target?.spawn.team === 'party') {
           // A shield or barrier takes some or all of it: show what got through.
@@ -325,6 +328,8 @@ export class Game {
   }
 
   private onFx(ev: Extract<GameEvent, { e: 'fx' }>, pos: (id: number | undefined) => { x: number; y: number } | null): void {
+    // The Duelists' skills have looks of their own (duelFx.ts).
+    if (duelFx(ev, this.world, this.fx, (blow) => this.strikeDelay(ev.s, blow))) return;
     const s = pos(ev.s);
     const t = pos(ev.t);
     const hue = ev.hue ?? 40;
@@ -470,7 +475,7 @@ export class Game {
     if (!act || !hero) return 0;
     // The word may come a tick before the wind-up has run out here.
     const early = act.d > 0 ? act.at + act.d - performance.now() / 1000 : 0;
-    return blowDelay(hero, actClip(act), act.d, blow) + Math.max(0, Math.min(0.1, early));
+    return blowDelay(hero, actClip(act), act.d, blow, act.every) + Math.max(0, Math.min(0.1, early));
   }
 
   /** A dash, a leap or a blink takes a hero where they aimed: they face the way they go. (One thrown back by their own shot, or vaulting away, keeps their eyes on the foe.) */
@@ -820,7 +825,8 @@ export class Game {
       this.twinkleAt = now;
       this.fx.add({ kind: 'gleam', x: this.local.x, y: this.local.y, x2: 0, y2: 0, follow: this.world.meId, hue: 0, r: 0.6, life: 0.4 });
     }
-    const shown = { x: this.local.x + this.offset.x, y: this.local.y + this.offset.y, f: this.facing(now) };
+    const at = this.world.vaulting(this.world.meId, this.local) ?? { x: this.local.x + this.offset.x, y: this.local.y + this.offset.y };
+    const shown = { ...at, f: this.facing(now) };
     this.renderer.render({ world: this.world, fx: this.fx, me: shown, aim: this.aim, rolling: !!this.roll, targetId: this.targetId, hoverId: this.hoverId, zoom: this.zoom }, dt);
     this.hudTick += dt;
     const full = this.hudTick > 0.1;

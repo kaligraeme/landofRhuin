@@ -48,9 +48,10 @@ const LATE_UP = 0.14;
 /** How far over a felled body lies (radians): flat on its back. */
 export const FLAT = 1.5;
 
-/** Seconds a Vault Strike is in the air on screen, about as long as nothing can touch its user, and how high it goes: over the heads of a crowd. */
+/** Seconds a Vault Strike is in the air on screen, about as long as nothing can touch its user, and how high it goes. The
+ *  clip itself swings the body up over a lance planted on the floor (its butt would hang in the air much higher than this). */
 export const VAULT_SECS = 0.4;
-export const VAULT_HIGH = 2.3;
+export const VAULT_HIGH = 1.05;
 
 /** A foe laid on the ground at `at`, helpless until `until`. */
 export const felled = (at: number, until: number): Flight => ({ kind: 'felled', at, secs: Math.max(TOPPLE + GET_UP, until + LATE_UP - at), high: 0 });

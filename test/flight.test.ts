@@ -135,12 +135,14 @@ describe('a body laid on the ground', () => {
 });
 
 describe('a vault', () => {
-  it('goes from where it set out to where it lands, never back, over the heads of a crowd between', () => {
+  it('goes from where it set out to where it lands, never back, long and low over a planted lance', () => {
     expect(vaulted(0)).toBe(0);
     expect(vaulted(1)).toBe(1);
     expect(vaulted(1.4)).toBe(1);
     for (let k = 0.05; k <= 1; k += 0.05) expect(vaulted(k)).toBeGreaterThan(vaulted(k - 0.05));
-    for (const k of [0.25, 0.5, 0.75]) expect(pose(vault, vault.at + k * vault.secs).z).toBeGreaterThan(1.6);
+    for (const k of [0.25, 0.5, 0.75]) expect(pose(vault, vault.at + k * vault.secs).z).toBeGreaterThan(0.75);
+    // The clip plants the butt of the lance on the floor for the first half: it must not be lifted far off it.
+    expect(VAULT_HIGH).toBeLessThanOrEqual(1.1);
   });
 
   it('lands about when its user can be hurt again', () => {
