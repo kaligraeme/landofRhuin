@@ -13,7 +13,7 @@ import { gleamed, isOpen, lengthened, SKILLS, WEAPONS, type Effect } from '../sr
 import type { AbilityDef } from '../src/shared/content/monsters.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
 import type { Vec } from '../src/shared/geometry.js';
-import { T_FLOOR, T_WALL } from '../src/shared/map.js';
+import { T_FLOOR, T_GATE, T_WALL } from '../src/shared/map.js';
 import type { GameEvent } from '../src/shared/protocol.js';
 
 const DRAGOON = 'spear';
@@ -347,6 +347,23 @@ describe('the Dragoon', () => {
       expect(!!use(g, 'piercingThrust')[0]!.o).toBe(opens);
       g.foe.cast = null;
       expect(use(g, 'piercingThrust')[0]!.o, 'the cast is over').toBeUndefined();
+    }
+  });
+
+  it('Piercing Thrust stops at a wall and at a closed gate, however long: it neither strikes nor wakes what stands behind', () => {
+    for (const [tile, struck] of [[T_FLOOR, 1], [T_WALL, 0], [T_GATE, 0]] as const) {
+      for (const [lit, long] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+        const f = fight(DRAGOON, [{ x: 5 }]);
+        f.foe.engaged = false;
+        const { map } = f.inst;
+        for (let y = -3; y <= 3; y++) map.tiles[(Math.floor(f.p.y) + y) * map.w + Math.floor(f.p.x) + 2] = tile;
+        if (lit) gleam(f);
+        if (long) applyStatus(f.inst, f.p, 'wyrmsReach', 6, f.p.id);
+        expect(use(f, 'piercingThrust'), `tile ${tile}`).toHaveLength(struck);
+        expect(f.foe.engaged).toBe(struck === 1);
+        // One that would strike nobody keeps the Gleam.
+        expect(isGleaming(f.inst, f.p)).toBe(lit && !struck);
+      }
     }
   });
 
@@ -903,6 +920,33 @@ describe('AI Duelists', () => {
     }
   });
 
+  it('do not take a foe off the tank with one killing blow, however open it is, unless it breaks off a spell', () => {
+    for (const w of DUELISTS) {
+      const [blow, opener] = kit(w);
+      // Not near pulling it, but they have been striking hard, and a blow twice as heavy would do it.
+      const hot = (tank: number) => (f: Fight): void => {
+        f.foe.targetId ??= f.tank.id;
+        f.foe.enmity.clear();
+        f.foe.enmity.set(f.tank.id, tank).set(f.p.id, 10_000);
+        f.foe.heat.set(f.p.id, { v: 5000, at: f.inst.now });
+        applyStatus(f.inst, f.foe, 'stun', 1, f.tank.id);
+      };
+      const f = fight(w);
+      expect(first(play(f, 3, [blow], hot(14_000), false), blow), blow).toBe(Infinity);
+      expect(f.foe.targetId).toBe(f.tank.id);
+      expect(first(play(fight(w), 3, [blow], hot(1e6), false), blow), `${blow}, well held`).toBeLessThan(1);
+      if (w === WARDEN) continue;
+      const g = fight(w);
+      const spell = play(g, 3, [opener], (o) => {
+        o.foe.targetId ??= o.tank.id;
+        o.foe.enmity.clear();
+        o.foe.enmity.set(o.tank.id, 8000).set(o.p.id, 10_000);
+        if (!o.foe.cast) winds(o, o.foe, { interruptible: true });
+      }, false);
+      expect(first(spell, opener), opener).toBeLessThan(1);
+    }
+  });
+
   it('go all out in a fight worth it, once the tank has a firm hold and nothing is about to land on them', () => {
     for (const w of DUELISTS) {
       const r = kit(w)[3];
@@ -910,6 +954,9 @@ describe('AI Duelists', () => {
       // A foe about to fall is not worth it.
       const dying = fight(w);
       expect(first(play(dying, 4, [r], (f) => void (f.foe.hp = 2000)), r), `${r}, a dying foe`).toBe(Infinity);
+      // Nor one that has only just begun: a tank's first blow is no firm hold.
+      const begun = fight(w);
+      expect(first(play(begun, 4, [r], (f) => void (f.foe.enmity.clear(), f.foe.enmity.set(f.tank.id, 5000)), false), r), `${r}, just begun`).toBe(Infinity);
       // Nor is a fight in which the foes are after them.
       const loose = fight(w);
       expect(first(play(loose, 4, [r], (f) => void f.foe.enmity.set(f.p.id, 1e12), false), r), `${r}, no tank`).toBe(Infinity);
