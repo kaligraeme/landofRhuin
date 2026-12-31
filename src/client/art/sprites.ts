@@ -186,8 +186,8 @@ function loadChibi(id: string, only?: readonly ChibiClip[], finishParty?: Iterat
 const jobs: Iterator<void>[] = [];
 let pumping = false;
 
-/** Queues a job: behind the others, or ahead of them when `first` (a lobby portrait, wanted now). */
-function queue(steps: Iterator<void>, first = false): void {
+/** Queues a job, to be done a little at a time between frames: behind the others, or ahead of them when `first` (a lobby portrait, wanted now). */
+export function queue(steps: Iterator<void>, first = false): void {
   if (first) jobs.unshift(steps);
   else jobs.push(steps);
   if (!pumping) {

@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_RADIUS } from '../src/shared/constants.js';
 import { HEROES, SKILLS, WEAPONS, weaponFor, type HeroId } from '../src/shared/content/classes.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
-import { createMap, encodeTiles } from '../src/shared/map.js';
+import { createMap, encodeTiles, T_FLOOR } from '../src/shared/map.js';
 import type { EntitySnap, EntitySpawn, GameEvent, InstanceStart } from '../src/shared/protocol.js';
 import { heroArtId } from '../src/client/art/heroArt.js';
 import { CHIBI_HEROES, CHIBI_VIEWS } from '../src/client/art/heroes/chibi/index.js';
 import { heldLines } from '../src/client/art/heroes/chibi/painter.js';
-import { burnCount, burnSpots, DUEL_LIFE, drawDuelFx, duelFx, duelHit, duelLook, duelSeen, dustOf, inSight, KINDLE_SECS, LANCE_LONG, OPEN_SEEN, openRing, REACH_SECS, TEMPO_FADE, TEMPO_SECS, type DuelLook } from '../src/client/game/duelFx.js';
-import { VAULT_SECS } from '../src/client/game/flight.js';
+import { burnCount, burnSpots, DUEL_LIFE, drawDuelFx, duelFx, duelHit, duelLook, duelSeen, dustOf, inSight, KINDLE_SECS, LANCE_LONG, OPEN_SEEN, openRing, REACH_SECS, reached, TEMPO_FADE, TEMPO_SECS, type DuelLook } from '../src/client/game/duelFx.js';
+import { FLAT, flightPose, VAULT_SECS } from '../src/client/game/flight.js';
 import { Effects, type Fx } from '../src/client/game/fx.js';
 import { type Act, SLIDE_SECS, World } from '../src/client/game/world.js';
 
@@ -444,6 +444,58 @@ describe('what the client keeps of them', () => {
     world.applySnapshot(1.95, [snap(1), snap(2, [['felled', 1.5, 1]])], []);
     expect(world.flights.get(2)!.at + world.flights.get(2)!.secs).toBeGreaterThan(102.3);
     expect(world.flights.get(2)!.at).toBe(100);
+  });
+
+  it('a felled foe is not left lying once it can act again, though the word of its fall came late', () => {
+    const { world, snap } = stage();
+    world.applySnapshot(1, [snap(1), snap(2, [['felled', 1.5, 1]])], []);
+    clock(100.02);
+    world.applySnapshot(2.6, [snap(1), snap(2)], []);
+    const { at, secs } = world.flights.get(2)!;
+    expect(at + secs).toBeLessThan(100.8);
+  });
+
+  it('a felled foe that dies lies where it fell', () => {
+    const { world, snap } = stage();
+    world.applySnapshot(1, [snap(1), snap(2, [['felled', 1.5, 1]])], []);
+    clock(100.8);
+    world.ents.get(2)!.diedAt = 100.8;
+    for (const at of [100.8, 101.2, 102, 103]) {
+      clock(at);
+      world.interpolate(0.1);
+      expect(flightPose(world.flights.get(2)!, at, { z: 0, tilt: 0, stretch: 1 }).tilt, String(at)).toBeCloseTo(FLAT, 1);
+    }
+  });
+
+  it('under Wyrm’s Reach a thrust ends at the wall it meets, but never short of the lance’s own length', () => {
+    const { snap, world } = stage();
+    const map = createMap(40, 5);
+    for (let x = 1; x < 12; x++) map.tiles[2 * map.w + x] = T_FLOOR;
+    Object.assign(world, { map });
+    const own = reach('piercingThrust');
+    const thrust = (x: number, k: 'thrust' | 'arc' = 'thrust') => reached({ e: 'fx', k, s: 1, x, y: 2.5, d: 0, r: own + STATUSES.wyrmsReach!.reach! }, world);
+    world.applySnapshot(1, [snap(1), snap(3)], []);
+    expect(thrust(1.5).ev.r).toBe(own + 5);
+    world.applySnapshot(1.1, [snap(1, [['wyrmsReach', 5, 1]]), snap(3)], []);
+    expect(thrust(1.5).ev.r).toBeCloseTo(10.5, 0);
+    expect(thrust(9.5).ev.r).toBeCloseTo(own, 5);
+    // A sweep keeps its size, and is cut off at the walls instead.
+    expect(thrust(9.5, 'arc')).toMatchObject({ walled: true, ev: { r: own + 5 } });
+  });
+
+  it('a foe thrown into the air is where it is thrown at once: it does not slide', () => {
+    const { world, snap } = stage();
+    const slides = (world as unknown as { slides: Map<number, unknown> }).slides;
+    world.applySnapshot(0, [snap(2, [], 4)], []);
+    world.interpolate(0.01);
+    world.applySnapshot(0.1, [snap(2, [['airborne', 1, 1]], 1)], []);
+    expect(slides.size).toBe(0);
+    // And one that does slide is not kept in mind after.
+    world.applySnapshot(0.2, [snap(2, [['stun', 1, 1]], 4)], []);
+    expect(slides.size).toBe(1);
+    clock(101);
+    world.interpolate(0.01);
+    expect(slides.size).toBe(0);
   });
 
   it('a helpless foe dragged off slides there, instead of being there at once', () => {

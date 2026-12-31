@@ -9,12 +9,13 @@
 import { SKILLS, WEAPONS } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleTo, clamp, dist } from '../../shared/geometry.js';
+import { isWalkable } from '../../shared/map.js';
 import type { GameEvent } from '../../shared/protocol.js';
 import { flightPose, VAULT_HIGH, VAULT_SECS, vaulted, type Flight, type FlightPose } from './flight.js';
 import type { Effects, Fx } from './fx.js';
 import { fillMoon } from './moon.js';
 import { isFoeOpen, OPEN_COLOR } from './openings.js';
-import { drawDust, eased, out, roll, shockFront, stamp, star, statusLeft, TAU, tongue, type Layer } from './tankFx.js';
+import { drawDust, eased, out, roll, shockFront, stamp, star, statusLeft, TAU, type Layer } from './tankFx.js';
 import type { ClientEntity, World } from './world.js';
 
 type G = CanvasRenderingContext2D;
@@ -97,6 +98,23 @@ const INDRAWN = 0.14;
 export const TEMPO_FADE = 0.7;
 
 /**
+ * A swing or a thrust under Wyrm's Reach, as far as it is to be seen: what the lance gains it gains
+ * only by sight, so past its own length a thrust ends at the wall it meets. (A sweep is cut off at the
+ * walls as it is drawn: Fx.walled.)
+ */
+export function reached(ev: Extract<GameEvent, { e: 'fx' }>, world: World): { ev: Extract<GameEvent, { e: 'fx' }>; walled: boolean } {
+  const e = ev.k === 'arc' || ev.k === 'thrust' ? world.ents.get(ev.s ?? -1) : undefined;
+  if (!e || statusLeft(e.snap, 'wyrmsReach', 0) < 0) return { ev, walled: false };
+  if (ev.k === 'arc') return { ev, walled: true };
+  const from = { x: ev.x ?? e.x, y: ev.y ?? e.y };
+  const far = ev.r ?? 0;
+  const d = ev.d ?? 0;
+  let r = Math.max(0, far - (STATUSES.wyrmsReach?.reach ?? 0));
+  while (r < far && isWalkable(world.map, Math.floor(from.x + Math.cos(d) * r), Math.floor(from.y + Math.sin(d) * r))) r += 0.1;
+  return { ev: { ...ev, r: Math.min(r, far) }, walled: false };
+}
+
+/**
  * An effect event of one of the Duelists goes off: their own look in place of the plain sweep, thrust,
  * burst or streak. Returns whether the event has been dealt with.
  */
@@ -126,7 +144,7 @@ export function duelFx(ev: Extract<GameEvent, { e: 'fx' }>, world: World, fx: Ef
     case 'lunge':
     case 'streak': {
       // They face the way they go, and are where it ends already as far as the server is concerned.
-      world.travels.set(id, { d, at: now });
+      if (ev.l) world.travels.set(id, { d, at: now });
       const l = (ev.l ?? 0) + (look === 'vault' ? 0 : PAST);
       const lane = { ...base, kind: look, x2: x + Math.cos(d) * l, y2: y + Math.sin(d) * l, born: now, life };
       if (look !== 'vault') fx.add(lane);
@@ -150,7 +168,7 @@ export function duelFx(ev: Extract<GameEvent, { e: 'fx' }>, world: World, fx: Ef
       fx.add({ ...base, kind: look, born: now + strike(BLOWS[look]), life, quake: look === 'cross' ? 0.3 : 0.2 });
       break;
     default:
-      fx.add({ ...base, kind: look, follow: look === 'gale' ? id : null, born: now + strike(BLOWS[look]), life });
+      fx.add({ ...base, kind: look, follow: look === 'gale' ? id : null, by: id, born: now + strike(BLOWS[look]), life });
       break;
   }
   return true;
@@ -167,7 +185,7 @@ export function duelHit(ev: Extract<GameEvent, { e: 'dmg' }>, world: World, fx: 
   const at = { x: foe.x, y: foe.y, x2: 0, y2: 0, follow: null, hue: 0, ...(ev.s === world.meId ? {} : { faint: true }) };
   if (ev.o) {
     // Out of the middle of an Inferno Burst; from the hero who struck, otherwise.
-    const blast = SKILLS[world.acts.get(ev.s)?.s ?? '']?.delivery.kind === 'ground' ? fx.fx.findLast((f) => f.kind === 'inferno' && dist(f, foe) < f.r + foe.spawn.radius) : undefined;
+    const blast = ev.n === SKILLS.infernoBurst?.name ? fx.fx.findLast((f) => f.kind === 'inferno' && dist(f, foe) < f.r + foe.spawn.radius) : undefined;
     const d = blast && dist(blast, foe) > 0.3 ? angleTo(blast, foe) : angleTo(from, foe);
     fx.add({ ...at, kind: 'opened', r: clamp(foe.spawn.radius * 1.5, 0.9, 3), d, life: 0.5 });
   }
@@ -390,6 +408,15 @@ function fireball(n: number): HTMLCanvasElement {
   g.putImageData(img, 0, 0);
   balls[n] = c;
   return c;
+}
+
+/** Paints all of it ahead of its first use, a picture at a time. */
+export function* paintFire(): Generator<void> {
+  flameSheet();
+  for (let n = 0; n < BALLS; n++) {
+    yield;
+    fireball(n);
+  }
 }
 
 /** A small flame standing at (x, y), `tall` tiles high. `n` tells one from another. */

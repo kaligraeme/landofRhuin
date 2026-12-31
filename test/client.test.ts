@@ -4,7 +4,10 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { session, type Session } from './clientRig.js';
+import { heroArtId } from '../src/client/art/heroArt.js';
+import { CHIBI_HEROES } from '../src/client/art/heroes/chibi/index.js';
 import { findPlace, type Box } from '../src/client/game/fx.js';
+import { swingTurn } from '../src/client/game/swing.js';
 import { DREAD_LEAP_SECS, stunLeft } from '../src/client/game/tankFx.js';
 import { gleamed, SKILLS } from '../src/shared/content/classes.js';
 import { GLEAM_WINDOW, ROLL_DISTANCE, SKILL_LOCK } from '../src/shared/constants.js';
@@ -290,5 +293,47 @@ describe('the ward of Shield’s Up!', () => {
       expect(drew.mock.results.every((r) => r.type === 'return')).toBe(true);
       expect(drew.mock.calls.length).toBeGreaterThan(1.9 * fps);
     }
+  });
+});
+
+describe('the blows of the Duelists', () => {
+  it('do not pile up while the tab is in the background, to land all at once on your return', async () => {
+    const s = await session('flame_sword', Array.from({ length: 8 }, (_, i) => ({ x: 2 * Math.cos(i), y: 2 * Math.sin(i) })));
+    const waiting = (): number => (s.game as unknown as { due: unknown[] }).due.length;
+    const home = { x: s.me.x, y: s.me.y };
+    s.aim(3, 0);
+    s.hidden = true;
+    s.me.attacking = true;
+    let struck = 0;
+    for (let i = 0; i < 40; i++) {
+      s.me.cooldowns.clear();
+      s.inst.requestSkill(s.me, ['blazingCrescent', 'infernoBurst'][i % 2]!, { x: home.x + 2, y: home.y });
+      s.run(0.3);
+      struck = Math.max(struck, waiting());
+    }
+    expect(struck).toBeGreaterThan(0);
+    // No more than the blows of the last moment.
+    expect(struck).toBeLessThan(40);
+    s.hidden = false;
+    s.run(1 / 60);
+    const now = s.now();
+    expect(s.game.fx.fx.filter((f) => ['opened', 'pop'].includes(f.kind) && now - f.born < 0.02).length).toBeLessThan(20);
+  });
+
+  it('a Sweeping Strike raises its dust the way the lance goes round, whichever way the Dragoon faces', async () => {
+    const s = await session('spear', [{ x: 3 }, { x: -3 }], { drawn: true });
+    const turns = [3, -3].map((x) => {
+      s.me.cooldowns.clear();
+      s.aim(x, 0);
+      s.run(0.3);
+      s.key('q');
+      s.run(0.4);
+      const dust = s.game.fx.fx.find((f) => f.kind === 'dust');
+      s.run(1.5);
+      return dust?.turn;
+    });
+    const hero = CHIBI_HEROES[heroArtId(s.me.hero)]!;
+    expect(turns).toEqual([swingTurn(hero, 'q', 'side'), swingTurn(hero, 'q', 'side', true)]);
+    expect(turns[0]).not.toBe(turns[1]);
   });
 });

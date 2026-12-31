@@ -26,6 +26,10 @@ export interface Fx {
   a?: number;
   /** Direction. */
   d?: number;
+  /** Cut off at the walls: what it strikes it strikes only by sight. */
+  walled?: boolean;
+  /** Whose blow it is, where that is needed of one that stays where it went off: a sweep of dust goes round the way their weapon does. */
+  by?: number;
   /** Which way a sweep goes round on screen: 1 clockwise, -1 anticlockwise (the renderer finds it from the swing it goes with). */
   turn?: 1 | -1;
   /** A blow of a blade on fire (the Flame Warden's, and the claws of the Firebeast): painted as flame. */

@@ -11,16 +11,16 @@ import { findPath, moveCircle } from '../../shared/map.js';
 import type { EntitySnap, GameEvent, InstanceStart, ServerMsg } from '../../shared/protocol.js';
 import { h } from '../dom.js';
 import type { Net } from '../net.js';
-import { preloadClan } from '../art/sprites.js';
+import { preloadClan, queue } from '../art/sprites.js';
 import { music } from '../audio/music.js';
 import { actClip } from './chibiState.js';
-import { duelFx, duelHit, duelSeen } from './duelFx.js';
+import { duelFx, duelHit, duelSeen, paintFire, reached } from './duelFx.js';
 import { Effects } from './fx.js';
 import { Hud, secondUseLeft } from './hud.js';
 import { OPEN_COLOR } from './openings.js';
 import { PendingForm } from './pendingForm.js';
 import { Rooted, roots } from './rooted.js';
-import { chibiOf, Renderer } from './renderer.js';
+import { chibiOf, FELT, Renderer } from './renderer.js';
 import { blowDelay } from './swing.js';
 import { blowSeen, DREAD_LEAP_HIGH, DREAD_LEAP_SECS, LOOK_LIFE, parryHeat, tankLook, type TankLook } from './tankFx.js';
 import { windupLeft, World } from './world.js';
@@ -33,8 +33,6 @@ const CLASHES = 4;
 /** How near (tiles) the camera must have come to where a dash took you before you turn to the mouse again, and the longest that may take (seconds). */
 const CAUGHT_UP = 0.4;
 const CATCH_UP = 0.8;
-/** How far off (tiles) someone else's landing still shakes the ground under you. */
-const FELT = 12;
 /** How much lower (tiles) than the others the number of a blow on an open foe starts. */
 const OPEN_LOWER = 0.5;
 /** The longest a press waits for the skill before it to let go (seconds): after that the moment it was meant for has passed. */
@@ -94,6 +92,8 @@ export class Game {
     this.world = new World(start);
     // Animate your own hero first, then the rest of the party.
     const party = start.entities.filter((e) => e.kind === 'player' && e.hero).sort((a, b) => Number(b.id === start.you) - Number(a.id === start.you));
+    // (A Flame Warden's fire is quickly painted, and would hold up the frame it is first seen in.)
+    if (party.some((e) => e.weapon === 'flame_sword')) queue(paintFire());
     preloadClan(start.theme, party.flatMap((e) => (e.hero ? [e.hero] : [])));
     // The clan's track plays for the whole run, boss fights included.
     music.setScene(start.theme);
@@ -118,6 +118,8 @@ export class Game {
   // ── Network ──────────────────────────────────────────────────────────────────────────────
 
   onMessage(msg: ServerMsg): void {
+    // What was put off waits for a frame, but there are none while the tab is in the background: minutes of blows would all land at once on your return.
+    this.settle(performance.now() / 1000 - 0.25);
     switch (msg.t) {
       case 'snap': {
         for (const ev of msg.ev) this.onEvent(ev, msg);
@@ -167,6 +169,10 @@ export class Game {
     this.due.sort((a, b) => a.at - b.at);
   }
   private due: { at: number; run: () => void; of?: number }[] = [];
+  /** Does what was put off until now. */
+  private settle(now: number): void {
+    while (this.due[0] && this.due[0].at <= now) this.due.shift()?.run();
+  }
 
   /** Seconds until the last blow still on its way to someone (one that has struck, but is yet to be seen to) lands. */
   private pendingOn(id: number): number {
@@ -327,7 +333,8 @@ export class Game {
     }
   }
 
-  private onFx(ev: Extract<GameEvent, { e: 'fx' }>, pos: (id: number | undefined) => { x: number; y: number } | null): void {
+  private onFx(sent: Extract<GameEvent, { e: 'fx' }>, pos: (id: number | undefined) => { x: number; y: number } | null): void {
+    const { ev, walled } = reached(sent, this.world);
     // The Duelists' skills have looks of their own (duelFx.ts).
     if (duelFx(ev, this.world, this.fx, (blow) => this.strikeDelay(ev.s, blow))) return;
     const s = pos(ev.s);
@@ -349,7 +356,7 @@ export class Game {
         // Bigger sweeps take a little longer to go round. They start with the painted blow.
         const spin = ev.k === 'arc' && (ev.a ?? 0) > 6;
         const life = ev.k === 'thrust' ? 0.28 : sprayed ? 0.22 : spin ? 0.32 + 0.03 * (ev.r ?? 1) : 0.3;
-        this.fx.add({ ...base, kind: sprayed ? 'fan' : ev.k, x: p.x, y: p.y, follow: ev.s ?? null, born: performance.now() / 1000 + this.strikeDelay(ev.s, sprayed ? undefined : ev.k), life });
+        this.fx.add({ ...base, kind: sprayed ? 'fan' : ev.k, walled, x: p.x, y: p.y, follow: ev.s ?? null, born: performance.now() / 1000 + this.strikeDelay(ev.s, sprayed ? undefined : ev.k), life });
         break;
       }
       case 'burst':
@@ -817,7 +824,7 @@ export class Game {
     this.offset.x *= k;
     this.offset.y *= k;
     const now = performance.now() / 1000;
-    while (this.due[0] && this.due[0].at <= now) this.due.shift()?.run();
+    this.settle(now);
     this.takeTurn(now);
     this.fx.prune(now);
     // While your weapon gleams it keeps twinkling, so you need not look down at the hotbar to know.

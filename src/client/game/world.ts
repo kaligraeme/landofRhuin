@@ -7,7 +7,7 @@ import { lerp, lerpAngle } from '../../shared/geometry.js';
 import { decodeTiles, T_FLOOR, T_GATE, type TileMap } from '../../shared/map.js';
 import type { DutyState, EntitySnap, EntitySpawn, GateInfo, InstanceStart, MeSnap, ProjectileSnap, TelegraphSnap } from '../../shared/protocol.js';
 import type { FormSeen } from './chibiState.js';
-import { felled, flightOver, throwHeight, VAULT_HIGH, VAULT_SECS, vaulted, type Flight } from './flight.js';
+import { felled, flightOver, stayDown, throwHeight, upAgain, VAULT_HIGH, VAULT_SECS, vaulted, type Flight } from './flight.js';
 
 /** How far behind the newest snapshot other entities are drawn, for smooth motion. */
 export const INTERP_DELAY = 0.12;
@@ -219,6 +219,8 @@ export class World {
         if (STATUSES[id]?.airborne) this.thrown(e, left);
         else if (STATUSES[id]?.prone) this.laid(e, left);
       }
+      const fall = this.flights.get(e.id);
+      if (fall && !e.diedAt && !(s.s ?? []).some(([id]) => STATUSES[id]?.prone)) upAgain(fall, performance.now() / 1000);
       this.dragged(e, s);
       e.snap = s;
       e.samples.push({ t: time, x: s.x, y: s.y, f: s.f });
@@ -250,10 +252,10 @@ export class World {
     this.flights.set(e.id, felled(Math.max(now, Math.min(this.held.get(e.id)?.until ?? 0, now + 0.3)), now + left));
   }
 
-  /** A helpless foe that is suddenly elsewhere was dragged there: it is seen to slide, once the blow that drags it is. */
+  /** A helpless foe that is suddenly elsewhere was dragged there: it is seen to slide, once the blow that drags it is. (One thrown into the air does not: it is carried there.) */
   private dragged(e: ClientEntity, s: EntitySnap): void {
     const was = e.samples[e.samples.length - 1];
-    if (!was || e.spawn.team !== 'enemy' || Math.hypot(s.x - was.x, s.y - was.y) < SLIDES || !(s.s ?? []).some(([id]) => STATUSES[id]?.stun)) return;
+    if (!was || e.spawn.team !== 'enemy' || Math.hypot(s.x - was.x, s.y - was.y) < SLIDES || !(s.s ?? []).some(([id]) => STATUSES[id]?.stun && !STATUSES[id]?.airborne)) return;
     const now = performance.now() / 1000;
     this.slides.set(e.id, { dx: e.x - s.x, dy: e.y - s.y, at: Math.max(now, Math.min(this.held.get(e.id)?.until ?? 0, now + 0.3)) });
   }
@@ -261,6 +263,11 @@ export class World {
   /** A hero vaults from here to wherever the server has put them. */
   vaults(id: number, from: { x: number; y: number }, now = performance.now() / 1000): void {
     this.flights.set(id, { kind: 'vault', at: now, secs: VAULT_SECS, high: VAULT_HIGH, from: { x: from.x, y: from.y } });
+  }
+
+  /** Whether a foe is being dragged along the ground. */
+  sliding(id: number): boolean {
+    return this.slides.has(id);
   }
 
   /** Where a hero vaulting to `to` is seen, or null if they are not. */
@@ -324,8 +331,12 @@ export class World {
   interpolate(dt: number): void {
     const rt = this.serverNow() - INTERP_DELAY;
     const wall = performance.now() / 1000;
-    // (One that dies on its back does not get up again.)
-    for (const [id, f] of this.flights) if (flightOver(f, wall) && !(f.kind === 'felled' && this.ents.get(id)?.diedAt)) this.flights.delete(id);
+    for (const [id, f] of this.flights) {
+      const died = this.ents.get(id)?.diedAt;
+      if (died) stayDown(f, died);
+      if (flightOver(f, wall)) this.flights.delete(id);
+    }
+    for (const [id, s] of this.slides) if (wall - s.at >= SLIDE_SECS) this.slides.delete(id);
     for (const [id, t] of this.travels) if (id !== this.meId && wall - t.at > CARRIED) this.travels.delete(id);
     for (const e of this.ents.values()) {
       if (e.removed && e.diedAt !== null && wall - e.diedAt > 1.5) {
@@ -359,14 +370,10 @@ export class World {
       const last = s[s.length - 1] as (typeof s)[number];
       const slide = this.slides.get(e.id);
       if (slide) {
-        const gone = (wall - slide.at) / SLIDE_SECS;
-        if (gone >= 1) this.slides.delete(e.id);
-        else {
-          // It starts with a jerk and comes to rest.
-          const left = (1 - Math.max(0, gone)) ** 2.2;
-          e.x = last.x + slide.dx * left;
-          e.y = last.y + slide.dy * left;
-        }
+        // It starts with a jerk and comes to rest.
+        const left = (1 - Math.max(0, (wall - slide.at) / SLIDE_SECS)) ** 2.2;
+        e.x = last.x + slide.dx * left;
+        e.y = last.y + slide.dy * left;
       }
       const vault = this.vaulting(e.id, last, wall);
       if (vault) {
