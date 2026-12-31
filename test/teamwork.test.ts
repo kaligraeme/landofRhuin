@@ -93,7 +93,7 @@ describe('teamwork', () => {
     for (const hero of Object.keys(WEAPON).filter((h) => WEAPON[h]![0] !== 'tank')) {
       // The Flame Warden's Firebeast is the exception, below.
       const fights = sixty.map((seed) => standAgainst(hero, wave, { fight: true, seed, limit: 60, noUltimate: hero === 'Flame Warden' }));
-      // The Blademaster, whose blows are the heaviest and who can stun and mend, wins one in fifteen; the rest none.
+      // The Blademaster, whose blows are the heaviest and who can stun and mend, wins about one in twelve; the Dragoon one in fifty; the Flame Warden none.
       expect(fights.filter((r) => r.won).length, `${hero}: won, of 60`).toBeLessThanOrEqual(hero === 'Blademaster' ? 9 : 2);
       const falls = fights.flatMap((r) => (r.fell === null ? [] : [r.fell]));
       expect(at(falls, 0.5), `${hero}: seconds to fall`).toBeLessThan(10);

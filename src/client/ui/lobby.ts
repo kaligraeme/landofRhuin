@@ -12,7 +12,7 @@ import { musicControl } from './musicControl.js';
 
 /** A hero's own opening, in the words that end "one that is stunned or …". */
 function ownOpening({ own }: OpeningDef): string {
-  if (own.kind === 'winding') return 'winding up a heavy attack';
+  if (own.kind === 'winding') return 'winding up a heavy attack or a spell';
   if (own.kind === 'below') return `below ${own.hp === 0.5 ? 'half' : `${Math.round(own.hp * 100)}% of`} its health`;
   return `that you set on fire in the last ${ABLAZE}s`;
 }

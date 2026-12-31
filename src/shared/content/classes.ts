@@ -494,7 +494,7 @@ const fwSkills: WeaponDef['skills'] = [
   }),
   def({
     id: 'kindle', name: 'Kindle', glyph: '♨', hue: 35, slot: 'r', cooldown: 30, description: 'Set your blade alight. For 6s every blow of yours flares for potency 50 more and sets the foe on fire, open to Inferno Burst. It does not protect you.', effects: [{ kind: 'status', status: 'kindle', duration: 6, to: 'self' }],
-    gleam: { plate: 'SHARE', text: `For those 6s the blows of everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles set foes on fire too.`, effects: [{ kind: 'status', status: 'embers', duration: 6, to: 'allies' }] },
+    gleam: { plate: 'SHARE', text: `For those 6s the blows of everyone else in the party within ${PARTY_EFFECT_RADIUS} tiles set foes on fire too. Only your own fire opens a foe to Inferno Burst.`, effects: [{ kind: 'status', status: 'embers', duration: 6, to: 'allies' }] },
   }),
   def({ id: 'firebeast', name: 'Firebeast', glyph: '♞', hue: 12, slot: 'ult', cooldown: 90, description: 'Ultimate. Flames engulf you and you become the Firebeast for 5s: no monster can hurt it, and its claws are all it has, potency 1000 a swipe to every foe within 3 tiles in front of it. Your other skills, the Elixir and rolls wait until it ends. Bloodrush and the Echo of Rhuin still raise the claws’ damage (use Bloodrush first); under Kindle they set foes on fire, but do not flare.', effects: [{ kind: 'status', status: 'firebeast', duration: 5, to: 'self' }] }),
 ];

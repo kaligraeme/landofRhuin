@@ -141,7 +141,7 @@ test('a party with an AI Flame Warden clears the first room', async ({ browser }
   await expect(page.locator('.skill-row .gleam-tag')).toHaveText(['SPREAD', 'WIDE', 'SLIP', 'SHARE']);
   // What an opening is stands once, with the right-click skill, each Duelist's own opening in it.
   const opening = page.locator('.skill-list .open-note');
-  for (const [hero, skill, own] of [['dragoon', 'Piercing Thrust', 'winding up a heavy attack'], ['blademaster', 'Executioner', 'below half its health'], ['flameWarden', 'Inferno Burst', 'that you set on fire in the last 2s']] as const) {
+  for (const [hero, skill, own] of [['dragoon', 'Piercing Thrust', 'winding up a heavy attack or a spell'], ['blademaster', 'Executioner', 'below half its health'], ['flameWarden', 'Inferno Burst', 'that you set on fire in the last 2s']] as const) {
     await page.locator(`.hero-card[data-hero="${hero}"]`).click();
     await expect(page.locator('.skill-row.opening .sname')).toHaveText(skill);
     await expect(opening).toHaveCount(1);
