@@ -64,15 +64,15 @@ interface SeenFoe {
 
 /**
  * The foes open to this skill that it would reach from where you stand, whichever way you happen to
- * point. `me.s` are your statuses, for Wyrm's Reach carries a thrust further. A thrust so lengthened
- * stops at walls (`sees` says whether you have a foe in sight); the others go by distance alone.
+ * point. `me.s` are your statuses, for Wyrm's Reach carries a thrust further. `sees` says whether you
+ * have a foe in sight: a skill that goes by sight stops at walls, and so does whatever one gains in
+ * reach (struckBy in sim/combat.ts).
  */
 export function openFoes<F extends SeenFoe>(skill: SkillDef, me: { x: number; y: number; s?: EntitySnap['s'] }, foes: Iterable<F>, sees: (foe: F) => boolean = () => true): F[] {
   const by = (me.s ?? []).reduce((n, [id]) => Math.max(n, STATUSES[id]?.reach ?? 0), 0);
+  const reached = (s: SkillDef, foe: F): boolean => dist(me, foe) <= reachOf(s) + foe.spawn.radius && (!('sight' in s.delivery && s.delivery.sight) || sees(foe));
   const long = lengthened(skill, by);
-  const reach = reachOf(long);
-  const sighted = 'sight' in long.delivery && !!long.delivery.sight;
   const found: F[] = [];
-  for (const foe of foes) if (isFoeOpen(long, foe.snap) && dist(me, foe) <= reach + foe.spawn.radius && (!sighted || sees(foe))) found.push(foe);
+  for (const foe of foes) if (isFoeOpen(skill, foe.snap) && (reached(skill, foe) || (long !== skill && reached(long, foe)))) found.push(foe);
   return found;
 }

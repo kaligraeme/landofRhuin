@@ -119,6 +119,8 @@ export class World {
    * lie behind them. (Yours is over when your camera has caught up, see Game.)
    */
   travels = new Map<number, { d: number; at: number }>();
+  /** Until when the second use of a skill (SkillDef.again) must be sent to reach the server in time, counted from when the first was (client seconds). */
+  secondUse = new Map<string, number>();
   readonly meId: number;
   readonly hotbar: string[];
   me: MeSnap | null = null;

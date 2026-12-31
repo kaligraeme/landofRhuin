@@ -2126,8 +2126,9 @@ select {
 @media (max-width: 1123px) {
   .log {
     bottom: 112px;
-    /* Beside the bar that counts a skill's seconds down over the hotbar, not over it. */
-    width: clamp(180px, calc(50vw - 176px), 300px);
+    /* Beside the bar that counts a skill's seconds down over the hotbar and the warning that you have
+       aggro, not over them. */
+    width: clamp(180px, calc(50vw - 212px), 300px);
   }
 }
 

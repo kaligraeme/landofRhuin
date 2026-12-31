@@ -37,7 +37,8 @@ const lasts = (hotbar: readonly string[], status: string): number =>
 
 /** Seconds left in which you can use a skill a second time (SkillDef.again), whatever its cooldown says: 0 if you cannot. */
 export function secondUseLeft(world: World, skill: string): number {
-  return Math.max(0, (world.me?.again?.[skill] ?? 0) - world.serverNow());
+  // The end the server gives is one a press has to have arrived by: the time left to send it runs out sooner.
+  return Math.max(0, Math.min((world.me?.again?.[skill] ?? 0) - world.serverNow(), (world.secondUse.get(skill) ?? Infinity) - performance.now() / 1000));
 }
 
 /** The form no monster can hurt (the Firebeast) an entity is in, and its seconds left, if any. */
@@ -257,8 +258,9 @@ export class Hud {
       ),
       this.target,
       h('div', { style: 'right:16px;top:16px;width:270px;display:flex;flex-direction:column;gap:10px' }, h('div', { class: 'hud-panel duty-panel', style: 'position:static;width:auto' }, this.dutyName, this.dutyMeta, this.dutyObj), h('div', { class: 'hud-panel minimap', style: 'position:static;width:auto' }, this.mini)),
-      h('div', { class: 'hotbar-wrap' }, this.errorEl, this.aggroAlert, this.castBar, this.formBar, meBars, hotbar),
       h('div', { class: 'hud-panel log interactive' }, this.logLines, this.chatInput),
+      // Over the log: in a narrow window the longest warnings by the hotbar reach across it.
+      h('div', { class: 'hotbar-wrap' }, this.errorEl, this.aggroAlert, this.castBar, this.formBar, meBars, hotbar),
       this.banner,
       this.countdown,
       this.ko,
