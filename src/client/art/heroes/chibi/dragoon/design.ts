@@ -18,8 +18,8 @@
  * vamplate of spread dragon wings below it and a butt spike. His energy is violet with a pale lilac
  * edge and a white-hot core. Everything here is data for the chibi engine (with the few pieces of
  * his own below: the undercut, the earring, the pauldrons, the spurs and claws, the cape's mantle,
- * the lance's wings and halo); his moves are in the moves-*.ts files beside it, and hero.ts puts
- * him together.
+ * the lance's wings and halo, and the way it bends as a vaulting pole); his moves are in the
+ * moves-*.ts files beside it, and hero.ts puts him together.
  */
 import { hex, type RGB } from '../../paint.js';
 import { scaleAt } from '../armour.js';
@@ -29,7 +29,7 @@ import { clipToGround, heldAxes, mainHeld } from '../held.js';
 import { cape, collar, skirt } from '../pieces.js';
 import { pole, type PoleSpec } from '../pole.js';
 import { type Blob, flat, type Hit, type Mat, mat4, type Part, toneLight } from '../raster.js';
-import { add3, at3, type Build, clamp, cross3, dirIn, dot3, type Frame3, type Limb, mul3, norm3, rotate, sub3, type V3 } from '../rig.js';
+import { add3, at3, type Build, type ChibiPose, clamp, cross3, dirIn, dot3, type Frame3, type Grip, lerp, type Limb, mul3, norm3, rad, rotate, sub3, type V3 } from '../rig.js';
 
 // ── Palette (highlight, light, base, shadow, line) ───────────────────────────────────────────
 
@@ -453,13 +453,20 @@ const CAPE_CUT = {
 };
 const CAPE_OPEN = cape(CAPE_CUT);
 const CAPE_GATHERED = cape({ ...CAPE_CUT, inner: CAPE_IN_DEEP });
+const CAPE_BENT = cape({ ...CAPE_CUT, inner: CAPE });
 
 /**
  * The cape, its crimson lining showing where it streams, flares and turns. Down on a knee it falls
  * behind him to the floor and the lining there lies in his shadow, a deep wine, so seen from the
- * front no bright block of red shows under his hips.
+ * front no bright block of red shows under his hips. Bent far forward with their back to the viewer
+ * (a deep lunge, a low sweep) it streams up off the shoulders, and its lining there would show as a red
+ * hole between it and the mantle: then it is violet-black on both sides.
  */
-const CAPE_PIECE: Piece = (ctx) => (ctx.pose.kneel ? CAPE_GATHERED : CAPE_OPEN)(ctx);
+const CAPE_PIECE: Piece = (ctx) => {
+  const { rig, pose, cam } = ctx;
+  if (pose.lean > (pose.kneel ? 24 : 38) && cam.facing(mul3(rig.chest.f, -1)) > 0.25) return CAPE_BENT(ctx);
+  return (pose.kneel ? CAPE_GATHERED : CAPE_OPEN)(ctx);
+};
 
 /**
  * A short mantle of the same violet-black over the top of the cape, round the back of the neck
@@ -608,29 +615,89 @@ function lanceGlow(ctx: PieceContext, strength: number, held: Held = mainHeld(ct
 }
 
 /**
+ * A pose whose lance bends under their weight, as a vaulting pole does: `bend` degrees between the
+ * hand nearer the butt and the butt itself, its belly bowed out ahead of them (above the lance's
+ * line, where it slopes down in front of them); the rest of it, up past their hands, stays straight.
+ * The game carries them over the floor in a vault, so the floor its butt stands on lies below the one
+ * their frame is painted on: a bending lance is not cut off at the ground.
+ */
+export interface VaultPose extends ChibiPose {
+  bend?: number;
+}
+
+/** How far the bent stretch of the lance runs up from the end of the butt's spike: to the hand nearer it. */
+export const BUTT_U = LANCE.haft.from - (LANCE.butt?.len ?? 0);
+
+/** The lower stretch of a lance bent `bend` degrees, from the hand at `hold` along it down to the butt: the haft with its bands and wraps along an arc. */
+function paintBent(ctx: PieceContext, part: Part, w: Grip, hold: number, bend: number): void {
+  const { proj, depth } = ctx;
+  const { haft: H, bands, butt } = LANCE;
+  const turn = Math.max(1e-3, rad(bend)) / (hold - BUTT_U);
+  /** The point `u` along it, `across` its line (hero space). */
+  const at = (u: number, across = 0): V3 => {
+    const th = (hold - u) * turn;
+    const c = Math.cos(th);
+    const s = Math.sin(th);
+    return add3(add3(w.o, w.u, hold - s / turn - across * s), w.v, -(1 - c) / turn + across * c);
+  };
+  const chain = (from: number, to: number, r: number, m: Mat, dz: number, id: number, light = 0): void => {
+    const n = Math.max(1, Math.ceil((to - from) / 4));
+    for (let i = 0; i < n; i++) {
+      const p = at(lerp(from, to, i / n));
+      const q = at(lerp(from, to, (i + 1) / n));
+      part.capsule(proj(p), proj(q), r, r, m, light, depth(p) + dz, depth(q) + dz, id);
+    }
+  };
+  chain(H.from, hold + 1, H.r, H.mat, 0, 1);
+  if (butt) {
+    part.poly([proj(at(H.from + 0.5, butt.r)), proj(at(BUTT_U)), proj(at(H.from + 0.5, -butt.r))], butt.mat, 0.2, depth(at(H.from)) + 0.7, 2);
+    chain(H.from, H.from + 1.2, H.r + 0.6, butt.mat, 0.5, 3, 0.1);
+  }
+  for (const wr of LANCE.wraps ?? []) {
+    const to = Math.min(wr.to, hold);
+    if (to <= wr.from) continue;
+    chain(wr.from, to, H.r + 0.25, wr.mat, 0.3, 4);
+    for (let u = wr.from + 0.8; u < to - 0.5; u += 2) part.line(proj(at(u, -H.r - 0.2)), proj(at(u + 1.2, H.r + 0.2)), wr.cord, 0, depth(at(u)) + 0.9, 4, true);
+  }
+  for (const u of bands?.at ?? []) if (u < hold) chain(u - 0.5, u + 0.5, H.r + 0.55, (bands as NonNullable<typeof bands>).mat, 0.6, 3, 0.1);
+}
+
+/**
  * The lance: the pole arm, with the vamplate's wings painted after it and its head glowing. Hands
  * hold it below the wings. The painter sorts the whole lance at one depth, so held level across
  * his back with his back to the viewer (a spin) it would lie over the cape: then whatever of it
  * lies well behind his torso stays hidden behind what is already painted there, and only its ends
- * show past his flanks.
+ * show past his flanks. In a pose that bends it (`VaultPose`) it is straight only down to the lower
+ * hand.
  */
 const LANCE_WEAPON: WeaponDesign = {
   ...POLE,
   haft: [-33, 35],
   paint: (ctx, part, held = mainHeld(ctx)) => {
     const { rig, c } = ctx;
+    const bend = (ctx.pose as VaultPose).bend;
     const backTurned = held.grip === rig.weapon && ctx.cam.facing(mul3(rig.chest.f, -1)) > 0.3;
-    if (!backTurned) {
+    if (!backTurned && bend === undefined) {
       POLE.paint(ctx, part, held);
       paintWings(ctx, part, held);
       return;
     }
-    const torso = ctx.depth(at3(rig.chest, 0, 12, 0)) - 3;
     const plot = part.plot.bind(part);
-    part.plot = (x, y, m, light, z = 0, id = 0, force = false) => {
-      if (z < torso && c.opaque(Math.floor(x), Math.floor(y))) return;
-      plot(x, y, m, light, z, id, force);
-    };
+    if (bend !== undefined) {
+      const hold = Math.min(ctx.pose.grip ?? 0, rig.twoHanded ? rig.grip2 : Infinity);
+      const ax = heldAxes(ctx, held.grip);
+      const ul2 = ax.u[0] * ax.u[0] + ax.u[1] * ax.u[1] || 1;
+      paintBent(ctx, part, held.grip, hold, bend);
+      part.plot = (x, y, m, light, z = 0, id = 0, force = false) => {
+        if (((x + 0.5 - ax.o[0]) * ax.u[0] + (y + 0.5 - ax.o[1]) * ax.u[1]) / ul2 >= hold) plot(x, y, m, light, z, id, force);
+      };
+    } else {
+      const torso = ctx.depth(at3(rig.chest, 0, 12, 0)) - 3;
+      part.plot = (x, y, m, light, z = 0, id = 0, force = false) => {
+        if (z < torso && c.opaque(Math.floor(x), Math.floor(y))) return;
+        plot(x, y, m, light, z, id, force);
+      };
+    }
     POLE.paint(ctx, part, held);
     paintWings(ctx, part, held);
     part.plot = plot;

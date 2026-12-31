@@ -46,7 +46,7 @@ describe('the way a sweep goes round', () => {
   it('is the way the arc painted with it does, in every view', () => {
     // (The Spellblade's light keeps its strength to the tail and tapers instead, so hers shows less.)
     for (const [id, clip] of [
-      ['dark-knight', 'atk1'], ['dark-knight', 'atk3'], ['dark-knight', 'atk4'], ['guardian', 'atk1'], ['guardian', 'atk2'], ['dragoon', 'atk2'], ['dragoon', 'special'],
+      ['dark-knight', 'atk1'], ['dark-knight', 'atk3'], ['dark-knight', 'atk4'], ['guardian', 'atk1'], ['guardian', 'atk2'], ['dragoon', 'atk2'], ['dragoon', 'q'],
       ['blademaster', 'atk1'], ['blademaster', 'atk2'], ['flame-warden', 'atk1'], ['firebeast', 'atk1'], ['firebeast', 'atk2'], ['spellblade', 'atk1'],
     ] as const) {
       for (const view of CHIBI_VIEWS) {
@@ -71,7 +71,7 @@ describe('the way a sweep goes round', () => {
   });
 
   it('is the same seen from any side for a cut that lies level round the hero', () => {
-    expect(turns('dragoon', 'special')).toEqual([-1, -1, -1]);
+    expect(turns('dragoon', 'q')).toEqual([-1, -1, -1]);
     expect(turns('dragoon', 'atk3')).toEqual([1, 1, 1]);
   });
 
@@ -81,7 +81,7 @@ describe('the way a sweep goes round', () => {
 
   it('turns a spin the way the body turns, the same seen from every side', () => {
     for (const [id, clip] of [
-      ['dark-knight', 'atk2'], ['guardian', 'atk4'], ['dragoon', 'r'], ['blademaster', 'atk4'], ['blademaster', 'q'], ['blademaster', 'ult'], ['flame-warden', 'atk4'],
+      ['dark-knight', 'atk2'], ['guardian', 'atk4'], ['blademaster', 'atk4'], ['blademaster', 'q'], ['blademaster', 'ult'], ['flame-warden', 'atk4'],
     ] as const) {
       const about = hero(id).poses[clip]!.map((p) => p.turn ?? 0);
       expect(Math.max(...about) - Math.min(...about), `${id} ${clip} spins`).toBeGreaterThan(180);
@@ -120,7 +120,7 @@ describe('when a sweep or a lance starts', () => {
     const mage = hero('spellblade');
     expect(blowDelay(mage, 'ult', 0.5, 'thrust')).toBeCloseTo(frame(mage, 'ult'), 1);
     // The rest are driven home on the first frame after the wind-up.
-    for (const [id, clip] of [['dark-knight', 'atk5'], ['guardian', 'atk3'], ['dragoon', 'atk1'], ['dragoon', 'atk5'], ['dragoon', 'q'], ['blademaster', 'special'], ['flame-warden', 'atk3']] as const) expect(blowDelay(hero(id), clip, 0, 'thrust'), `${id} ${clip}`).toBe(blowDelay(hero(id), clip, 0));
+    for (const [id, clip] of [['dark-knight', 'atk5'], ['guardian', 'atk3'], ['dragoon', 'atk1'], ['dragoon', 'atk5'], ['dragoon', 'special'], ['blademaster', 'special'], ['flame-warden', 'atk3']] as const) expect(blowDelay(hero(id), clip, 0, 'thrust'), `${id} ${clip}`).toBe(blowDelay(hero(id), clip, 0));
   });
 
   it('is over well before the next blow of the combo', () => {

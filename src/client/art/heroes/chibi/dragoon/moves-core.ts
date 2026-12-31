@@ -192,16 +192,24 @@ export function shard(x: FxContext, at: V3, lean: V3, h: number, w: number, k: n
   sliver(x, path, (q) => wide * Math.pow(1 - q, 0.75) * Math.sqrt(clamp((q * h + 0.6) / (wide * 0.8), 0, 1)), bands, () => k, () => under);
 }
 
+/** How far below the ground point a thrust's light runs coming at the viewer, and how far above it going away. */
+export interface Room {
+  down: number;
+  up: number;
+}
+/** What the thrusts have but for Piercing Thrust, which strikes twice as far as the rest and runs on further. */
+const ROOM: Room = { down: 84, up: 201 };
+
 /**
  * The line a thrust of the lance held as in pose `p` strikes along, from `start` to `end` pixels
  * out from his middle over the floor, as seen in a view: where it starts on screen, which way it
  * runs and how long it is, and how much of a length along it shows there (`seen`; `at` is its start
  * in hero space, `u` its direction). Coming at the viewer or going away the lance is foreshortened
  * but the floor it strikes along is not, so there the line is drawn nearly as long as side on, as
- * far as the frame holds it. Seen at less than `least` of its length it turns toward where he aims,
+ * far as its `room` goes. Seen at less than `least` of its length it turns toward where he aims,
  * straight down the screen or up it.
  */
-export function thrustLine(p: ChibiPose, start: number, end: number, least = 0.6): (x: FxContext) => { s: Vec; d: Vec; L: number; seen: number; at: V3; u: V3 } {
+export function thrustLine(p: ChibiPose, start: number, end: number, least = 0.6, room = ROOM): (x: FxContext) => { s: Vec; d: Vec; L: number; seen: number; at: V3; u: V3 } {
   const w = solveRig(BUILD, p, W.grip2, W.haft).weapon;
   const u = norm3(w.u);
   // How far along the lance's line it is `r` out from his middle.
@@ -223,8 +231,8 @@ export function thrustLine(p: ChibiPose, start: number, end: number, least = 0.6
     const to: Vec = [(v[0] / seen) * w, (v[1] / seen) * w + down * (1 - w)];
     const l = Math.hypot(to[0], to[1]);
     const d: Vec = [to[0] / l, to[1] / l];
-    const room = d[1] > 0 ? (x.c.h - 14 - s[1]) / d[1] : (14 - s[1]) / Math.min(-1e-3, d[1]);
-    return { s, d, L: Math.min(room, full * Math.max(seen, 0.84)), seen, at, u };
+    const most = d[1] > 0 ? (x.cam.ay + room.down - s[1]) / d[1] : (x.cam.ay - room.up - s[1]) / Math.min(-1e-3, d[1]);
+    return { s, d, L: Math.min(most, full * Math.max(seen, 0.84)), seen, at, u };
   };
 }
 
@@ -254,8 +262,8 @@ export const spearhead = (p: ChibiPose, k: number, start: number, end: number, w
  * (0 to 1) and how big it is. Side on they are thin ellipses, seen near end on they open toward
  * full circles; the half of each going round behind the line is fainter.
  */
-export const forceRings = (p: ChibiPose, k: number, start: number, end: number, rings: readonly (readonly [number, number])[]): ((x: FxContext) => void) => {
-  const line = thrustLine(p, start, end);
+export const forceRings = (p: ChibiPose, k: number, start: number, end: number, rings: readonly (readonly [number, number])[], least?: number, room?: Room): ((x: FxContext) => void) => {
+  const line = thrustLine(p, start, end, least, room);
   return (x) => {
     const { s, d, L, seen, at, u } = line(x);
     const under = x.behind(add3(at, u, 20));
