@@ -37,7 +37,8 @@ const lasts = (hotbar: readonly string[], status: string): number =>
 
 /** Seconds left in which you can use a skill a second time (SkillDef.again), whatever its cooldown says: 0 if you cannot. */
 export function secondUseLeft(world: World, skill: string): number {
-  return Math.max(0, (world.me?.again?.[skill] ?? 0) - world.serverNow());
+  // The end the server gives is one a press has to have arrived by: the time left to send it runs out sooner.
+  return Math.max(0, Math.min((world.me?.again?.[skill] ?? 0) - world.serverNow(), (world.secondUse.get(skill) ?? Infinity) - performance.now() / 1000));
 }
 
 /** The form no monster can hurt (the Firebeast) an entity is in, and its seconds left, if any. */

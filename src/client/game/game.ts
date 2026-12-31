@@ -3,7 +3,7 @@
  * rolls, sends your aim and actions, applies server snapshots and events, and drives the renderer
  * and HUD every frame.
  */
-import { PLAYER_RADIUS, ROLL_DISTANCE, ROLL_STAMINA, ROLL_TIME, SKILL_LOCK } from '../../shared/constants.js';
+import { PLAYER_RADIUS, ROLL_DISTANCE, ROLL_STAMINA, ROLL_TIME } from '../../shared/constants.js';
 import { FORMS, SKILLS, WEAPONS } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleTo, dist } from '../../shared/geometry.js';
@@ -13,6 +13,7 @@ import { h } from '../dom.js';
 import type { Net } from '../net.js';
 import { preloadClan } from '../art/sprites.js';
 import { music } from '../audio/music.js';
+import { Casts } from './casts.js';
 import { actClip } from './chibiState.js';
 import { Effects } from './fx.js';
 import { Hud, secondUseLeft } from './hud.js';
@@ -38,16 +39,14 @@ const FELT = 12;
 const OPEN_LOWER = 0.5;
 /** The longest a press waits for the skill before it to let go (seconds): after that the moment it was meant for has passed. */
 const PRESS_WAITS = 0.4;
-/** How long after that it is sent (seconds), so that a quick message does not bring it a hair too soon. */
-const TURN_MARGIN = 0.02;
 /** One that came too soon all the same is sent again after this long (seconds). */
 const TRY_AGAIN = 0.05;
 
-/** A skill you pressed, and when (client seconds). `again`: it has been sent once already, too soon. */
+/** A skill you pressed, and when (client seconds). `again`: it has been sent once already, too soon, and is to be sent again from then on. */
 interface Press {
   id: string;
   at: number;
-  again?: true;
+  again?: number;
 }
 
 export class Game {
@@ -146,6 +145,7 @@ export class Game {
       case 'skillFail':
         this.pendingForm.refused(msg.id);
         this.rooted.refused(msg.id);
+        this.casts.refused(msg.id);
         if (msg.reason === 'Not ready yet') this.tooSoon(msg.id);
         else this.hud.error(this.refusal(msg.reason));
         break;
@@ -272,6 +272,7 @@ export class Game {
       case 'act':
         // A wind-up lasts until the word that it is over comes, which the same message tells.
         const cast = ev.d && ev.s ? msg?.ents.find((e) => e.i === ev.i)?.c : undefined;
+        if (ev.i === w.meId && ev.k === 'sk' && ev.s) this.wentOff(ev.s, ev.d ?? 0);
         w.actBegan(ev.i, { at: now, k: ev.k, d: cast && msg && cast[4] === ev.s ? windupLeft(cast[2], msg.time) : (ev.d ?? 0), s: ev.s, c: ev.c, ...(ev.g ? { g: ev.g } : {}) });
         if (ev.g) {
           // A skill goes off with its Gleam: a bright glint, and for yours the word for what it adds.
@@ -307,7 +308,10 @@ export class Game {
       case 'interrupt': {
         const p = pos(ev.i);
         this.windupBroken(ev.i);
-        if (ev.i === this.world.meId) this.rooted.interrupted();
+        if (ev.i === this.world.meId) {
+          this.rooted.interrupted();
+          this.casts.interrupted();
+        }
         if (p) this.fx.text('Interrupted', p.x, p.y, '#9fd6ff', 12);
         break;
       }
@@ -672,25 +676,28 @@ export class Game {
     const def = id ? SKILLS[id] : undefined;
     if (!id || !def) return;
     if (def.slot === 'basic') return; // Hold the left mouse button instead.
+    const now = performance.now() / 1000;
     // A key held a moment too long must not throw a skill's second use away: that takes a press of its own.
-    if (held && secondUseLeft(this.world, id) > 0) return;
+    if (held && def.again && (secondUseLeft(this.world, id) > 0 || this.casts.untold(id, now) > 0)) return;
     this.hud.pressed(index);
     if (def.slot === 'dodge') return this.dodge();
-    const now = performance.now() / 1000;
+    // Pressed again while the word of it is still on its way: it is the same press, and must not push
+    // out one that came between.
+    if (this.sentAlready(id, now)) return;
     // The server takes no skill for a moment after another. One that is ready waits that out here, for
     // it would only be refused (and one to stand still for would hold you in place for nothing until
     // it was); the last one pressed is the one that is wanted. A key held down will come round again.
-    if (this.cooldownOf(id) <= 0 && this.lockLeft(now) > 0) {
+    if (this.cooldownOf(id) <= 0 && this.casts.lockLeft(now) > 0) {
       if (!held) this.waiting = { id, at: now };
       return;
     }
     this.sendSkill({ id, at: now }, now);
   }
-  /** Until when the last skill sent keeps the server from taking another (client seconds). */
-  private lockedUntil = 0;
-  /** A skill waiting for that. */
+  /** What has been sent, and what the server is known to have made of it. */
+  private casts = new Casts();
+  /** A skill waiting for the one before it to let go. */
   private waiting: Press | null = null;
-  /** The last one sent that was ready, as far as was known. */
+  /** The last one sent that was ready, as far as was known, and is still wanted. */
   private tried: Press | null = null;
 
   /** Sends a skill to go off toward where you point now. */
@@ -704,15 +711,19 @@ export class Game {
       this.sendMove(performance.now());
     }
     this.net.send({ t: 'skill', id, ax: round(this.aim.x), ay: round(this.aim.y) });
+    this.casts.sent(id, now, cooldown <= 0, !!SKILLS[id]?.gleam?.instant && (this.world.me?.gleam ?? 0) > this.world.serverNow());
     if (cooldown > 0) return;
     this.waiting = null;
     this.tried = press;
     // A form skill off cooldown is as good as taken until the server says otherwise.
     this.pendingForm.sent(id, now);
-    // One that winds up first locks nothing until it goes off (lockLeft), unless its Gleam spares it that.
-    const def = SKILLS[id];
-    const gleams = (this.world.me?.gleam ?? 0) > this.world.serverNow();
-    if (!def?.windup || def.commit || (gleams && def.gleam?.instant)) this.lockedUntil = now + SKILL_LOCK;
+  }
+
+  /** The word that a skill of yours goes off, after so long a wind-up. */
+  private wentOff(id: string, windup: number): void {
+    const sent = this.casts.taken(id, windup);
+    const again = SKILLS[id]?.again;
+    if (again && sent !== undefined) this.world.secondUse.set(id, sent + again);
   }
 
   /** Seconds until a skill can be used, as far as is known: none for the second use of one, whatever its cooldown says. */
@@ -720,18 +731,9 @@ export class Game {
     return secondUseLeft(this.world, id) > 0 ? 0 : Math.max(0, (this.world.me?.cds[id] ?? 0) - this.world.serverNow());
   }
 
-  /** Seconds to wait before the server will take another skill, as far as is known. */
-  private lockLeft(now: number): number {
-    const { me, meId, acts } = this.world;
-    const server = this.world.serverNow();
-    let left = this.lockedUntil - now;
-    // One that wound up locks from the moment it goes off, and the word that it has may still be on
-    // its way. (Of any other the server's word is no news, and a round trip behind the press.)
-    const cast = this.rooted.current(this.world.meEntity()?.snap.c, now);
-    const act = acts.get(meId);
-    if (cast && server >= cast[2]) left = Math.max(left, cast[2] + SKILL_LOCK - server);
-    else if (act?.k === 'sk' && act.d > 0) left = Math.max(left, (me?.lock ?? 0) - server);
-    return Math.max(0, left + TURN_MARGIN);
+  /** Whether a skill has been sent and used up, though its cooldown does not show it yet. (One with a second use is not until that is sent too.) */
+  private sentAlready(id: string, now: number): boolean {
+    return this.casts.untold(id, now) >= (SKILLS[id]?.again && secondUseLeft(this.world, id) <= 0 ? 2 : 1);
   }
 
   /** Lets the skill that is waiting go, as soon as the one before it does. Not if you fell or were stunned meanwhile, or it has waited too long. */
@@ -740,7 +742,7 @@ export class Game {
     if (!press) return;
     const snap = this.world.meEntity()?.snap;
     if (!snap || snap.d || stunned(snap) || now - press.at > PRESS_WAITS) this.waiting = null;
-    else if (this.lockLeft(now) <= 0) {
+    else if (now >= (press.again ?? 0) && this.casts.lockLeft(now) <= 0) {
       this.waiting = null;
       // On cooldown by now: it is the very skill it was waiting for, pressed twice.
       if (this.cooldownOf(press.id) <= 0) this.sendSkill(press, now);
@@ -752,8 +754,7 @@ export class Game {
     const press = this.tried;
     if (press?.id !== id || press.again || this.waiting || this.cooldownOf(id) > 0) return;
     const now = performance.now() / 1000;
-    this.waiting = { id, at: now, again: true };
-    this.lockedUntil = now + TRY_AGAIN - TURN_MARGIN;
+    this.waiting = { id, at: now, again: now + TRY_AGAIN };
   }
 
   /** Whether the server could let you begin a wind-up now: you are up, free to act, and not in one already. */
@@ -783,6 +784,8 @@ export class Game {
     this.roll = { dx, dy, until: performance.now() / 1000 + ROLL_TIME };
     // A roll breaks out of a wind-up, and comes before one that has yet to begin.
     this.waiting = null;
+    this.tried = null;
+    this.casts.rolled(performance.now() / 1000);
     this.rooted.rolled(this.world.meEntity()?.snap.c, performance.now() / 1000);
     this.windupBroken(this.world.meId);
     me.stamina -= ROLL_STAMINA; // Predicted; the next snapshot corrects it.

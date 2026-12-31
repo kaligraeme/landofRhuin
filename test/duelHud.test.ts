@@ -5,10 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import { session, type Session } from './clientRig.js';
 import { isFoeOpen, OPEN_COLOR, openFoes, openingOf, reachOf } from '../src/client/game/openings.js';
-import { applyStatus } from '../src/server/sim/combat.js';
+import { applyStatus, struckBy } from '../src/server/sim/combat.js';
 import { SKILL_LOCK } from '../src/shared/constants.js';
 import { gleamed, hotbarFor, SKILLS } from '../src/shared/content/classes.js';
 import { STATUSES } from '../src/shared/content/statuses.js';
+import { lineOfSight, T_WALL } from '../src/shared/map.js';
 
 const bar = (weapon: string): string[] => hotbarFor('melee', weapon);
 type Snap = Parameters<typeof isFoeOpen>[1];
@@ -57,11 +58,27 @@ describe('openings', () => {
     const skill = SKILLS.piercingThrust!;
     expect(openFoes(skill, plain, [near, far, beyond])).toEqual([near]);
     expect(openFoes(skill, long, [near, far, beyond])).toEqual([near, far]);
-    // Only the lengthened thrust minds walls.
+    // What it gains minds walls; its usual reach never does, whether or not it is lengthened.
     expect(openFoes(skill, plain, [near], () => false)).toEqual([near]);
-    expect(openFoes(skill, long, [near, far], (f) => f === far)).toEqual([far]);
+    expect(openFoes(skill, long, [near, far], () => false)).toEqual([near]);
     // It is the weapon that grows, not a blast on the ground.
     expect(openFoes(SKILLS.infernoBurst!, long, [at(5.9), at(6.1)])).toHaveLength(1);
+  });
+
+  it('the ring agrees with the server’s damage under Wyrm’s Reach, round corners too', async () => {
+    const s = await session(LANCE, [{ x: 6, y: 3 }, { x: 9, y: 6 }]);
+    const { map } = s.inst;
+    // A pillar beside the hero hides both foes: the plain thrust goes through it, what the lance gains does not.
+    for (const [x, y] of [[2, 1], [3, 1], [3, 2], [2, 2], [4, 2]] as const) map.tiles[Math.floor(s.me.y + y) * map.w + Math.floor(s.me.x + x)] = T_WALL;
+    applyStatus(s.inst, s.me, 'wyrmsReach', 6, s.me.id);
+    for (const [i, m] of s.foes.entries()) {
+      applyStatus(s.inst, m, 'stun', 3, s.me.id);
+      expect(lineOfSight(map, s.me, m)).toBe(false);
+      const struck = struckBy(s.inst, s.me, SKILLS.piercingThrust!, m).includes(m);
+      expect(struck, `${i}`).toBe(i === 0);
+      const seen = { x: m.x, y: m.y, spawn: { radius: m.radius }, snap: foe({ s: [['stun', 1, 1]] }) };
+      expect(openFoes(SKILLS.piercingThrust!, { x: s.me.x, y: s.me.y, s: [['wyrmsReach', 5, 1]] }, [seen], (f) => lineOfSight(map, s.me, f)).length > 0, `${i}`).toBe(struck);
+    }
   });
 
   it('reach goes by how the skill is delivered, its Gleam’s wider one too', () => {
@@ -85,7 +102,7 @@ const ids = (s: Session): string[] => skillsSent(s).map((x) => x.id);
 /** Whether the server let the hero use it: it is on cooldown, or being wound up. */
 const used = (s: Session, id: string): boolean => (s.me.cooldowns.get(id) ?? 0) > s.inst.now || s.me.cast?.skillId === id;
 /** What a test looks at behind the client's private doors. */
-const inside = (s: Session) => s.game as unknown as { lockedUntil: number; onEvent(ev: unknown): void; hud: { slots: { id: string; el: HTMLElement; cd: HTMLElement; cdt: HTMLElement; again: HTMLElement | null }[]; formBar: HTMLElement; formName: HTMLElement; formTime: HTMLElement; formFill: HTMLElement } };
+const inside = (s: Session) => s.game as unknown as { waiting: { at: number } | null; onEvent(ev: unknown): void; hud: { slots: { id: string; el: HTMLElement; cd: HTMLElement; cdt: HTMLElement; again: HTMLElement | null }[]; formBar: HTMLElement; formName: HTMLElement; formTime: HTMLElement; formFill: HTMLElement } };
 
 /** The classes a slot has, kept up as the game plays on. */
 function slotLooks(s: Session, id: string): Set<string> {
@@ -211,7 +228,8 @@ describe('a skill pressed while the one before it still holds it back', () => {
       s.rightMouse();
       if (what === 'stunned') applyStatus(s.inst, s.me, 'stun', 0.3, s.foes[0]!.id);
       else if (what === 'fallen') s.inst.kill(s.me, null);
-      else inside(s).lockedUntil = s.now() + 0.45;
+      // As if the page had stood still meanwhile (it was out of sight, or asked a question).
+      else inside(s).waiting!.at -= 0.4;
       s.run(1.2);
       expect(ids(s), what).toEqual(['sweepingStrike']);
     }
@@ -253,6 +271,89 @@ describe('a skill pressed while the one before it still holds it back', () => {
       expect(ids(s), `${first}`).toHaveLength(3);
     }
   });
+
+  it('that came too soon is not sent again once you have rolled', async () => {
+    for (const [weapon, first] of [[LANCE, 'q'], ['tank_greatsword', 'e']] as const) {
+      const s = await session(weapon, [{ x: 3 }]);
+      s.lag = 0.17;
+      s.aim(3, 0);
+      s.key(first);
+      s.run(0.05);
+      s.rightMouse();
+      s.run(0.17);
+      s.lag = 0.09;
+      s.run(0.07);
+      expect(ids(s), weapon).toHaveLength(2);
+      s.key(' ');
+      s.run(1);
+      expect(ids(s), weapon).toHaveLength(2);
+      expect(used(s, s.me.hotbar[1]!), weapon).toBe(false);
+      expect(s.me.cast, weapon).toBeNull();
+    }
+  });
+
+  it('is not pushed out by the one before it, pressed again before it shows as used', async () => {
+    for (const lag of [0.02, 0.06, 0.15, 0.25])
+      for (const [weapon, mash, uses] of [[LANCE, 'q', 1], [BLADES, 'q', 1], [EMBER, 'q', 1], [BLADES, 'e', 2]] as const) {
+        const label = `${weapon} ${mash} at ${lag}`;
+        const s = await session(weapon, [{ x: 3 }]);
+        s.lag = lag;
+        s.aim(3, 0);
+        s.key(mash);
+        s.run(0.05);
+        // The Lunge has a second use, and only after that is it used up.
+        if (uses === 2) {
+          s.key(mash);
+          s.run(0.25);
+        }
+        s.rightMouse();
+        for (let i = 0; i < 3; i++) {
+          s.run(0.05);
+          s.key(mash);
+        }
+        s.run(1);
+        expect(ids(s).filter((id) => id === s.me.hotbar[1]), label).toHaveLength(1);
+        expect(used(s, s.me.hotbar[1]!), label).toBe(true);
+      }
+  });
+
+  it('waits no longer on a slow line than on a quick one, after a wind-up too', async () => {
+    for (const [weapon, windup] of [[LANCE, 0], [BLADES, 0.4], ['bow', 0.6]] as const)
+      for (const after of [0.1, 0.3]) {
+        const waits: number[] = [];
+        for (const lag of [0.03, 0.1, 0.25]) {
+          const s = await session(weapon, [{ x: 3 }]);
+          s.lag = lag;
+          s.aim(3, 0);
+          s.rightMouse();
+          s.run(windup + after);
+          const at = s.now();
+          s.key('q');
+          s.run(1.2);
+          const sent = skillsSent(s);
+          expect(sent.map((x) => x.id), `${weapon} ${lag}`).toEqual([s.me.hotbar[1], s.me.hotbar[2]]);
+          expect(used(s, s.me.hotbar[2]!), `${weapon} ${lag}`).toBe(true);
+          waits.push(sent[1]!.at - at);
+        }
+        for (const wait of waits) expect(wait, `${weapon} ${after}`).toBeCloseTo(Math.max(0, SKILL_LOCK + 0.02 - after), 1);
+      }
+  });
+
+  it('waits for one that the server took just before its cooldown was seen to end', async () => {
+    for (const gap of [0.05, 0.1, 0.15]) {
+      const s = await session(LANCE, [{ x: 3 }]);
+      s.aim(3, 0);
+      s.me.cooldowns.set('sweepingStrike', s.inst.now + 0.5);
+      s.run(0.3);
+      while (s.game.world.me!.cds.sweepingStrike! - s.game.world.serverNow() > s.lag) s.run(0.005);
+      s.key('q');
+      s.run(gap);
+      s.rightMouse();
+      s.run(0.6);
+      expect(used(s, 'sweepingStrike'), `${gap}`).toBe(true);
+      expect(used(s, 'piercingThrust'), `${gap}`).toBe(true);
+    }
+  });
 });
 
 describe('the Lunge’s second use', () => {
@@ -274,19 +375,52 @@ describe('the Lunge’s second use', () => {
     }
   });
 
-  it('is not thrown away by a key held down', async () => {
-    const s = await session(BLADES, [{ x: 9 }]);
-    s.aim(4, 0);
-    s.key('e');
-    s.run(0.5);
-    for (let i = 0; i < 30; i++) {
-      s.key('e', true);
-      s.run(0.033);
+  it('is not thrown away by a key held down, however soon it repeats and however long the word of the first takes', async () => {
+    for (const lag of [0.03, 0.15, 0.25])
+      for (const repeats of [0.25, 0.5]) {
+        const s = await session(BLADES, [{ x: 9 }]);
+        s.lag = lag;
+        s.aim(4, 0);
+        s.key('e');
+        s.run(repeats);
+        for (let i = 0; i < 20; i++) {
+          s.key('e', true);
+          s.run(0.033);
+        }
+        expect(ids(s), `${lag}, ${repeats}`).toEqual(['bladeLunge']);
+        s.key('e');
+        s.run(0.1);
+        expect(ids(s), `${lag}, ${repeats}`).toEqual(['bladeLunge', 'bladeLunge']);
+      }
+  });
+
+  it('is there for as long as its slot says so, on a slow line too', async () => {
+    for (const lag of [0.03, 0.1, 0.25]) {
+      const s = await session(BLADES, [{ x: 9 }]);
+      s.lag = lag;
+      const looks = slotLooks(s, 'bladeLunge');
+      let uses = 0;
+      const emit = s.inst.emit.bind(s.inst);
+      s.inst.emit = (ev) => {
+        if (ev.e === 'act' && ev.k === 'sk' && ev.i === s.me.id) uses++;
+        emit(ev);
+      };
+      s.aim(4, 0);
+      s.key('e');
+      s.run(1.96);
+      expect(looks.has('again'), `${lag}`).toBe(true);
+      s.key('e');
+      s.run(0.6);
+      expect(uses, `${lag}`).toBe(2);
+      // Nobody presses again: it goes dark when a press would come too late.
+      s.me.cooldowns.clear();
+      s.run(lag * 2 + 0.2);
+      s.key('e');
+      const next = s.now();
+      let dark = 0;
+      s.run(2.7, () => { if (!dark && s.now() - next > 1 && !looks.has('again')) dark = s.now() - next; });
+      expect(dark, `${lag}`).toBeCloseTo(2, 1);
     }
-    expect(ids(s)).toEqual(['bladeLunge']);
-    s.key('e');
-    s.run(0.1);
-    expect(ids(s)).toEqual(['bladeLunge', 'bladeLunge']);
   });
 
   it('lights its slot meanwhile, whose edge runs down; then the cooldown shows', async () => {
