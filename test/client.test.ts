@@ -292,3 +292,26 @@ describe('the ward of Shield’s Up!', () => {
     }
   });
 });
+
+describe('where a foe is about to strike', () => {
+  it('shows on top of whatever a hero’s blow leaves on the floor', async () => {
+    const s = await session('flame_sword', [{ x: 2.5 }], { drawn: true });
+    const order: string[] = [];
+    const renderer = s.game.renderer as unknown as Record<string, (...args: never[]) => void>;
+    for (const name of ['drawGround', 'drawTelegraphEdge', 'drawEntities']) {
+      const draw = renderer[name]!.bind(renderer);
+      vi.spyOn(renderer, name).mockImplementation((...args) => {
+        order.push(name);
+        draw(...args);
+      });
+    }
+    const foe = s.foes[0]!;
+    s.inst.addTelegraph({ ownerId: foe.id, ability: { id: 'slam', name: 'Slam', cast: 3, potency: 0, pattern: { kind: 'puddles', radius: 5 } } as never, shape: { kind: 'circle', x: foe.x, y: foe.y, radius: 5 }, style: 'aoe', start: s.inst.now, end: s.inst.now + 3, followId: null, minor: false });
+    s.run(0.2);
+    s.aim(2, 0);
+    s.rightMouse();
+    s.run(0.35);
+    expect(s.game.fx.fx.some((f) => f.kind === 'inferno')).toBe(true);
+    expect(order.slice(-3)).toEqual(['drawGround', 'drawTelegraphEdge', 'drawEntities']);
+  });
+});

@@ -24,6 +24,8 @@ export interface ChibiAct {
   c?: number;
   /** Seconds until the next swing, when something hurries them (Twin Tempo): the clip is played out by then. */
   every?: number;
+  /** What it throws was on its way before anyone could be seen to wind up: the clip begins at the throw. */
+  loosed?: boolean;
 }
 
 export interface ChibiInput {
@@ -94,11 +96,11 @@ export function actClip(act: Pick<ChibiAct, 'k' | 's' | 'c'>): ChibiClip {
  * The frame of an act's clip `elapsed` seconds in, or null once it has played out. The wind-up
  * frames are stretched over the server's wind-up `d` (or take WINDUP_FRAME each without one); the
  * rest play over the clip's seconds. With `every` seconds to the next swing the whole of it is
- * hurried along if it would not be over by then.
+ * hurried along if it would not be over by then. One `loosed` has no wind-up left to show.
  */
-export function actFrame(t: ClipTiming, elapsed: number, d: number, every?: number): number | null {
+export function actFrame(t: ClipTiming, elapsed: number, d: number, every?: number, loosed = false): number | null {
   const wind = Math.min(Math.max(0, t.windup), t.frames);
-  const windTime = d > 0 ? d : wind * WINDUP_FRAME;
+  const windTime = d > 0 ? d : loosed ? 0 : wind * WINDUP_FRAME;
   const at = Math.max(0, elapsed) * hurry(windTime + t.seconds, every);
   if (at < windTime) return wind > 0 ? Math.min(wind - 1, Math.floor((at / windTime) * wind)) : 0;
   const rest = t.frames - wind;
@@ -120,7 +122,7 @@ export function chibiClip(input: ChibiInput): ChibiPick {
     const named = actClip(input.act);
     // A hit past the end of a hero's own combo (none has one today) shows the first.
     const clip = T[named] ? named : 'atk1';
-    const frame = actFrame(T[clip] ?? T.atk1, now - input.act.at, input.act.d, input.act.every);
+    const frame = actFrame(T[clip] ?? T.atk1, now - input.act.at, input.act.d, input.act.every, input.act.loosed);
     if (frame !== null) return { clip, frame };
   }
   if (input.rolling || input.moving) return { clip: 'move', frame: stride(T.move, input.phase) };

@@ -147,12 +147,17 @@ const P_COIL = pose(P_DRAW, { x: -12, y: 14, lean: -8, twist: 42, head: headUp(-
 const P_LUNGE = pose(S, { x: 14, y: 16, lean: 40, twist: -26, head: headUp(40, -2), look: 14, footF: [-15, 0, 5], footB: [33, 0, 6], handF: [18, 10, 5], handB: [-15, 5, 14], elbowB: [-0.6, 0.6, 0.6], weapon: 79, yaw: -4, big: 1.35, grip: -30, wind: 1.1, lift: 0.16, phase: 0.3, face: 'shout', fx: { rune: 1, aura: 0.6, dust: 1, speed: 1 } });
 const P_MID = pose(P_LUNGE, { x: 9, y: 13, lean: 26, twist: -8, head: headUp(26), look: 4, footB: [25, -2, 6], handF: [10, 12, 6], handB: [-10, 9, 13], big: 1.28, grip: -18, wind: 0.9, lift: 0.3, phase: 0.2, fx: { rune: 1, aura: 0.7, dust: 0.7, speed: 0.7 } });
 
-/** Where the light of it starts, at their hands, and how far out over the floor it runs: just short of all it strikes, 8 tiles out. */
+/**
+ * Where the light of it starts, at their hands, and how far out over the floor it runs. The lane it
+ * strikes, 8 tiles of it, the world shows (duelFx.ts): this is the lance's own light, no longer than
+ * it is because it points one of four ways, and beside a thrust between two of them a long one would
+ * be a second lance, along a lane where nothing is struck.
+ */
 const P_FROM = 30;
-const P_TO = 322;
-/** Coming at the viewer or going away it may run on further than the kit's other thrusts. */
-const P_ROOM: Room = { down: 280, up: 300 };
-/** Seen at less than this much of its length it turns toward straight ahead (see `thrustLine`): so long a lance would else end well off the line it strikes. */
+const P_TO = 170;
+/** How far down and up the screen it runs, coming at the viewer or going away. */
+const P_ROOM: Room = { down: 120, up: 160 };
+/** Seen at less than this much of its length it turns toward straight ahead (see `thrustLine`): it would else end well off the line it strikes. */
 const P_LEAST = 0.92;
 /** Its rings: how far along it each lies and how big it is, largest at the shoulders of the blade. */
 const P_RINGS = [[0.1, 14], [0.22, 20], [0.35, 27], [0.49, 36], [0.64, 47], [0.84, 30]] as const;
@@ -240,7 +245,7 @@ const lunge = (k: number): ((x: FxContext) => void) => both(greatLance(P_LUNGE, 
 const special: ChibiPose[] = [
   fromReady(P_DRAW, 0.88),
   P_COIL,
-  withExtra(P_MID, both(greatLance(P_MID, 0, 214, 27), forceRings(P_MID, 0, P_FROM, 214, [[0.2, 16], [0.42, 24], [0.68, 34]], P_LEAST, P_ROOM))),
+  withExtra(P_MID, both(greatLance(P_MID, 0, 130, 27), forceRings(P_MID, 0, P_FROM, 130, [[0.2, 16], [0.42, 24], [0.68, 34]], P_LEAST, P_ROOM))),
   withExtra(P_LUNGE, lunge(0)),
   withExtra(pose(P_LUNGE, { x: 15, y: 16.6, lean: 42, head: headUp(42, -2), big: 1.3, wind: 1.15, lift: 0.2, phase: 0.45, face: 'grit', fx: { rune: 1, aura: 0.45, dust: 0.7, speed: 0.6 } }), lunge(0.24)),
   withExtra(pose(P_LUNGE, { y: 15, lean: 36, head: headUp(36, -1), handF: [16, 11, 5], big: 1.22, wind: 0.95, lift: 0.2, phase: 0.6, face: 'grit', fx: { rune: 0.7, dust: 0.3 } }), lunge(0.52)),

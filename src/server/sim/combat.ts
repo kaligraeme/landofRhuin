@@ -869,9 +869,7 @@ export function projectileImpact(inst: Instance, p: Player, skill: SkillDef, at:
     inst.emit({ e: 'fx', k: 'burst', x: at.x, y: at.y, r: explode, hue: skill.hue });
     applyEffects(inst, p, { ...skill, effects: skill.effects.filter((e) => e.kind !== 'move') }, enemiesIn(inst, shape), at, [], at);
   } else if (target) {
-    // Fire shows its own mark on what it strikes: the foe is alight.
-    const fire = skill.delivery?.kind === 'projectile' && skill.delivery.look === 'flame';
-    if (!fire) inst.emit({ e: 'fx', k: 'impact', x: at.x, y: at.y, r: 0.8, hue: skill.hue });
+    inst.emit({ e: 'fx', k: 'impact', s: p.id, x: at.x, y: at.y, r: 0.8, hue: skill.hue });
     applyEffects(inst, p, { ...skill, effects: skill.effects.filter((e) => e.kind !== 'move') }, [target], at, [], at);
   }
 }

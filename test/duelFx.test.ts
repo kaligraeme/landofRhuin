@@ -8,7 +8,7 @@ import type { EntitySnap, EntitySpawn, GameEvent, InstanceStart } from '../src/s
 import { heroArtId } from '../src/client/art/heroArt.js';
 import { CHIBI_HEROES, CHIBI_VIEWS } from '../src/client/art/heroes/chibi/index.js';
 import { heldLines } from '../src/client/art/heroes/chibi/painter.js';
-import { burnCount, burnSpots, DUEL_LIFE, drawDuelFx, duelFx, duelHit, duelLook, duelSeen, dustOf, inSight, KINDLE_SECS, LANCE_LONG, OPEN_SEEN, openRing, REACH_SECS, TEMPO_FADE, TEMPO_SECS, type DuelLook } from '../src/client/game/duelFx.js';
+import { burnCount, burnSpots, DUEL_LIFE, drawDuelFx, duelFx, duelHit, duelHue, duelLook, duelSeen, dustOf, inSight, KINDLE_SECS, LANCE_LONG, OPEN_SEEN, openRing, REACH_SECS, TEMPO_FADE, TEMPO_SECS, type DuelLook } from '../src/client/game/duelFx.js';
 import { VAULT_SECS } from '../src/client/game/flight.js';
 import { Effects, type Fx } from '../src/client/game/fx.js';
 import { type Act, SLIDE_SECS, World } from '../src/client/game/world.js';
@@ -25,22 +25,16 @@ describe('the look of a skill going off', () => {
     for (const [id, k, look] of looks) {
       expect(SKILLS[id], id).toBeDefined();
       const due = 10 + (SKILLS[id]?.windup ?? 0);
-      expect(duelLook({ k, a: 2 }, act(id, 10), due), id).toBe(look);
-      expect(duelLook({ k: 'heal', a: 2 }, act(id, 10), due), id).toBeNull();
-      expect(duelLook({ k, a: 2 }, act(id, 10), due + 2), id).toBeNull();
+      expect(duelLook({ k }, act(id, 10), due), id).toBe(look);
+      expect(duelLook({ k: 'heal' }, act(id, 10), due), id).toBeNull();
+      expect(duelLook({ k }, act(id, 10), due + 2), id).toBeNull();
     }
   });
 
-  it('leaves a dash that struck no lane its slim streak, but not a vault, which strikes only where it lands', () => {
-    expect(duelLook({ k: 'dash', a: 0 }, act('bladeLunge', 10), 10)).toBeNull();
-    expect(duelLook({ k: 'dash' }, act('flashfire', 10), 10)).toBeNull();
-    expect(duelLook({ k: 'dash' }, act('vaultStrike', 10), 10)).toBe('vault');
-  });
-
   it('leaves everyone else with the effects they had', () => {
-    expect(duelLook({ k: 'arc', a: 2 }, undefined, 10)).toBeNull();
-    for (const s of ['dodge', 'toString', 'dreadLeap']) expect(duelLook({ k: 'dash', a: 2 }, { at: 10, d: 0, k: 'sk', s } as Act, 10), s).toBeNull();
-    expect(duelLook({ k: 'arc', a: 2 }, { at: 10, d: 0, k: 'atk' } as Act, 10)).toBeNull();
+    expect(duelLook({ k: 'arc' }, undefined, 10)).toBeNull();
+    for (const s of ['dodge', 'toString', 'dreadLeap']) expect(duelLook({ k: 'dash' }, { at: 10, d: 0, k: 'sk', s } as Act, 10), s).toBeNull();
+    expect(duelLook({ k: 'arc' }, { at: 10, d: 0, k: 'atk' } as Act, 10)).toBeNull();
   });
 
   it('is over within a second, every one of them', () => {
@@ -73,7 +67,9 @@ describe('a blow and the picture of it', () => {
 
   it('waits for the slash of a sweep, the thrust of a lance, and the fire to be drawn in', () => {
     const strike = (blow?: 'arc' | 'thrust'): number => (blow === 'arc' ? 0.11 : blow === 'thrust' ? 0.22 : 0.05);
-    expect(duelSeen('sweepingStrike', 0, strike, 2)).toBe(0.11);
+    // Halfway round its sweep: nobody is hurt before there is a wave to see.
+    expect(duelSeen('sweepingStrike', 0, strike, 2)).toBeGreaterThan(0.11 + 0.05);
+    expect(duelSeen('sweepingStrike', 0, strike, 2)).toBeLessThan(0.11 + 0.1);
     expect(duelSeen('galeturn', 0, strike, 2)).toBe(0.11);
     expect(duelSeen('piercingThrust', 0, strike, 2)).toBe(0.22);
     expect(duelSeen('executioner', 0, strike, 2)).toBe(0.22);
@@ -341,6 +337,38 @@ describe('what the client keeps of them', () => {
     expect(fx.fx.map((f) => [f.kind, f.born, f.r, f.faint ?? false])).toEqual([['dust', 100.1, 5.45, false], ['dust', 100.1, 5.45, true]]);
   });
 
+  it('a dash that a wall turned aside leaves its mark the way it went, no wider than its user and no further', () => {
+    for (const [hero, id, kind] of [['blademaster', 'bladeLunge', 'lunge'], ['flameWarden', 'flashfire', 'streak']] as const) {
+      const { world, fx, event } = stage(hero);
+      world.actBegan(1, act(id, 100));
+      expect(event({ k: 'dash', s: 1, l: 3, d: Math.PI / 2, a: 0 }), id).toBe(true);
+      expect(fx.fx[0], id).toMatchObject({ kind, y2: 3 });
+      expect(fx.fx[0]!.a, id).toBeLessThanOrEqual(PLAYER_RADIUS * 2);
+    }
+  });
+
+  it('a crescent already on its way is seen to leave the blade, where an arrow is not hurried', () => {
+    for (const [hero, id, loosed] of [['flameWarden', 'blazingCrescent', true], ['flameWarden', 'kindle', undefined], ['bowmaster', 'chargedShot', undefined], ['bowmaster', 'fanOfArrows', undefined]] as const) {
+      const { world } = stage(hero);
+      world.actBegan(1, act(id, 100));
+      expect(world.acts.get(1)?.loosed, id).toBe(loosed);
+    }
+  });
+
+  it('burns the combo of the lance grown to light in the lance’s own violet, and nothing else', () => {
+    const { snap } = stage();
+    const swing = { k: 'atk' };
+    const grown = snap(1, [['wyrmsReach', 3, 1]]);
+    for (const k of ['arc', 'thrust']) {
+      expect(duelHue({ k, hue: 215 }, swing, grown), k).toBeGreaterThan(245);
+      expect(duelHue({ k, hue: 215 }, swing, grown), k).toBeLessThan(270);
+      expect(duelHue({ k, hue: 215 }, swing, snap(1)), k).toBe(215);
+      expect(duelHue({ k, hue: 215 }, { k: 'sk' }, grown), k).toBe(215);
+    }
+    expect(duelHue({ k: 'burst', hue: 20 }, swing, grown)).toBe(20);
+    expect(duelHue({ k: 'arc' }, undefined, undefined)).toBeUndefined();
+  });
+
   it('has nothing to do with anyone else’s effects', () => {
     const { world, fx, event } = stage();
     world.actBegan(1, act('dreadLeap', 100));
@@ -424,6 +452,19 @@ describe('what the client keeps of them', () => {
     expect(fx.fx).toHaveLength(0);
     hit({ n: 'Ember Cut' });
     expect(fx.fx.map((f) => f.kind)).toEqual(['pop']);
+  });
+
+  it('a crescent of fire sets each foe it goes through alight, and not the air beside them', () => {
+    const { world, snap, fx, event } = stage('flameWarden');
+    world.applySnapshot(1, [snap(1), snap(2, [], 4, 1), snap(3)], []);
+    world.interpolate(0.05);
+    expect(event({ k: 'impact', s: 1, x: 3, y: 0, r: 0.8 })).toBe(true);
+    // Whose shot it is nobody says, or somebody else's: the plain one.
+    expect(event({ k: 'impact', x: 3, y: 0, r: 0.8 })).toBe(false);
+    expect(fx.fx).toHaveLength(0);
+    duelHit({ e: 'dmg', s: 1, t: 2, v: 5, n: SKILLS.blazingCrescent!.name }, world, fx);
+    expect(fx.fx).toHaveLength(1);
+    expect(fx.fx[0]).toMatchObject({ kind: 'pop', x: 4, y: 1 });
   });
 
   it('a felled foe lies for as long as it is down, however many snapshots tell of it, and longer if it is felled again', () => {

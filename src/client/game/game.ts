@@ -15,7 +15,7 @@ import { preloadClan } from '../art/sprites.js';
 import { music } from '../audio/music.js';
 import { Casts } from './casts.js';
 import { actClip } from './chibiState.js';
-import { duelFx, duelHit, duelSeen } from './duelFx.js';
+import { duelFx, duelHit, duelHue, duelSeen } from './duelFx.js';
 import { Effects } from './fx.js';
 import { Hud, secondUseLeft } from './hud.js';
 import { OPEN_COLOR } from './openings.js';
@@ -336,7 +336,7 @@ export class Game {
     if (duelFx(ev, this.world, this.fx, (blow) => this.strikeDelay(ev.s, blow))) return;
     const s = pos(ev.s);
     const t = pos(ev.t);
-    const hue = ev.hue ?? 40;
+    const hue = duelHue(ev, this.world.acts.get(ev.s ?? -1), this.world.ents.get(ev.s ?? -1)?.snap) ?? 40;
     const at = (x?: number, y?: number) => ({ x: x ?? s?.x ?? 0, y: y ?? s?.y ?? 0 });
     const weapon = WEAPONS[this.world.ents.get(ev.s ?? -1)?.spawn.weapon ?? ''];
     const base = { x2: 0, y2: 0, follow: null as number | null, hue, r: ev.r ?? 1, a: ev.a ?? 0, d: ev.d ?? 0, burns: weapon?.id === 'flame_sword' };

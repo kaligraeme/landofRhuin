@@ -42,6 +42,8 @@ export interface Act {
   g?: 1;
   /** A swing hurried by a status (Twin Tempo): seconds until the next. */
   every?: number;
+  /** What it flings was on its way at once: it is seen from the throw on, not from its wind-up. */
+  loosed?: boolean;
 }
 
 /** A parry being held, as the client has seen it. */
@@ -284,10 +286,12 @@ export class World {
   /** An attack or skill begins: one wound up in the air takes its user there, and a parry raises their guard. */
   actBegan(id: number, act: Act): void {
     const every = act.k === 'atk' ? this.hurried(id) : undefined;
-    this.acts.set(id, every ? { ...act, every } : act);
+    const skill = SKILLS[act.s ?? ''];
+    // What a blade flings (Blazing Crescent) flies on the instant, and at the nearest foe before a wind-up could show: it is seen to leave the blade.
+    const loosed = act.d <= 0 && skill?.delivery.kind === 'projectile' && !WEAPONS[this.ents.get(id)?.spawn.weapon ?? '']?.ranged;
+    this.acts.set(id, every || loosed ? { ...act, ...(every ? { every } : {}), ...(loosed ? { loosed } : {}) } : act);
     this.guards.delete(id);
     this.travels.delete(id);
-    const skill = SKILLS[act.s ?? ''];
     if (act.d <= 0 || !skill) return;
     if (skill.aloft) this.flights.set(id, { kind: 'aloft', at: act.at, secs: act.d, high: skill.aloft });
     if (skill.during?.some((s) => STATUSES[s.status]?.absorb)) this.guards.set(id, { at: act.at, hitAt: -Infinity, kept: 0 });

@@ -142,19 +142,6 @@ describe('the Flame Warden’s kit', () => {
     expect({ x: loose.x, y: loose.y }).toEqual(at);
   });
 
-  it('marks what the crescent strikes with its own fire, not with the plain ring of a shot', () => {
-    const { inst, warden, dummy } = setup();
-    expect(useSkill(inst, warden, 'blazingCrescent', { x: dummy.x, y: dummy.y })).toBeNull();
-    let struck = 0;
-    let rings = 0;
-    run(inst, 1, (ev) => {
-      if (ev.e === 'dmg' && ev.t === dummy.id) struck++;
-      if (ev.e === 'fx' && ev.k === 'impact') rings++;
-    });
-    expect(struck).toBeGreaterThan(0);
-    expect(rings).toBe(0);
-  });
-
   it('Kindle makes every cut of the Ember Blade flare and sets every foe it strikes alight, without quickening it', () => {
     const { inst, warden, dummy } = setup();
     const cuts = new Set(WEAPONS.flame_sword!.basic.hits.map((id) => SKILLS[id]!.name));
