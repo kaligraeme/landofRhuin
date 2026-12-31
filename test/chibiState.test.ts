@@ -126,6 +126,16 @@ describe('chibi attacks and skills', () => {
     }
   });
 
+  it('begins at the throw for what was on its way at once, unless it has a wind-up of its own', () => {
+    const t = CHIBI_HEROES[heroArtId('flameWarden')]!.timing.q!;
+    expect(t.windup).toBeGreaterThan(0);
+    expect(actFrame(t, 0, 0)).toBe(0);
+    expect(actFrame(t, 0, 0, undefined, true)).toBe(t.windup);
+    expect(actFrame(t, 0, 0.4, undefined, true)).toBe(0);
+    expect(actFrame(t, t.seconds - 0.001, 0, undefined, true)).toBe(t.frames - 1);
+    expect(actFrame(t, t.seconds, 0, undefined, true)).toBeNull();
+  });
+
   it('under Twin Tempo plays each hit of the combo right through before the next, and none slower than it was drawn', () => {
     const every = WEAPONS.twin_blades!.basic.interval / 2;
     const { timing } = CHIBI_HEROES[heroArtId('blademaster')]!;

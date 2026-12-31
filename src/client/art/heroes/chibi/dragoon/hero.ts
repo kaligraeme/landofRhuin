@@ -43,7 +43,7 @@ const TIMING: PerClip<ClipTiming> = {
 
 /**
  * Frames: side on there is room ahead of him for the spearheads of light his thrusts and his charge
- * drive out, the longest (Piercing Thrust) some 325 px, and behind for the lance trailing as he runs,
+ * drive out, the longest some 200 px, and behind for the lance trailing as he runs,
  * the cape, the ponytail, the afterimages of his charge and the back of the dust his sweeps and his
  * landings throw up; toward and away from the viewer he stands centred, with room either side for his
  * sweeps, some 185 px out. All are tall enough for the lance thrust up high in Wyrm's Reach, the light

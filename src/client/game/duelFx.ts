@@ -9,7 +9,7 @@
 import { SKILLS, WEAPONS } from '../../shared/content/classes.js';
 import { STATUSES } from '../../shared/content/statuses.js';
 import { angleTo, clamp, dist } from '../../shared/geometry.js';
-import type { GameEvent } from '../../shared/protocol.js';
+import type { EntitySnap, GameEvent } from '../../shared/protocol.js';
 import { flightPose, VAULT_HIGH, VAULT_SECS, vaulted, type Flight, type FlightPose } from './flight.js';
 import type { Effects, Fx } from './fx.js';
 import { fillMoon } from './moon.js';
@@ -43,17 +43,25 @@ export const DUEL_LIFE: Record<DuelLook, number> = { dust: 1, spear: 0.5, vault:
 const LATE = 0.5;
 /** A dash strikes this much further (tiles) than it takes its user. */
 const PAST = 0.5;
+/** How wide (tiles) the trail of a dash is that a wall turned aside: as the one who made it, for it went down none of the lane it struck. */
+const TURNED = 0.9;
 
 /**
  * The look of its own an effect event has, if it is one of the Duelists' skills going off. The event
  * does not name its skill, so it is told by the hero's latest act: the right kind of effect, when it
- * was due. (A dash that a wall turned aside, `a` 0, struck no lane and keeps its slim streak; a vault
- * strikes only where it lands.)
+ * was due.
  */
-export function duelLook(ev: { k: string; a?: number }, act: { at: number; d: number; s?: string } | undefined, now: number): DuelLook | null {
+export function duelLook(ev: { k: string }, act: { at: number; d: number; s?: string } | undefined, now: number): DuelLook | null {
   const own = act?.s !== undefined && Object.hasOwn(LOOKS, act.s) ? LOOKS[act.s] : undefined;
-  if (!act || !own || own.k !== ev.k || Math.abs(now - act.at - act.d) > LATE || (ev.k === 'dash' && !ev.a && own.look !== 'vault')) return null;
+  if (!act || !own || own.k !== ev.k || Math.abs(now - act.at - act.d) > LATE) return null;
   return own.look;
+}
+
+/** The hue of the lance of light, for the sweeps and thrusts of the combo it lengthens. */
+const REACH_HUE = 257;
+/** The hue an effect event's look is painted in: that of its skill, but a swing of the lance grown under Wyrm's Reach burns as the lance itself does. */
+export function duelHue(ev: { k: string; hue?: number }, act: { k: string } | undefined, snap: EntitySnap | undefined): number | undefined {
+  return (ev.k === 'arc' || ev.k === 'thrust') && act?.k === 'atk' && snap && statusLeft(snap, 'wyrmsReach', 0) >= 0 ? REACH_HUE : ev.hue;
 }
 
 /** How long it is until a hero's painted blow falls, seconds from now: the slash of it or the thrust, or else just the end of its wind-up (Game.strikeDelay). */
@@ -115,6 +123,8 @@ export function duelFx(ev: Extract<GameEvent, { e: 'fx' }>, world: World, fx: Ef
   const base = { x, y, x2: 0, y2: 0, follow: null as number | null, hue: ev.hue ?? 0, r: ev.r ?? 1, a: ev.a ?? 0, d, stone: world.theme.palette.floor, ...(mine ? {} : { faint: true }) };
   const look = duelLook(ev, act, now);
   if (!look) {
+    // Where Blazing Crescent goes through a foe, the foe itself flares up (duelHit).
+    if (ev.k === 'impact' && WEAPONS[e.spawn.weapon ?? '']?.id === 'flame_sword') return true;
     // The combo under Twin Tempo, whatever else it does.
     if ((ev.k !== 'arc' && ev.k !== 'thrust') || act?.k !== 'atk' || statusLeft(e.snap, 'twinTempo', 0) < 0) return false;
     fx.add({ ...base, kind: 'tempo', follow: id, power: ev.k === 'thrust' ? 1 : 0, born: now + strike(ev.k), life: TEMPO_FADE });
@@ -127,8 +137,9 @@ export function duelFx(ev: Extract<GameEvent, { e: 'fx' }>, world: World, fx: Ef
     case 'streak': {
       // They face the way they go, and are where it ends already as far as the server is concerned.
       world.travels.set(id, { d, at: now });
-      const l = (ev.l ?? 0) + (look === 'vault' ? 0 : PAST);
-      const lane = { ...base, kind: look, x2: x + Math.cos(d) * l, y2: y + Math.sin(d) * l, born: now, life };
+      // One that a wall turned aside leaves its fire or its cuts the way its user went, and says no more than that.
+      const l = (ev.l ?? 0) + (look === 'vault' || !ev.a ? 0 : PAST);
+      const lane = { ...base, a: ev.a || TURNED, kind: look, x2: x + Math.cos(d) * l, y2: y + Math.sin(d) * l, born: now, life };
       if (look !== 'vault') fx.add(lane);
       else {
         const def = SKILLS.vaultStrike?.delivery;
@@ -158,7 +169,8 @@ export function duelFx(ev: Extract<GameEvent, { e: 'fx' }>, world: World, fx: Ef
 
 /**
  * A blow is seen to land: one that found its foe open bursts turquoise, cut the way it went, and any
- * struck by the bearer of Kindle flares up. (Fire that goes on burning is no blow.)
+ * struck by the bearer of Kindle flares up, or that a Blazing Crescent goes through. (Fire that goes on
+ * burning is no blow.)
  */
 export function duelHit(ev: Extract<GameEvent, { e: 'dmg' }>, world: World, fx: Effects): void {
   const foe = world.ents.get(ev.t);
@@ -171,7 +183,7 @@ export function duelHit(ev: Extract<GameEvent, { e: 'dmg' }>, world: World, fx: 
     const d = blast && dist(blast, foe) > 0.3 ? angleTo(blast, foe) : angleTo(from, foe);
     fx.add({ ...at, kind: 'opened', r: clamp(foe.spawn.radius * 1.5, 0.9, 3), d, life: 0.5 });
   }
-  if (statusLeft(from.snap, 'kindle', 0) >= 0 && !DOTS.has(ev.n ?? '')) fx.add({ ...at, kind: 'pop', r: clamp(foe.spawn.radius * 1.15, 0.65, 1.8), life: 0.4 });
+  if (ev.n === SKILLS.blazingCrescent?.name || (statusLeft(from.snap, 'kindle', 0) >= 0 && !DOTS.has(ev.n ?? ''))) fx.add({ ...at, kind: 'pop', r: clamp(foe.spawn.radius * 1.15, 0.65, 1.8), life: 0.4 });
 }
 /** What damage over time is called. */
 const DOTS = new Set(Object.values(STATUSES).filter((s) => s.dot).map((s) => s.name));
@@ -453,8 +465,9 @@ function drawPop(g: G, f: Fx, age: number, now: number): void {
   const k = age / f.life;
   stamp(g, EMBER, 0, 0, f.r * 1.7, f.r * 1.7, 0.85 * (1 - k) ** 1.4);
   if (k < 0.45) {
-    g.fillStyle = `rgba(${HOT}, ${1 - k / 0.45})`;
-    star(g, 0, 0, f.r * (0.7 + 0.8 * k), f.seed, 0.24);
+    // Its core burns down white-hot: paled, it would be a dull patch.
+    g.fillStyle = `rgba(${HOT}, 1)`;
+    star(g, 0, 0, f.r * (1 - 1.8 * k), f.seed, 0.24);
   }
   for (let i = 0; i < 7; i++) {
     const a = ((i + 0.6 * roll(f.seed, i, 1)) / 7) * TAU;
@@ -670,6 +683,8 @@ function indrawn(g: G, f: Fx, k: number, marks: readonly { x: number; y: number;
   }
 }
 
+/** Seconds the ball of an Inferno Burst veils those in it, whoever set it off among them. */
+const FLASH = 0.1;
 function infernoOver(g: G, f: Fx, age: number, now: number): void {
   const lead = f.lead ?? 0;
   const since = age - lead;
@@ -677,8 +692,8 @@ function infernoOver(g: G, f: Fx, age: number, now: number): void {
   const life = f.life - lead;
   const k = since / life;
   const { r } = f;
-  // It goes up over everyone, but only for a moment: then they stand in it.
-  if (since < 0.22) ball(g, f, since, life, r * out(since / 0.11, 2.6), 0.6 * (1 - since / 0.22));
+  // It goes up over everyone, but only for a blink: then they stand in it.
+  if (since < FLASH) ball(g, f, since, life, r * out(since / 0.11, 2.6), 0.55 * (1 - since / FLASH));
   // Flames leap up round its near edge, and wherever a foe that was open stands.
   const alive = clamp((1 - k) * 1.7, 0, 1);
   const n = Math.round(6 + r * 3);
@@ -1016,9 +1031,9 @@ export const LANCE_LONG = (() => {
 })();
 
 /**
- * Wyrm's Reach: the lance itself, grown to a giant of light, thin and see-through. It lies along the
- * weapon's own line, `grown` (1 or more) times as long as that is. Seen end on it is as short as the
- * real one is.
+ * Wyrm's Reach: the lance itself, grown to a giant of light: a violet shaft as thick as an arm with a
+ * great barbed blade, white-hot down its middle. It lies along the weapon's own line, `grown` (1 or
+ * more) times as long as that is. Seen end on it is as short as the real one is.
  */
 export function drawLanceOfLight(g: G, line: Held, grown: number, now: number, strength: number): void {
   const vx = line.tip.x - line.butt.x;
@@ -1031,36 +1046,33 @@ export function drawLanceOfLight(g: G, line: Held, grown: number, now: number, s
   g.translate(line.butt.x, line.butt.y);
   g.rotate(Math.atan2(vy, vx));
   g.globalAlpha *= strength;
-  const neck = Math.min(L * 0.72, Math.max(own, L - 2.3));
+  const neck = Math.min(L * 0.66, Math.max(own, L - 2.9));
+  /** All of it, `w` times as thick, its point `short` of the end: the shaft, two barbs swept back, and the blade drawn out from between them. */
   const body = (w: number, short: number): void => {
     g.beginPath();
     g.moveTo(own * 0.1, 0);
-    g.lineTo(own * 0.5, -0.09 * w);
-    g.lineTo(neck, -0.13 * w);
-    g.lineTo(neck - 0.28 * w, -0.4 * w);
-    g.lineTo(L - short, 0);
-    g.lineTo(neck - 0.28 * w, 0.4 * w);
-    g.lineTo(neck, 0.13 * w);
-    g.lineTo(own * 0.5, 0.09 * w);
+    for (const side of [-1, 1]) {
+      const half: [number, number][] = [[own * 0.5, 0.12], [neck - 0.1 * w, 0.17], [neck - 0.62 * w, 0.62], [neck + 0.34 * w, 0.44]];
+      for (const [x, y] of side < 0 ? half : half.reverse()) g.lineTo(x, side * y * w);
+      if (side < 0) g.lineTo(L - short, 0);
+    }
     g.closePath();
     g.fill();
   };
-  g.fillStyle = `rgba(${VIOLET}, 0.24)`;
-  body(1.7, 0);
-  g.fillStyle = `rgba(${VIOLET}, 0.5)`;
-  body(1, 0.12);
-  g.fillStyle = `rgba(${LILAC}, 0.6)`;
-  body(0.4, 0.45);
+  for (const [w, short, color] of [[1.55, 0, `rgba(${VIOLET}, 0.26)`], [1, 0.12, `rgba(${VIOLET}, 0.8)`], [0.66, 0.36, `rgba(${LILAC}, 0.9)`], [0.3, 0.8, 'rgba(255, 255, 255, 0.95)']] as const) {
+    g.fillStyle = color;
+    body(w, short);
+  }
   // Light running up it to the point.
   for (let i = 0; i < 4; i++) {
     const k = (now * 1.5 + i / 4) % 1;
     const at = own * 0.5 + (L - own * 0.5 - 0.5) * k;
-    g.fillStyle = `rgba(246, 240, 255, ${0.85 * Math.sin(Math.PI * k)})`;
+    g.fillStyle = `rgba(255, 255, 255, ${0.95 * Math.sin(Math.PI * k)})`;
     g.beginPath();
-    g.moveTo(at + 0.32, 0);
-    g.lineTo(at, -0.075);
-    g.lineTo(at - 0.5, 0);
-    g.lineTo(at, 0.075);
+    g.moveTo(at + 0.4, 0);
+    g.lineTo(at, -0.13);
+    g.lineTo(at - 0.6, 0);
+    g.lineTo(at, 0.13);
     g.closePath();
     g.fill();
   }
@@ -1073,7 +1085,10 @@ export function drawLanceOfLight(g: G, line: Held, grown: number, now: number, s
 const CRIMSON = '255, 40, 76';
 const ROSE = '255, 176, 186';
 const BLOOD = '96, 6, 26';
-const WIND = '226, 226, 236';
+/** The wind of the double spin, as the painted ribbons round the Blademaster have it: pale at its edge, blue in its body, and its shaded side. */
+const WIND = '226, 226, 240';
+const GUST = '132, 132, 226';
+const GUST_DARK = '58, 54, 132';
 
 /** A leaf of light bent along a curve from `a` to `b` through `mid`, `wide` across at its middle. */
 function leaf(g: G, a: Point, mid: Point, b: Point, wide: number): void {
@@ -1124,8 +1139,8 @@ function drawGale(g: G, f: Fx, age: number, layer: Layer): void {
   const n = 15;
   for (let i = 0; i < n; i++) {
     // Each sets off a little after the last, runs in along a spiral and thins out near the middle.
-    const late = 0.14 * roll(f.seed, i, 1);
-    const t = clamp((age - late) / (f.life - 0.14), 0, 1);
+    const late = 0.06 * roll(f.seed, i, 1);
+    const t = clamp((age - late) / (f.life - 0.06), 0, 1);
     if (t <= 0 || t >= 1) continue;
     const over = i % 5 === 4;
     if (over !== (layer === 'over')) continue;
@@ -1138,7 +1153,7 @@ function drawGale(g: G, f: Fx, age: number, layer: Layer): void {
       return { x: Math.cos(a0 + turn * s ** 1.15) * d, y: Math.sin(a0 + turn * s ** 1.15) * d };
     };
     const fade = Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.6 * (over ? 0.55 : 1);
-    for (const [wide, color, set] of [[0.42, `rgba(120, 124, 146, ${0.4 * fade})`, 0.05], [0.2, `rgba(${WIND}, ${0.72 * fade})`, 0], [0.06, `rgba(${CRIMSON}, ${0.85 * fade})`, -0.1]] as const) {
+    for (const [wide, color, set] of [[0.46, `rgba(${GUST_DARK}, ${0.55 * fade})`, 0.05], [0.28, `rgba(${GUST}, ${0.85 * fade})`, 0], [0.09, `rgba(${WIND}, ${0.95 * fade})`, -0.09]] as const) {
       const steps = 18;
       const back: Point[] = [];
       g.fillStyle = color;
