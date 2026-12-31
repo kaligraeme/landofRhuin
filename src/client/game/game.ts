@@ -34,6 +34,8 @@ const CAUGHT_UP = 0.4;
 const CATCH_UP = 0.8;
 /** How far off (tiles) someone else's landing still shakes the ground under you. */
 const FELT = 12;
+/** How much lower (tiles) than the others the number of a blow on an open foe starts. */
+const OPEN_LOWER = 0.5;
 /** The longest a press waits for the skill before it to let go (seconds): after that the moment it was meant for has passed. */
 const PRESS_WAITS = 0.4;
 /** How long after that it is sent (seconds), so that a quick message does not bring it a hair too soon. */
@@ -41,11 +43,11 @@ const TURN_MARGIN = 0.02;
 /** One that came too soon all the same is sent again after this long (seconds). */
 const TRY_AGAIN = 0.05;
 
-/** A skill you pressed: its slot, and when (client seconds). */
+/** A skill you pressed, and when (client seconds). `again`: it has been sent once already, too soon. */
 interface Press {
-  index: number;
   id: string;
   at: number;
+  again?: true;
 }
 
 export class Game {
@@ -247,8 +249,10 @@ export class Game {
             if (ev.t === w.meId && taken > 1500) this.renderer.shake(0.6);
           }
         } else if (mine) {
-          // A blow that found its foe open says so, in the colour of its ring; a critical one is bigger still, and has its mark.
-          if (ev.o) this.fx.text(`OPEN ${ev.v}${ev.c ? '!' : ''}`, t.x, t.y, OPEN_COLOR, ev.c ? 26 : 20);
+          // A blow that found its foe open says so, in the colour of its ring; a critical one is bigger
+          // still, and has its mark. It comes hard on the heels of the blow that opened them, whose
+          // number is still there: it starts lower, or being so wide it would be put far off to the side.
+          if (ev.o) this.fx.text(`OPEN ${ev.v}${ev.c ? '!' : ''}`, t.x, t.y + OPEN_LOWER, OPEN_COLOR, ev.c ? 26 : 20);
           else this.fx.text(`${ev.v}${ev.c ? '!' : ''}`, t.x, t.y, ev.c ? '#ffd76a' : '#ffffff', ev.c ? 20 : 15);
           if (ev.c) this.renderer.shake(0.25);
         } else if (ev.v > 0) {
@@ -677,10 +681,10 @@ export class Game {
     // it would only be refused (and one to stand still for would hold you in place for nothing until
     // it was); the last one pressed is the one that is wanted. A key held down will come round again.
     if (this.cooldownOf(id) <= 0 && this.lockLeft(now) > 0) {
-      if (!held) this.waiting = { index, id, at: now };
+      if (!held) this.waiting = { id, at: now };
       return;
     }
-    this.sendSkill({ index, id, at: now }, now);
+    this.sendSkill({ id, at: now }, now);
   }
   /** Until when the last skill sent keeps the server from taking another (client seconds). */
   private lockedUntil = 0;
@@ -743,11 +747,12 @@ export class Game {
     }
   }
 
-  /** The server says a skill was not ready. If it should have been, the message only came a hair too soon: it has another turn, unless something else is waiting. */
+  /** The server says a skill was not ready. If it should have been, its message only overtook the clock by a hair: it has one more turn, unless something else is waiting. */
   private tooSoon(id: string): void {
+    const press = this.tried;
+    if (press?.id !== id || press.again || this.waiting || this.cooldownOf(id) > 0) return;
     const now = performance.now() / 1000;
-    if (this.tried?.id !== id || this.waiting || this.cooldownOf(id) > 0) return;
-    this.waiting = this.tried;
+    this.waiting = { id, at: now, again: true };
     this.lockedUntil = now + TRY_AGAIN - TURN_MARGIN;
   }
 

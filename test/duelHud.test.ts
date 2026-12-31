@@ -235,23 +235,23 @@ describe('a skill pressed while the one before it still holds it back', () => {
     }
   });
 
-  it('that came a hair too soon all the same is sent again', async () => {
-    const s = await session(LANCE, [{ x: 3 }]);
-    s.aim(3, 0);
-    // The first message dawdles and the second does not.
-    s.lag = 0.1;
-    s.key('q');
-    s.run(0.05);
-    s.rightMouse();
-    s.run(0.1);
-    s.lag = 0.02;
-    s.run(0.5);
-    expect(ids(s).slice(0, 2)).toEqual(['sweepingStrike', 'piercingThrust']);
-    expect(new Set(ids(s).slice(2))).toEqual(new Set(['piercingThrust']));
-    expect(used(s, 'piercingThrust')).toBe(true);
-    const n = ids(s).length;
-    s.run(1);
-    expect(ids(s)).toHaveLength(n);
+  it('that came a hair too soon all the same is sent once more, over a slow line too', async () => {
+    for (const [first, second] of [[0.1, 0.02], [0.17, 0.09]] as const) {
+      const s = await session(LANCE, [{ x: 3 }]);
+      s.aim(3, 0);
+      // The first message dawdles and the second does not.
+      s.lag = first;
+      s.key('q');
+      s.run(0.05);
+      s.rightMouse();
+      s.run(first);
+      s.lag = second;
+      s.run(0.6);
+      expect(ids(s), `${first}`).toEqual(['sweepingStrike', 'piercingThrust', 'piercingThrust']);
+      expect(used(s, 'piercingThrust'), `${first}`).toBe(true);
+      s.run(1);
+      expect(ids(s), `${first}`).toHaveLength(3);
+    }
   });
 });
 

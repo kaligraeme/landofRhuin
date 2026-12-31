@@ -135,10 +135,18 @@ test('a party with an AI Flame Warden clears the first room', async ({ browser }
   await expect(page.locator('.hero-card')).toHaveText([/^Dragoon · Lance/, /^Blademaster · Twin Blades/, /^Flame Warden · Ember Blade/]);
   await page.locator('.hero-card[data-hero="flameWarden"]').click();
   await expect(page.locator('.hero-card.selected')).toContainText('Flame Warden · Ember Blade');
-  await expect(page.locator('.skill-list .sname')).toContainText(['Ember Slash', 'Searing Cut', 'Flare Thrust', 'Ring of Fire', 'Pyre Drop', 'Blazing Crescent', 'Flashfire', 'Inferno Burst', 'Kindle', 'Firebeast', 'Firebeast Claw chain', 'Bloodrush', 'Second Wind']);
+  await expect(page.locator('.skill-list .sname')).toContainText(['Ember Slash', 'Searing Cut', 'Flare Thrust', 'Ring of Fire', 'Pyre Drop', 'Inferno Burst', 'Blazing Crescent', 'Flashfire', 'Kindle', 'Firebeast', 'Firebeast Claw chain', 'Bloodrush', 'Second Wind']);
   // Under the combo, what landing it brings; on each skill it can go into, a word for what that adds.
   await expect(page.locator('.gleam-note')).toContainText('Land the fifth and your weapon gleams for 4s');
-  await expect(page.locator('.skill-row .gleam-tag')).toHaveText(['WIDE', 'SLIP', 'POWER', 'SHARE']);
+  await expect(page.locator('.skill-row .gleam-tag')).toHaveText(['SPREAD', 'WIDE', 'SLIP', 'SHARE']);
+  // What an opening is stands once, with the right-click skill, each Duelist's own opening in it.
+  const opening = page.locator('.skill-list .open-note');
+  for (const [hero, skill, own] of [['dragoon', 'Piercing Thrust', 'winding up a heavy attack'], ['blademaster', 'Executioner', 'below half its health'], ['flameWarden', 'Inferno Burst', 'that you set on fire in the last 2s']] as const) {
+    await page.locator(`.hero-card[data-hero="${hero}"]`).click();
+    await expect(page.locator('.skill-row.opening .sname')).toHaveText(skill);
+    await expect(opening).toHaveCount(1);
+    await expect(opening).toContainText(`stunned, in the air, staggered or ${own}`);
+  }
   await expect(page.locator('.hero-card[data-hero="flameWarden"] img')).toHaveAttribute('src', /^data:image\/png/);
 
   // Cara plays the Ranger; the server sends the AI Duelist as the Flame Warden.
@@ -207,7 +215,7 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
   // Keep every message the hotbar shows, since a later one soon replaces it, and count every blow
   // the server reports landing on Dana's Firebeast (Immune, as it arrives over the wire).
   await page.evaluate(() => {
-    const w = window as unknown as { rhuin: { game: Game }; said: string[]; immune: number; combo: Set<string>; lit: Set<string>; spent: string[] };
+    const w = window as unknown as { rhuin: { game: Game }; said: string[]; immune: number; combo: Set<string>; lit: Set<string>; spent: string[]; open: { ring: number; blows: number } };
     const g = w.rhuin.game;
     const said: string[] = (w.said = []);
     const show = g.hud.error.bind(g.hud);
@@ -221,7 +229,10 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
     // While her weapon gleams, the plates of the slots that say so (lit, or dim on cooldown).
     const lit: Set<string> = (w.lit = new Set());
     const spent: string[] = (w.spent = []);
+    // Frames with the turquoise ring on the right-click slot, and her blows that found a foe open.
+    const open = (w.open = { ring: 0, blows: 0 });
     const look = (): void => {
+      if (document.querySelector('.hotbar .slot[data-skill="infernoBurst"].open')) open.ring++;
       const plates = [...document.querySelectorAll<HTMLElement>('.hotbar .slot .gleam-plate')].filter((e) => e.offsetWidth > 0).map((e) => e.textContent);
       if (plates.length) lit.add(plates.join(' '));
       const slot = document.querySelector('.hotbar .slot.basic:not(.form-basic)');
@@ -232,9 +243,10 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
     w.immune = 0;
     const handle = g.onEvent.bind(g);
     g.onEvent = (ev: unknown) => {
-      const e = ev as { e: string; k?: string; t?: number; i?: number; s?: string; g?: 1 };
+      const e = ev as { e: string; k?: string; t?: number; i?: number; s?: string | number; g?: 1; o?: 1 };
       if (e.e === 'fx' && e.k === 'immune' && e.t === g.world.meId) w.immune++;
-      if (e.e === 'act' && e.i === g.world.meId && e.g) spent.push(e.s!);
+      if (e.e === 'act' && e.i === g.world.meId && e.g) spent.push(e.s as string);
+      if (e.e === 'dmg' && e.s === g.world.meId && e.o) open.blows++;
       handle(ev);
     };
   });
@@ -359,14 +371,21 @@ test('a Flame Warden player becomes the Firebeast: the hotbar greys, only the cl
   while (Date.now() < deadline && (cleared < 2 || !g.spent.length)) {
     if (g.aim !== null) await page.mouse.move(width / 2 + Math.cos(g.aim) * 120, height / 2 + Math.sin(g.aim) * 120);
     if (g.lit.length) for (const k of ['q', 'e', 'r']) await page.keyboard.press(k);
+    // Right click straight after, while whatever those opened still is.
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
     await page.waitForTimeout(100);
     cleared = (await world(page))?.cleared ?? 0;
     g = await gleam();
   }
   expect(cleared).toBeGreaterThanOrEqual(2);
-  expect(g.lit).toEqual(['WIDE SLIP POWER SHARE']);
+  expect(g.lit).toEqual(['SPREAD WIDE SLIP SHARE']);
   expect(g.spent.length, 'skills used with a Gleam').toBeGreaterThan(0);
-  expect(['flashfire', 'infernoBurst', 'kindle']).toContain(g.spent[0]);
+  expect(['blazingCrescent', 'flashfire', 'kindle', 'infernoBurst']).toContain(g.spent[0]);
+  const open = await page.evaluate(() => (window as unknown as { open: { ring: number; blows: number } }).open);
+  // No blow finds a foe open that the slot did not say was.
+  if (open.blows) expect(open.ring).toBeGreaterThan(0);
+  test.info().annotations.push({ type: 'open', description: `${open.blows} blows found a foe open; the ring showed for ${open.ring} frames.` });
   test.info().annotations.push({ type: 'gleam', description: `Used with a Gleam: ${g.spent.join(', ')}.` });
   expect(errors).toEqual([]);
   await page.context().close();

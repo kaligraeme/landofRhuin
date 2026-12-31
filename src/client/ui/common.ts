@@ -1,6 +1,7 @@
 /** Shared UI pieces: the animated backdrop, tooltips and skill descriptions. */
 import { SKILLS } from '../../shared/content/classes.js';
 import { h } from '../dom.js';
+import { OPEN_COLOR } from '../game/openings.js';
 
 /** Drifting motes of light behind the title and lobby screens. */
 export function createBackdrop(): { el: HTMLCanvasElement; stop: () => void } {
@@ -97,5 +98,5 @@ export function skillTooltip(id: string, again = 0): Node {
   const d = s.delivery;
   const reach = d.kind === 'ground' || d.kind === 'leap' ? `Range ${d.range}` : d.kind === 'projectile' ? `Range ${d.range}` : d.kind === 'dash' ? `Dash ${d.distance}` : '';
   const bits = [SLOT_LABEL[s.slot] ?? '', s.windup > 0 ? `${s.commit ? 'Commits you' : 'Wind-up'} ${s.windup}s` : '', s.cooldown > 0 ? `Cooldown ${s.cooldown}s` : '', s.again ? `Twice within ${s.again}s` : '', s.mp ? `${s.mp} MP` : '', s.stamina ? `${s.stamina} stamina` : '', s.hpCost ? `Costs ${Math.round(s.hpCost * 100)}% HP` : '', s.aggro && s.aggro > 1 ? `${s.aggro}× aggro` : '', reach].filter(Boolean);
-  return h('div', null, h('div', { class: 'tt-name' }, s.name), h('div', { class: 'tt-meta' }, bits.join(' · ')), again > 0 ? h('div', { class: 'tt-again' }, `Ready once more for ${again.toFixed(1)}s, whatever its cooldown says.`) : null, h('div', null, s.description), s.opening ? h('div', { class: 'tt-open' }, h('b', null, 'Open: '), 'a turquoise ring marks an open foe, and this skill’s slot while one is within reach.') : null, s.gleam ? h('div', { class: 'tt-gleam' }, h('b', null, 'Gleam: '), s.gleam.text) : null);
+  return h('div', null, h('div', { class: 'tt-name' }, s.name), h('div', { class: 'tt-meta' }, bits.join(' · ')), again > 0 ? h('div', { class: 'tt-again' }, `Ready once more for ${again.toFixed(1)}s, whatever its cooldown says.`) : null, h('div', null, s.description), s.opening ? h('div', { class: 'tt-open', style: `--open:${OPEN_COLOR}` }, h('b', null, 'Open: '), 'a turquoise ring marks an open foe, and this skill’s slot while one is within reach.') : null, s.gleam ? h('div', { class: 'tt-gleam' }, h('b', null, 'Gleam: '), s.gleam.text) : null);
 }
