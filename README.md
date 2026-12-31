@@ -188,6 +188,8 @@ Q and the right click are ready again after 8s, E after 9s and R after 30s, whic
   seconds down. What gets you out of trouble is E, during which nothing can touch you, and the dodge
   roll.
 
+![Each Duelist's Q opening a pack of foes, and their right click striking it for double](docs/screenshots/duelists-openings.jpg)
+
 In the world each skill is drawn out to exactly where it strikes: a wave of dust, a gale along the floor,
 a lane of fire. Foes off their feet lie on their backs, foes on fire have flames on them, and R shows on
 the weapon itself for as long as it lasts: a giant lance of light, crimson edges, a torch.
