@@ -470,7 +470,8 @@ describe('what the client keeps of them', () => {
   it('under Wyrm’s Reach a thrust ends at the wall it meets, but never short of the lance’s own length', () => {
     const { snap, world } = stage();
     const map = createMap(40, 5);
-    for (let x = 1; x < 12; x++) map.tiles[2 * map.w + x] = T_FLOOR;
+    // A long room, a wall, and another room past it.
+    for (let x = 1; x < 39; x++) if (x < 12 || x > 13) map.tiles[2 * map.w + x] = T_FLOOR;
     Object.assign(world, { map });
     const own = reach('piercingThrust');
     const thrust = (x: number, k: 'thrust' | 'arc' = 'thrust') => reached({ e: 'fx', k, s: 1, x, y: 2.5, d: 0, r: own + STATUSES.wyrmsReach!.reach! }, world);

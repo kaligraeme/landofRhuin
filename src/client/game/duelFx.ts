@@ -109,9 +109,9 @@ export function reached(ev: Extract<GameEvent, { e: 'fx' }>, world: World): { ev
   const from = { x: ev.x ?? e.x, y: ev.y ?? e.y };
   const far = ev.r ?? 0;
   const d = ev.d ?? 0;
-  let r = Math.max(0, far - (STATUSES.wyrmsReach?.reach ?? 0));
+  let r = 0;
   while (r < far && isWalkable(world.map, Math.floor(from.x + Math.cos(d) * r), Math.floor(from.y + Math.sin(d) * r))) r += 0.1;
-  return { ev: { ...ev, r: Math.min(r, far) }, walled: false };
+  return { ev: { ...ev, r: clamp(r, far - (STATUSES.wyrmsReach?.reach ?? 0), far) }, walled: false };
 }
 
 /**
