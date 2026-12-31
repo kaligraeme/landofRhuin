@@ -77,6 +77,10 @@ Every skill is aimed at the cursor:
 
 A few heavy skills have a short wind-up; moving or rolling cancels it.
 
+After a skill you can use no other for a quarter of a second. **A press in that time waits its turn:**
+it goes off as soon as it can, toward where you point by then. If you press two, the last one counts,
+and a dodge roll drops it. A press on a skill still on cooldown, or during a wind-up, does not wait.
+
 ## Roles and heroes
 
 Pick a role, then one of its heroes. Each hero carries one weapon of their own, so choosing your
@@ -97,9 +101,9 @@ hero chooses your weapon. A role starts on its first hero until you pick another
 | Mystic Sword & Wand | Spellblade | Runic Ward (barriers) · Spellblade Rush · Arc Lightning · Lifebinding Sigil (damage and heal) · Astral Cleave |
 | Crossbow | Arbalest | Piercing Bolt · Explosive Bolt · Tumble Shot · Scattershot · Siege Barrage |
 | Longbow | Bowmaster | Charged Shot · Volley · Snare Trap · Fan of Arrows · Rain of Ruin |
-| Lance | Dragoon | Sweeping Strike · Piercing Thrust · Vault Strike · Whirling Lance · Skewer |
-| Twin Blades | Blademaster | Rising Slash · Whirlwind · Blademaster's Lunge · Executioner · Cataclysm Blades |
-| Ember Blade | Flame Warden | Blazing Crescent (a piercing crescent of flame) · Flashfire (a 6-tile dash that sets foes burning) · Inferno Burst (a blast just ahead of you that throws foes back) · Kindle (8s: attacks 25% faster, every foe struck catches fire) · Firebeast (see below) |
+| Lance | Dragoon | Piercing Thrust (one long thrust, 8 tiles) · Sweeping Strike (takes the crowd's legs from under it) · Vault Strike (vaults over the crowd, up to 7 tiles) · Wyrm's Reach (6s: a giant lance of light, 5 tiles more reach and 15% more damage) · Skewer (a 9-tile charge, potency 680) |
+| Twin Blades | Blademaster | Executioner (both blades come down in a cross) · Galeturn (a spin that drags foes in and stuns them) · Blademaster's Lunge (4 tiles through your foes, twice) · Twin Tempo (6s: attacks twice as fast) · Cataclysm Blades (a ruinous spin, potency 900) |
+| Ember Blade | Flame Warden | Inferno Burst (blows up the ground just ahead of you) · Blazing Crescent (a crescent of flame that pierces a whole line) · Flashfire (a 7-tile dash that sets foes on fire) · Kindle (6s: every blow flares and sets foes on fire) · Firebeast (see below) |
 
 Role skills: the Tank has **Challenge** (taunt everything nearby) and **Rallying Bulwark**. The
 Mage has **Arcane Blink** and **Mana Font**. The Ranger has **Vault** and **Field Dressing**. The
@@ -109,7 +113,7 @@ The Sage's Staff is the party's healer. An AI companion filling the Mage slot is
 (unless the server is started with `--companions` naming another Mage, which comes first); the other
 AI companions play any of their role's heroes. A party without a Staff gets the *Ward of Rhuin*: 15% less damage taken and a slow heal in combat.
 
-In AI-only test runs, Duelists deal about 1,600 damage per second (the Flame Warden nearly 2,000),
+In AI-only test runs, Duelists deal about 1,700 damage per second (the Flame Warden over 2,000),
 Rangers about 1,100, Mages about 700 and Tanks 600 (Guardian) to 800 (Dark Knight, a fifth of it with
 the slashes of his Parry).
 
@@ -149,6 +153,67 @@ its job, and each Tank does it differently:
 The rules for them are in `content/classes.ts` (`commit`, `during`, `liveAim`, `aloft`), `content/statuses.ts`
 (`absorb`, `miss`, `aura`, `airborne`) and `sim/combat.ts`; how they look is in `client/game/tankFx.ts`
 and `client/game/flight.ts`.
+
+### The Duelists' skills
+
+The three Duelists share a structure too, built round one rule: **a foe that is *open* takes double
+damage from your right click.**
+
+| Key | Its job | Dragoon | Blademaster | Flame Warden |
+| --- | --- | --- | --- | --- |
+| **Q** | Attack and crowd control | **Sweeping Strike**: potency 160 to every foe within 5 tiles in front of you, swept off its feet and stunned for 1s | **Galeturn**: potency 160 to every foe within 4.5 tiles, all around, dragged up to 3 tiles in and stunned for 1s | **Blazing Crescent**: potency 100 to every foe in a line up to 11 tiles long; they burn for 6s and are slowed for 3s |
+| **Right mouse** | The heavy blow, double on an open foe | **Piercing Thrust**: potency 400 to every foe in a line 8 tiles long | **Executioner**: potency 450 to every foe in a broad line 5 tiles long, after a 0.4s wind-up | **Inferno Burst**: potency 450 to every foe within 3 tiles of a blast just ahead of you |
+| | Their own opening | A foe winding up a heavy attack or a spell (its cast bar shows) | A foe below half its health | A foe they set on fire in the last 2s |
+| **E** | In, or out | **Vault Strike**: over the crowd, up to 7 tiles to your aim, potency 180 to every foe within 2.5 tiles of where you land | **Blademaster's Lunge**: 4 tiles through your foes, potency 80 to each, and once more within 2s | **Flashfire**: 7 tiles through your foes, potency 100 to each; they burn for 6s |
+| **R** | Six seconds all out | **Wyrm's Reach**: your combo and Piercing Thrust reach 5 tiles further, and you deal 15% more damage | **Twin Tempo**: you attack twice as fast, a swing every 0.45s, and the wind-ups of Executioner and Cataclysm Blades are halved | **Kindle**: every blow flares for potency 50 more and sets the foe on fire |
+
+Q and the right click are ready again after 8s, E after 9s and R after 30s, whichever Duelist you play.
+
+- **What opens a foe.** One that is stunned, in the air, off its feet or staggered is open to every
+  Duelist, whoever did it: a Tank's Gravebreaker or Dawnbreak lays a whole pack open. Each Duelist
+  has an opening of their own as well, so nobody has to wait for a Tank. The damage is doubled once,
+  however many reasons there are. It is the right click's alone: no other skill gains by it, nor does
+  the combo.
+- **Q, then right click.** Your Q leaves a pack open for long enough to follow it. No stun holds a boss,
+  an elite or a sentry, so on them it is your own opening that counts, or the 4 seconds a boss is
+  staggered.
+- **Turquoise means open.** An open foe has a turquoise ring round its feet, and your right-click slot
+  wears the same ring while one is within reach, whether or not you are aiming at it. When the blow
+  finds one, its number is turquoise too, larger, and reads **OPEN**.
+- **The Lunge comes twice.** After the first, its slot stays lit for 2s with a **2** in the corner and
+  an edge that runs down. Lunge again in that time, any way you like: on through them, or back out. The
+  second costs nothing, for the cooldown runs from the first. It takes a press of its own: a key held
+  down does not spend it.
+- **R does not protect you.** Unlike the Tanks', it is all attack, and a bar over the hotbar counts its
+  seconds down. What gets you out of trouble is E, during which nothing can touch you, and the dodge
+  roll.
+
+In the world each skill is drawn out to exactly where it strikes: a wave of dust, a gale along the floor,
+a lane of fire. Foes off their feet lie on their backs, foes on fire have flames on them, and R shows on
+the weapon itself for as long as it lasts: a giant lance of light, crimson edges, a torch.
+
+The rules are in `content/classes.ts` (`opening`, `isOpen`, `again`, `lengthened`), `content/statuses.ts`
+(`reach`, `flare`, `ignite`, `prone`) and `sim/combat.ts`. Which foes the client shows as open is in
+`client/game/openings.ts`, and how the skills look in `client/game/duelFx.ts` and `client/game/flight.ts`.
+
+How the three compare, played by AI companions. The dungeons are the same 48 with a
+Guardian–Sage–Bowmaster party and with a Dark Knight–Sage–Arbalest one, 96 runs for each Duelist, and
+every run was cleared. The dummies are two minutes alone, without the ultimate; they never strike, so the
+Dragoon's own opening never comes, and their health keeps falling from full to nothing:
+
+| | Dragoon | Blademaster | Flame Warden |
+| --- | --- | --- | --- |
+| Damage per second over whole dungeons | 1,700 | 1,660 | 2,060 |
+| Right-click blows that find their foe open | 78% | 66% | 94% |
+| Time to clear a dungeon | 12:29 | 12:33 | 11:39 |
+| Falls, and party wipes, per run | 0.25, 0.05 | 0.31, 0.02 | 0.34, 0.07 |
+| Damage per second to one dummy, and to four | 1,450, 5,740 | 1,540, 6,280 | 1,720, 6,880 |
+
+The falls and wipes are too few to tell the three apart. A scripted player on a pack of four at full
+health deals 6% more damage as the Dragoon and 8% more as the Blademaster with Q first and the right
+click straight after than with a right click whenever it is ready. The Flame Warden gains 2%, for their
+fires open most foes anyway. So does the Blademaster's own opening once foes are below half their health:
+over a pack's whole life the 8% comes to 1%.
 
 ### Five-hit combos
 
@@ -192,9 +257,9 @@ where it goes. Every one of the four does something different with it:
 | --- | --- | --- | --- | --- |
 | Dark Knight | Parry · **BREAK**: the slash stuns every foe it strikes for 1.5s and builds a boss's stagger | Gravebreaker · **GATHER**: reaches 7 tiles instead of 4.5 and drags the foes it lifts toward you | Dread Leap · **STUN**: 1.5s where you land | Deathless · **POWER**: 75% more damage instead of 50% |
 | Guardian | Flash · **DAZZLE**: foes in the light, bosses too, deal 10% less damage for 6s | Dawnbreak · **STUN**: 2s instead of 1s | Dawnglide · **SHIELD**: a barrier of 6% of their health for the rest of the party | Shield's Up! · **HEAL**: heals the rest of the party for 10% |
-| Dragoon | Sweeping Strike · **SHIELD**: a barrier of 12% of your health | Piercing Thrust · **POWER**: potency 500 instead of 320 | Vault Strike · **STUN**: 1.5s where you land | Whirling Lance · **GATHER**: reaches 6 tiles instead of 3.8 and draws foes in |
-| Blademaster | Rising Slash · **STUN**: 2s instead of 0.8s | Whirlwind · **LIFE**: heals for 20% of the damage | Blademaster's Lunge · **COMBO**: the combo goes on from its third hit | Executioner · **POWER**: potency 650 instead of 460, with no wind-up |
-| Flame Warden | Blazing Crescent · **WIDE**: twice as wide, and every foe it cuts burns for 9s | Flashfire · **SLIP**: sheds 40% of your aggro on the foes you dash through | Inferno Burst · **POWER**: potency 430 instead of 290 | Kindle · **SHARE**: the rest of the party gets it too, for 3s |
+| Dragoon | Piercing Thrust · **POWER**: potency 500 instead of 400 | Sweeping Strike · **SHIELD**: a barrier of 12% of your health | Vault Strike · **STUN**: 1.5s where you land | Wyrm's Reach · **READY**: Piercing Thrust is ready again at once |
+| Blademaster | Executioner · **SWIFT**: potency 550 instead of 450, with no wind-up | Galeturn · **LIFE**: heals you for 20% of the damage | Blademaster's Lunge · **COMBO**: the combo goes on from its third hit | Twin Tempo · **LASTS**: 8s instead of 6s |
+| Flame Warden | Inferno Burst · **SPREAD**: reaches 4.5 tiles instead of 3, with potency 500 instead of 450 | Blazing Crescent · **WIDE**: twice as wide, and its fire burns for 12s instead of 6s | Flashfire · **SLIP**: sheds 40% of your aggro on the foes you dash through | Kindle · **SHARE**: for those 6s the blows of the rest of the party set foes on fire too |
 
 - **The hotbar says so in white.** The last pip of the attack slot is a diamond, which turns white
   when your next swing is the fifth. Once it lands, the skills that would take the Gleam get a white
@@ -211,23 +276,27 @@ where it goes. Every one of the four does something different with it:
 - **Another fifth hit** while your weapon gleams only starts the 4 seconds again. Ultimates, role
   skills, the Elixir and the dodge roll neither use it nor lose it; a fall or the Firebeast ends it.
 
-To pay for the bonuses, most of the Duelists' damaging skills are a little weaker without one than
-they were (Piercing Thrust 320 where it was 360, Executioner 460 where it was 520). AI companions use the Gleam
-too: they hold a skill back when the next swing is the fifth, and spend it where it does the most.
-Monsters have 5% more health and damage than before it, and bosses' stagger bars are a tenth longer
-(`MONSTER_HEALTH`, `MONSTER_DAMAGE`): when the Gleam came in, in the same 384 test dungeons, AI parties
-took as long as they had (773 seconds against 766) and wiped less often (in 15% of runs against 24%).
+A gleaming right click is still doubled on an open foe. AI companions use the Gleam too: they hold a
+skill back when the next swing is the fifth, though never past the moment an opening closes, and spend
+it where it does the most. Monsters have 5% more health and damage because of it, and bosses' stagger
+bars are a tenth longer (`MONSTER_HEALTH`, `MONSTER_DAMAGE`).
 The bonuses are the `gleam` entries in `content/classes.ts`, the rules are in `sim/combat.ts`
 (`gleamNow`) and the times in `constants.ts` (`GLEAM_WINDOW`, `GLEAM_GRACE`).
 
 ### The Flame Warden and the Firebeast
 
-The third Duelist is a fast, aggressive glass cannon. His five-hit combo is the quickest of
-any Duelist (a blow every 0.65s) and the shortest: 2.8 to 3.2 tiles, where the Dragoon's reaches
-3.8 to 4.8 and the Blademaster's 3.8 to 4.1. He is the Duelist with the most
-sustained damage, and he pays for it by standing closest to what he fights.
+The third Duelist is a fast, aggressive glass cannon. Their combo is the quickest of any Duelist's (a
+blow every 0.65s) and the shortest: 2.8 to 3.2 tiles, where the Dragoon's reaches 3.8 to 4.8 and the
+Blademaster's 3.8 to 4.1. They have the most sustained damage of the three, and pay for it by standing
+closest to what they fight.
 
-His ultimate, **Firebeast** (F, a 90-second cooldown), engulfs him in flame: for 5 seconds he *is*
+**Their fire is their opening.** Blazing Crescent, Flashfire and every blow under Kindle set a foe on
+fire, and for 2 seconds after that it is open to Inferno Burst. No stun is needed, so it works on a boss
+or an elite as well as on anyone. The fire burns on after that (potency 60 every 3 seconds) but opens
+nothing until it is lit again, and nor does fire from anyone else: a Meteor's, or that of friends sharing
+a gleaming Kindle.
+
+Their ultimate, **Firebeast** (F, a 90-second cooldown), engulfs them in flame: for 5 seconds they *are*
 the Firebeast.
 
 - **It only has its claws.** Holding the attack button swings the Firebeast's three-claw chain, one
@@ -240,77 +309,32 @@ the Firebeast.
   move it, and the heroes around it are hit as ever. It still stands in the way: in a stack it takes
   its share, so the others' shares are smaller, and a shot that crosses it stops on it rather than
   flying on to whoever is behind.
-- **Buffs.** The potency is fixed at 1000, and Kindle does not hurry the claws: the form is balanced
-  on its ten swipes. Kindle's flames still catch on them, though: while it lasts, every foe a claw
-  strikes burns, as it would under the Ember Blade. Bloodrush, the Echo of Rhuin and a staggered
-  boss's weakness still raise the claws' damage, as they do every blow, because they multiply
-  damage, not potency; Bloodrush has to be used first, since role skills wait during the form, and
-  its cost (15% more damage taken) only bites once the form ends.
+- **Buffs.** The form is balanced on its ten swipes, so Kindle does not flare on the claws, though its
+  fire still catches on every foe they strike. Bloodrush, the Echo of Rhuin and a staggered boss's
+  weakness do raise their damage, because they multiply damage, not potency; Bloodrush has to be used
+  first, since role skills wait during the form, and its cost (15% more damage taken) only bites once
+  the form ends.
 - **Aggro works as ever.** Ten claws at 1000 potency pull monsters onto the Firebeast. They cannot
-  hurt it, but they are still after the Warden when the form ends, so he needs to be near the Tank
-  by then (the hotbar warns him), and the Tank needs to take them back. A boss that begins a
+  hurt it, but they are still after the Warden when the form ends, so the Warden needs to be near the
+  Tank by then (the hotbar warns them), and the Tank needs to take them back. A boss that begins a
   tank-buster on the Firebeast in its last four seconds lands it on the Warden once the form is gone:
-  he has to roll through it (a roll is ready, since the form cannot spend stamina).
+  they have to roll through it (a roll is ready, since the form cannot spend stamina).
 
 An AI Flame Warden takes the form when a fight worth it is on (a boss, or a pack with plenty of
-health left in reach of his claws), and while transformed only attacks: no skills, no rolls, no
-easing off his aggro and no running to the Tank. He ignores only the markers that land while the
-form holds; one that lands after it is as deadly as ever, so he steps out of it as he would as the
-Warden. Like every AI damage dealer, he rolls through a buster on him as it lands, the way that
-keeps it off the others: one begun on the Firebeast, or one the boss begins on him after the form
+health left in reach of the claws), and while transformed only attacks: no skills, no rolls, no
+easing off their aggro and no running to the Tank. They ignore only the markers that land while the
+form holds; one that lands after it is as deadly as ever, so they step out of it as they would as the
+Warden. Like every AI damage dealer, they roll through a buster on them as it lands, the way that
+keeps it off the others: one begun on the Firebeast, or one the boss begins on them after the form
 because the claws' aggro still holds it. An AI Tank leaves the monsters on the Firebeast be and
 saves its taunt until the form has 0.8 seconds left, then takes them all back, the boss too, so
 they are on it when the form ends (sooner, and the last claws would pull them away again). A player
 Tank's hotbar says how many are on the Firebeast and for how long, and counts them as loose for its
 last second and a half.
 
-What the sims show, with AI parties in the same 128 dungeons for each Duelist (64 seeds, each with
-a Guardian–Sage–Bowmaster party and a Dark Knight–Sage–Arbalest one; the figures for whole dungeons
-are with the Tanks' present skills):
-
-- Against a training dummy for two minutes, without his ultimate, the Flame Warden deals about
-  1,750 damage per second to the Dragoon's 1,500 and the Blademaster's 1,350. Against four dummies
-  bunched together he deals about 3,900 (5,300 with the Firebeast) to the Dragoon's 3,750 and the
-  Blademaster's sweeping 5,250.
-- Over whole dungeons he deals about 1,950 damage per second (2,005 and 1,895 in the two parties)
-  to the Dragoon's 1,580 to 1,680 and the Blademaster's 1,535 to 1,630, about a fifth more, and
-  every party clears every dungeon, his a little faster (about 12:00, against 12:45 to 13:00). The
-  Firebeast comes out about eight times a run and deals about a fifth of his damage.
-- He falls 0.33 times a run (0.27 and 0.38 in the two parties), against the Dragoon's 0.21 (0.20 and
-  0.22) and the Blademaster's 0.30 (0.23 and 0.38). His party wipes 0.11 times a run with either
-  Tank, against 0.03 for theirs with the Guardian and 0.05 to 0.06 with the Dark Knight.
-- Alone against a pack of three with no Tank, he wins every time with the Firebeast ready, and falls
-  like any Duelist with it on cooldown.
-
-These were measured before the five-hit combos, with the three-hit ones the Duelists had then, and
-with the Tanks' earlier skills:
-
-- What killed him was what killed the others: spread markers (31 of his 79 deaths), routine blows,
-  ground areas and raid-wide blasts. Seven came within three seconds of a form ending, none of them
-  a tank-buster.
-- Busters used to be what killed him: about once a run, two in three of his deaths. An AI Tank
-  charging to brace against a buster dragged it onto the Duelists behind the boss (0.7 to 0.8 deaths
-  a run for him and the Blademaster, 0.25 for the Dragoon, whose reach keeps him further back); it
-  now goes a way that keeps them clear. And no AI damage dealer tried to escape a buster begun on
-  them, which cost him 0.3 deaths a run (the others 0.1), many of them from a boss his claws held on
-  him past the Firebeast; now they roll through it as it lands. Those two fixes took his deaths from
-  1.6 a run to 0.6, the Blademaster's from 1.5 to 0.5 and the Dragoon's from 0.9 to 0.7.
-- The rest of his party paid a little for his claws in the Guardian's party: the others fell 0.9
-  times a run with him, against 0.6 with the Dragoon and 0.4 with the Blademaster, and the party
-  wiped 0.19 times a run against 0.14 and 0.05. The extra deaths were mostly the Mage and the Tank
-  falling to routine blows (20 in 64 runs, against 6 with the Dragoon), which fits the monsters
-  the claws held coming back from the Firebeast all at once. In the Dark Knight's party he sat
-  between the two (others 1.5 a run against 2.2 and 1.1, wipes 0.33 against 0.59 and 0.27).
-  Halving the claws' aggro brought the Guardian's party down to 0.6 and 0.08 for the same damage,
-  but did nothing for the Dark Knight's (1.6 and 0.38), so the claws keep their full aggro.
-- These counts are noisy. The two halves of the same 64 seeds can differ twofold for deaths and
-  wipes (the others in the Blademaster's Dark Knight party: 0.75 and 1.41 deaths a run), so a
-  difference of less than about half is not to be trusted, and 16 seeds are far too few to tune by.
-- The cooldown, in 64 of the same dungeons: at 60 seconds his damage would rise by 5 to 7% (about
-  2,000 a second), and at 120 it would fall by about 4% (about 1,800). Deaths and wipes did not
-  follow it: the others in the Guardian's party fell 0.7 times a run at 60 seconds, 0.9 at 90 and
-  0.2 at 120, and in the Dark Knight's 2.0, 1.4 and 1.6. 90 keeps him about a quarter ahead of the
-  other Duelists.
+In the test dungeons above the Firebeast comes out about eight times a run and deals a fifth of the
+Warden's damage. Spread markers are what fells the Warden most often (15 of 33 deaths), then a boss's
+routine blows (8).
 
 ## Aggro and teamwork
 
@@ -344,21 +368,20 @@ matter.
 What that means in a fight:
 
 - Standing still with a pack of three on them, a Duelist, Ranger or Mage falls in 3 to 5 seconds.
-  Fighting back with no Tank to run to, every one of them falls to a wave of five within 2 to
-  11 seconds (the Flame Warden too, unless his Firebeast is ready). A pack of only three is a
-  fairer fight: the Blademaster beats it about half the time, other damage dealers now and then,
-  and the Sage can hold out for a minute by healing.
+  Fighting back with no Tank to run to, nearly every one of them falls to a wave of five within 2 to
+  12 seconds (the Flame Warden too, unless the Firebeast is ready). A pack of only three is a fairer
+  fight: the Blademaster beats it four times in five and the Dragoon two in three. The Flame Warden
+  always does with the Firebeast ready, and about one time in four without. The Rangers and the
+  Spellblade seldom do, and the Sage can sometimes hold out for a minute by healing.
 - A Tank lasts far longer: about 11 seconds standing still, and much longer fighting.
 - Alone against a wave of five, the Guardian falls, mostly in 27 to 38 seconds. The Dark Knight, who
   gives the wave its own blows back, beats it six times in ten and otherwise falls in 29 to 45, but a
   second wave three seconds later finishes him 97 times in 100. With the Staff healer behind them,
   both clear a wave every time, and a second one straight after nine times in ten.
-- Either Tank keeps a party alive. Over 1,152 test dungeons, half of them with each, AI parties wipe in
-  10% of the Dark Knight's runs and 6% of the Guardian's, and he falls 0.13 times a run to the
-  Guardian's 0.10. With the skills they had before it was 35% and 1%, for much the same clear time (773
-  seconds then, 749 now). The monsters of a fight spend 3% of it on someone other than the Tank. (Count
-  on a thousand runs or so to tell one setting from another: two sets of 192 with the same rules can
-  come out at 4% and 10%.)
+- Either Tank keeps a party alive. Over 288 test dungeons, half of them with each, AI parties wipe in
+  4% of the Dark Knight's runs and 6% of the Guardian's, and either Tank falls 0.08 times a run. The
+  monsters of a fight spend about 3% of it on someone other than the Tank. (Count on a thousand runs or
+  so to tell one setting from another: two sets of 192 with the same rules can come out at 4% and 10%.)
 - An AI Dark Knight meets nine tank-busters in ten with Parry or Deathless. An AI Guardian meets seven
   in ten with Shield's Up!, or has blinded the boss that swung.
 
@@ -393,6 +416,14 @@ has fought it a few times:
 - Neither opens a fight with Deathless or Shield's Up!: they are for a tank-buster nothing else can
   meet, a crowd that is getting the better of them or, with the Guardian's, friends whom the next blow
   at the whole party would fell.
+
+An AI Duelist plays for openings. It stuns a crowd or sets it on fire first and strikes after. It aims
+its right click at the most foes, the open ones counting double, and holds it back when an opening is due
+within 2.5 seconds, though never for more than 3. It breaks off spells with a stun if it has one, uses
+both lunges, and never ends a dash where something is about to land; to get out of a marker it would
+rather dash through a foe than roll. It goes all out only when the Tank has a firm hold, the fight will
+last and nothing is about to fall on it. A Dragoon in Wyrm's Reach stands about 8 tiles off a boss's edge,
+clear of its stomp, and steps back in as the lance of light fades.
 
 A hero with a tank-buster on them never dashes or leaps to where it would land on someone else, since
 it follows them wherever they go. That matters most for the Tank: straight through the boss would
@@ -501,13 +532,15 @@ a spearhead of light with rings bursting round it (`pierce`). A swing that would
 opened up toward you, so it reads as well facing up or down as from the side. On top of that the
 game draws each blow in the world (`renderer.ts`): a moon for a sweep, one that goes all the way
 round for a spin (every all-around combo hit, and skills marked `spin`), a lance of light for a
-thrust or a cutting dash. A sweep goes round the way the painted arc does in the view on screen, and
-starts with it, both worked out from the clip itself (`swing.ts`). A lance that lies behind or beyond
-its hero (every dash's, and a thrust aimed up the screen) is drawn on the ground under everyone, so
-it hides nobody. While a dash or a leap carries heroes they face the way they go, wherever the mouse
-points. Those effects use the server's own attack dimensions, and the painted arcs stay within them,
-so however big a swing looks it never promises more than it hits. Other players' are fainter than
-yours. Editing the art leaves hit detection and skill timing unchanged.
+thrust or a cutting dash. Most skills of the Tanks and the Duelists have effects of their own in
+place of these (`tankFx.ts`, `duelFx.ts`). A sweep goes round the way the painted arc does in the
+view on screen, and starts with it, both worked out from the clip itself (`swing.ts`). A lance
+that lies behind or beyond its hero (every dash's, and a thrust aimed up the screen) is drawn on
+the ground under everyone, so it hides nobody. While a dash or a leap carries heroes they face the
+way they go, wherever the mouse points. Those effects use the server's own attack dimensions, and
+the painted arcs stay within them, so however big a swing looks it never promises more than it
+hits. Other players' are fainter than yours. Editing the art leaves hit detection and skill timing
+unchanged.
 
 Each has the same sixteen clips, and the Tanks and the Duelists two more for the fourth and fifth
 hits of their combos (`clips.ts`). The server's act event names the skill used (`s`) and the hit of
@@ -702,10 +735,10 @@ and a white-hot core (`heroes/chibi/dragoon/`):
 | `atk3` | 8 | Haft Sweep: the lance held long and swung level round the front, a wide ribbed fan of light under it |
 | `atk4` | 10 | Fang Flurry: three quick thrusts, high, low and between, each leaving a longer and wider fang of light than the last |
 | `atk5` | 10 | Wyrmfall: a towering leap with the lance overhead, then driven into the floor, a ridge of tall violet shards breaking out along the line ahead |
-| `special` | 7 | Sweeping Strike: the lance swung round low and wide, a broad level crescent and a gust |
-| `q` | 8 | Piercing Thrust: drawn far back while the point gathers its glow, then a deep lunge behind a broad spearhead of light, five rings opening round it |
-| `e` | 11 | Vault Strike, the dragoon's jump: a crouch, a launch straight up and out of the frame, then a dive back point first with the cape spread like wings, landing in a burst of rays, a ring and a crown of shards |
-| `r` | 10 | Whirling Lance: two fast turns with the haft held level, a very broad violet band sweeping round him and a slimmer one chasing it |
+| `special` | 8 | Piercing Thrust: drawn far back and low while the point gathers its glow, then the deepest lunge of all, the lance held by its very butt, a barbed lance of white light driven far out past the point with rings of force opening round it |
+| `q` | 7 | Sweeping Strike: crouched deep with one knee almost on the floor, the haft swung round at shin height, driving a low wave of dust and wind before it, edged in violet |
+| `e` | 12 | Vault Strike, a pole-vault: the butt of the lance rammed into the floor and the haft bent double, then up feet first and over, the legs cutting an arc of wind, and the point driven into the floor on landing in a ring of rolling dust |
+| `r` | 10 | Wyrm's Reach: the lance swept up off the floor and thrust as high as one arm goes, light running up the haft and bursting out past the point, cape and hair streaming |
 | `ult` | 12 | Skewer: the lance couched, a charge in long bounding strides inside a giant spearhead of light with violet echoes behind him, a great burst and a skidding stop |
 | `cast` | 8 | The lance spun once round his hips and planted upright, a flare of violet rays |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the lance jerked up and back; on one knee leaning on the planted lance; a fall, the lance clattering down and the cape spilling; the lance twirled in a violet wheel and planted, a hip cocked and a grin |
@@ -715,8 +748,8 @@ sharp crimson eyes and a confident smirk, a short, messy burgundy bob with an up
 crown that springs as she moves, held back by a small clip shaped like crossed blades, a fitted
 black coat with a high collar, crimson cuffs and swallowtails lined in crimson, a wine-black vest, a
 crimson sash and black boots to the knee. She fights with two curved sabres of dark steel with a
-crimson edge that blazes as she strikes; her cuts leave crimson arcs and her spins a violet-blue
-whirlwind (`heroes/chibi/blademaster/`):
+crimson edge that blazes as she strikes; her cuts leave crimson arcs, her gales violet-blue
+wind (`heroes/chibi/blademaster/`):
 
 | Clip | Frames | The Blademaster |
 | --- | --- | --- |
@@ -728,10 +761,10 @@ whirlwind (`heroes/chibi/blademaster/`):
 | `atk3` | 7 | Scissor Slash: both blades flung wide, then snapped shut across each other in front, two broad level moons closing with them |
 | `atk4` | 8 | Cyclone Slash: one full turn with both blades out level, two vast crimson arcs chasing each other round her |
 | `atk5` | 10 | Twin Moons: both blades raised, then brought down together, each leaving a standing moon twice her height |
-| `special` | 7 | Rising Slash: a deep crouch, then both sabres ripped up in giant rising crescents, like wings, as she springs off the floor |
-| `q` | 10 | Whirlwind: two full turns with both blades level, two very broad bands of wind, violet-blue and rose, sweeping right round her |
-| `e` | 8 | Blademaster's Lunge: a lunge so low her body is nearly level, a giant spearhead of light before her and crimson afterimages behind, a broad level cut as she skids to a stop |
-| `r` | 10 | Executioner: both blades crossed high, a leap, then a towering crimson X slammed down through the floor |
+| `special` | 10 | Executioner: a deep dip with both blades swept back like wings, then a leap with them crossed overhead, light running on past the steel, and both brought down at once: a crimson X nearly three times the figure's height, slammed into the floor |
+| `q` | 10 | Galeturn: two full turns with both blades level, short crimson and rose arcs close behind them, while ribbons of violet-blue wind run in along the floor from all round |
+| `e` | 7 | Blademaster's Lunge: a lunge so low the body is nearly level, one sabre driven out ahead and the other raised behind like a wing, a long crimson streak behind each, then a skid with a sabre dug into the floor as a brake |
+| `r` | 10 | Twin Tempo: both blades flung wide and spun once round in the hands, each leaving a wheel of crimson, then crossed low in front like open shears as two great arcs run round through each other behind |
 | `ult` | 14 | Cataclysm Blades: a huge violet-blue funnel of wind gathers round her, then a ruinous spin, a crimson ring and a ring of wind tipped against each other round her, slash marks cut all round and a shock rolling out over the floor |
 | `cast` | 8 | The blades crossed under her chin, a crimson flare climbing her body from a sigil on the floor |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, both blades flung out; on one knee, one sabre planted ahead, the other held back ready; a fall onto her back, both sabres clattering down; both blades twirled, then crossed behind her back with a smirk and a wink |
@@ -743,7 +776,7 @@ black coat with a high collar and coat-tails to the calves, lined in ember orang
 it streams, a short scarlet hooded cape with the hood down, a crimson shirt under a dark leather
 strap, a blackened-iron pauldron and gauntlet on his sword arm, and armoured boots. His single-edged
 longsword is dark steel whose edge glows with heat from orange to white-hot. His fire is orange with
-a gold edge and a white-hot heart, his blasts ringed in pale violet shock, his buff a gold starburst
+a gold edge and a white-hot heart, his blasts ringed in pale violet shock, his torch flaring in gold rays
 (`heroes/chibi/flameWarden/`, his fire in `fire.ts`):
 
 | Clip | Frames | The Flame Warden |
@@ -756,10 +789,10 @@ a gold edge and a white-hot heart, his blasts ringed in pale violet shock, his b
 | `atk3` | 7 | Flare Thrust: a very long, low lunge, a jet of fire bursting on past the point through a ring of fire |
 | `atk4` | 9 | Ring of Fire: a fast full turn with the blade low, the broad band of fire it draws closing into a ring of tall standing flames |
 | `atk5` | 9 | Pyre Drop: a hop with the sword far behind his head, then a towering crescent falling into a blaze of seven tall fires in front |
-| `special` | 7 | Blazing Crescent: a rising slash that throws a crescent of flame taller than he is off the blade's edge |
-| `q` | 8 | Flashfire: a low dash in place, a bow wave of fire before him, afterimages in his fire and a lane of fire on the floor, a skid in a spray of embers |
-| `e` | 9 | Inferno Burst: the blade thrust ahead, a whirling ball of flame blooming at its point with a pale violet shock ring |
-| `r` | 10 | Kindle: fists clenched, then thrown upright in a gold starburst of rays, his hair and coat lifting in the heat |
+| `special` | 10 | Inferno Burst: reared back on one leg, the fire all round sucked in to the blade, then the deepest of lunges behind it and a great round ball of fire bursting ahead in a pale violet shock ring, burning out into smoke |
+| `q` | 7 | Blazing Crescent: coiled right down, then the blade slung flat and wide, letting go of an upright crescent of flame taller than the Warden |
+| `e` | 8 | Flashfire: one long, low bound at the head of a comet of fire that streams out behind along the floor, then a skid in a spray of embers |
+| `r` | 11 | Kindle: the left hand drawn along the blade from guard to point, the steel bursting into flame behind it, then the blade held high as a torch with a flare of gold rays, and brought down still alight |
 | `ult` | 10 | Firebeast: fire rises from a ring at his feet up his body as he roars, engulfing him in a pillar of flame |
 | `cast` | 8 | A hand raised high, a flare of fire in it ringed with green light of healing |
 | `hurt`, `kneel`, `ko`, `victory` | 3, 4, 6, 8 | A flinch, the coat tails flicked forward; on one knee, leaning on the planted sword, its fire burnt low; a fall on his side, the coat spread over the floor; the sword flicked to shake its flames off, then rested on his shoulder with a grin |
@@ -938,7 +971,8 @@ The four tracks were made with Suno.
    companion, it leads the party between fights and waits for the players. A boss arena seals six
    seconds after the fight starts, and the last boss always has three phases.
 6. **Stagger.** Stuns, knockbacks, pulls and heavy blows fill a boss's stagger bar. When it is
-   full the boss is staggered: helpless for 4 seconds and taking 25% more damage.
+   full the boss is staggered: helpless for 4 seconds, taking 25% more damage and open to every
+   Duelist.
 7. **Wipes.** If the whole party falls, everyone returns to the last checkpoint and the encounter
    resets. Each wipe adds a stack of *Echo of Rhuin* (up to 3): 10% more damage dealt and 10%
    less damage taken per stack.
@@ -960,6 +994,7 @@ and casters draw an aim line before they shoot. Step aside or roll through.
 | Blue arrows around the boss | **Knockback**: everyone is thrown away from the boss. |
 | Red screen edges | **Raid-wide** damage is about to hit everyone. |
 | Blue dashed circle | Your party's own delayed blast (Meteor, Volley, Rain of Ruin). |
+| Turquoise ring round a foe's feet | For a Duelist: it is **open**, and your right click deals double damage to it. |
 
 Getting hit by an avoidable attack adds *Vulnerability Up*: 25% more damage taken per stack for
 10 seconds.
@@ -1016,28 +1051,32 @@ npm run simulate -- 42 5   # play 5 dungeons (seeds 42-46) with AI parties and p
 npx tsx scripts/chibi-sheet.ts   # contact sheets of a chibi hero's clips in three views (--hero <sprite id>)
 ```
 
-The simulation tests have five AI parties with different weapons clear entire dungeons. That
-checks the generator, the combat rules, every boss and the AI together, and keeps the balance
-honest: AI parties clear a dungeon in about 10 to 15 minutes, one run in twelve or so with a wipe, and with
-the Ward of Rhuin in place of a Staff healer they do as well. `test/teamwork.test.ts` checks the
-aggro balance: damage dealers with a pack on them fall in seconds, a tank lasts far longer, and a
-tank facing big packs alone falls but wins with a healer. It also checks how AI companions take
+The simulation tests have five AI parties with different weapons clear entire dungeons. That checks
+the generator, the combat rules, every boss and the AI together, and keeps the balance honest: AI
+parties clear a dungeon in about 9 to 15 minutes, one run in twenty or so with a wipe, and with the
+Ward of Rhuin in place of a Staff healer they do as well. `test/teamwork.test.ts` checks the aggro
+balance: damage dealers with a pack on them fall in seconds, a tank lasts far longer, and a tank
+facing big packs alone falls but wins with a healer. It also checks how AI companions take
 tank-busters: a Tank's gap-closer never carries its buster onto the others, and a Duelist with one on
-him rolls through it and lands it on no one. `test/tanks.test.ts` checks the two Tanks' kits: that they
-share one structure, what each skill does and says, the rules they brought (wind-ups you are rooted
-in, the parry's memory, blows that miss, foes in the air, the shield over the whole line), and how AI
-Tanks play them. `test/client.test.ts` plays the real client against the real server on a made-up
-clock (`test/clientRig.ts`), without a browser: when a skill you press is sent, and that a blow, its
-number and what it leaves on a foe are seen at one moment. `test/gleam.test.ts` checks the Gleam: how
-it is gained, kept, spent and lost, what each of the twenty bonuses does and says, that no guard
-protects its user better with one, and that AI companions put it to use. `test/flameWarden.test.ts` checks the
-Flame Warden's kit and the Firebeast: what it refuses, its claws' potency and rhythm (and Kindle's
-flames on them), its immunity to every kind of monster damage, how it still stands in the way of
-stacks and shots, its duration and cooldown, and how the AI uses it: markers that land after the
-form, busters begun on it, and when an AI Tank takes its monsters back. The browser tests have an AI
-Flame Warden clear the first room, and a player Flame Warden take the form: the greyed hotbar, the
-claw in the attack slot, the form's bar, a roll pressed before the server has answered, and Immune.
-Then the same player lands whole combos and spends a Gleam.
+him rolls through it and lands it on no one. `test/tanks.test.ts` checks the two Tanks' kits: that
+they share one structure, what each skill does and says, the rules they brought (wind-ups you are
+rooted in, the parry's memory, blows that miss, foes in the air, the shield over the whole line), and
+how AI Tanks play them. `test/duelists.test.ts` does the same for the three Duelists: what opens a foe
+and to whom, every number their tooltips give, and how AI Duelists play for it. `test/client.test.ts`
+plays the real client against the real server on a made-up clock (`test/clientRig.ts`), without a
+browser: when a skill you press is sent, and that a blow, its number and what it leaves on a foe are
+seen at one moment. `test/duelHud.test.ts` uses it for the Duelists' hotbar: presses that wait their
+turn, the second Lunge, the ring and the OPEN number; and `test/duelFx.test.ts` checks that their
+effects reach exactly as far as they strike. `test/gleam.test.ts` checks the Gleam: how it is gained,
+kept, spent and lost, what each of the twenty bonuses does and says, that no guard protects its user
+better with one, and that AI companions put it to use. `test/flameWarden.test.ts` checks the Flame
+Warden's kit and the Firebeast: what it refuses, its claws' potency and rhythm (and Kindle's flames on
+them), its immunity to every kind of monster damage, how it still stands in the way of stacks and
+shots, its duration and cooldown, and how the AI uses it: markers that land after the form, busters
+begun on it, and when an AI Tank takes its monsters back. The browser tests have an AI Flame Warden
+clear the first room, and a player Flame Warden take the form: the greyed hotbar, the claw in the
+attack slot, the form's bar, a roll pressed before the server has answered, and Immune. Then the same
+player lands whole combos, spends a Gleam and follows each skill with a right click.
 `PARTY=sword_shield,staff,bow,flame_sword npm run simulate -- 1 4` picks the party's weapons and
 prints how often each hero pulled a monster off the tank and what killed them.
 
