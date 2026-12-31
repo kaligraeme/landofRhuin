@@ -209,11 +209,12 @@ Dragoon's own opening never comes, and their health keeps falling from full to n
 | Falls, and party wipes, per run | 0.16, 0.05 | 0.22, 0.04 | 0.44, 0.10 |
 | Damage per second to one dummy, and to four | 1,450, 5,740 | 1,540, 6,280 | 1,720, 6,880 |
 
-The falls and wipes are too few to tell the three apart. A scripted player on a pack of four at full
-health deals 6% more damage as the Dragoon and 8% more as the Blademaster with Q first and the right
-click straight after than with a right click whenever it is ready. The Flame Warden gains 2%, for their
-fires open most foes anyway. So does the Blademaster's own opening once foes are below half their health:
-over a pack's whole life the 8% comes to 1%.
+The Flame Warden, who stands closest, falls the most. The wipes, and the falls of the other two, are too
+few to tell apart. A scripted player on a pack of four at full health deals 6% more damage as the Dragoon
+and 8% more as the Blademaster with Q first and the right click straight after than with a right click
+whenever it is ready. The Flame Warden gains 2%, for their fires open most foes anyway. So does the
+Blademaster's own opening once foes are below half their health: over a pack's whole life the 8% comes to
+less than 2%.
 
 ### Five-hit combos
 
@@ -333,8 +334,8 @@ Tank's hotbar says how many are on the Firebeast and for how long, and counts th
 last second and a half.
 
 In the test dungeons above the Firebeast comes out about eight times a run and deals a fifth of the
-Warden's damage. Spread markers are what fells the Warden most often (15 of 33 deaths), then a boss's
-routine blows (8).
+Warden's damage. What fells the Warden is mostly the routine blows of ordinary monsters (16 of 42 falls)
+and spread markers (15).
 
 ## Aggro and teamwork
 
@@ -472,6 +473,8 @@ burning blade. Heroes turn to face where they are aiming: side on to the left an
 you when they face down the screen and away from you when they face up it, in every clip.
 
 ![Every hero toward you, side on and away, through every clip](docs/screenshots/hero-facings.webp)
+
+(The Tanks' and the Duelists' right-click, Q, E and R clips have been painted anew since this was made.)
 
 ![Every hero in their battle stance](docs/screenshots/hero-appearances.jpg)
 
