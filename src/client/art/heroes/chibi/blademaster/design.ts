@@ -8,7 +8,7 @@
  * crimson sash knotted at her left hip with its end hanging, dark grey tights, black boots
  * to the knee with straps and silver buckles, and fingerless gloves. She fights with two curved
  * sabres, dark steel with a crimson edge and a crimson streak that blazes as she strikes. Her cuts
- * leave crimson arcs; her spins (painted by her moves files) a violet-blue whirlwind. Everything
+ * leave crimson arcs, the great spins (painted by the moves files) violet-blue wind. Everything
  * here is data for the chibi engine; her moves are in the moves-*.ts files beside this one, and
  * hero.ts puts her together.
  */
