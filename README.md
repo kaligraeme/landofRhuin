@@ -209,7 +209,7 @@ Dragoon's own opening never comes, and their health keeps falling from full to n
 | Damage per second over whole dungeons | 1,690 | 1,660 | 2,030 |
 | Right-click blows that find their foe open | 77% | 62% | 92% |
 | Time to clear a dungeon | 12:34 | 12:34 | 11:48 |
-| Falls, and party wipes, per run | 0.16, 0.05 | 0.29, 0.03 | 0.44, 0.10 |
+| Falls, and party wipes, per run | 0.16, 0.05 | 0.26, 0.03 | 0.44, 0.10 |
 | Damage per second to one dummy, and to four | 1,450, 5,740 | 1,540, 6,250 | 1,720, 6,880 |
 
 The Flame Warden, who stands closest, falls the most. The wipes, and the falls of the other two, are too

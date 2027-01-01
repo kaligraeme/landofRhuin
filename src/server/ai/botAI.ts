@@ -829,6 +829,12 @@ function wouldTurn(ctx: Ctx, m: Monster, potency: number): boolean {
   return drawn > (m.enmity.get(tank.id) ?? 0) * AGGRO.tankStick;
 }
 
+/** Whether this skill, landing then, would turn a foe that is on the tank on the bot. */
+function landsTooHard(ctx: Ctx, skill: SkillDef, m: Monster, lands: number): boolean {
+  const potency = skill.effects.reduce((n, e) => n + (e.kind === 'damage' ? e.potency : 0), 0);
+  return wouldTurn(ctx, m, potency * (skill.opening && openUntil(ctx, skill, m) > lands ? skill.opening.times : 1) + flareOf(ctx.p));
+}
+
 /** Whether to keep a killing blow a moment: more of the foes it would strike are about to come open than are open now. */
 function awaitsOpening(ctx: Ctx, blow: SkillDef, hits: Monster[], lands: number): boolean {
   const { inst, mem } = ctx;
@@ -856,7 +862,11 @@ function duelistAim(ctx: Ctx, skill: SkillDef): Vec | null {
   const { inst, p } = ctx;
   const lands = p.cast?.skillId === skill.id ? p.cast.end : inst.now + skill.windup * hasteMult(p);
   const stuns = skill.effects.some((e) => e.kind === 'stun' || e.kind === 'knockup');
-  const worth = (m: Monster): number => (skill.opening && openUntil(ctx, skill, m) > lands ? skill.opening.times : 1) + (stuns && m.cast?.ability.interruptible && !m.stunImmune ? 10 : 0);
+  const worth = (m: Monster): number => {
+    // On its way down it is not swung onto a foe it would take off the tank.
+    if (p.cast && landsTooHard(ctx, skill, m, lands)) return -10;
+    return (skill.opening && openUntil(ctx, skill, m) > lands ? skill.opening.times : 1) + (stuns && m.cast?.ability.interruptible && !m.stunImmune ? 10 : 0);
+  };
   if (!isGapCloser(skill)) return fullestAim(ctx, skill, worth);
   // A dash or a leap leaves them where it ends: never under something about to land.
   let best: Vec | null = null;
@@ -1205,8 +1215,10 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   // Damage and crowd control on enemies.
   const dmgPotency = skill.effects.reduce((s, e) => s + (e.kind === 'damage' ? e.potency : 0), 0);
   let hits: Monster[] = [];
+  /** All that stand where a Duelist would strike, whether or not the bot is about to walk out of reach of them. */
+  let lane: Monster[] = [];
   if (p.role === 'melee' && d.kind !== 'none') {
-    hits = target ? strikes(ctx, skill, aim) : [];
+    hits = lane = target ? strikes(ctx, skill, aim) : [];
     if (skill.walk && skill.windup > 0 && ctx.moving) hits = hits.filter((m) => keepsNear(ctx, skill, m));
   }
   else if (target && d.kind !== 'none' && !(areaHeal && d.kind === 'ground')) {
@@ -1250,7 +1262,7 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
     // A Duelist's killing blow can do it all at once, from far below that.
     if (p.role === 'melee') {
       const lands = inst.now + skill.windup * hasteMult(p);
-      turns = hits.some((m) => wouldTurn(ctx, m, dmgPotency * (skill.opening && openUntil(ctx, skill, m) > lands ? skill.opening.times : 1) + flareOf(p)));
+      turns = lane.some((m) => landsTooHard(ctx, skill, m, lands));
     }
     // A tank's great blows take hold of what is loose.
     if (p.role === 'tank' && (skill.aggro ?? 1) >= 2) value += hits.filter((m) => isLoose(ctx, m)).length * 200;

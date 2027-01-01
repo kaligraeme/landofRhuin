@@ -918,7 +918,7 @@ describe('AI Duelists', () => {
     expect(new Set(struck.map((b) => b.t))).toEqual(new Set([f.foes[0]!.id, f.foes[2]!.id]));
   });
 
-  it('a Blademaster walks on while winding up Executioner, and turns it on the foe as it falls', () => {
+  it('a Blademaster walks on while winding up Executioner', () => {
     const f = fight(BLADEMASTER, [{ x: 2 }]);
     const c = { x: f.p.x, y: f.p.y };
     const way: { x: number; y: number }[] = [];
@@ -931,6 +931,55 @@ describe('AI Duelists', () => {
     expect(uses).toBeGreaterThanOrEqual(2);
     expect(seen.blows.filter((b) => b.n === 'Executioner')).toHaveLength(uses);
     expect(way.some((at, i) => i > 0 && Math.hypot(at.x - way[i - 1]!.x, at.y - way[i - 1]!.y) > 0.1 && Math.hypot(at.x - way[i - 1]!.x, at.y - way[i - 1]!.y) < 1)).toBe(true);
+  });
+
+  it('a Blademaster turns Executioner on the foe as it falls, wherever it has gone meanwhile', () => {
+    const f = fight(BLADEMASTER, [{ x: 2 }]);
+    let gone = false;
+    const seen = play(f, 2, ['executioner'], ({ p, foe }) => {
+      if (!p.cast || gone) return;
+      gone = true;
+      // Right behind them, as the blades go up.
+      const a = Math.atan2(p.y - foe.y, p.x - foe.x);
+      Object.assign(foe, { x: p.x + 4 * Math.cos(a), y: p.y + 4 * Math.sin(a) });
+    });
+    expect(gone).toBe(true);
+    expect(seen.blows.filter((b) => b.n === 'Executioner')).toHaveLength(1);
+  });
+
+  it('a Blademaster on the way out of a marker winds up Executioner only for what will still be within reach', () => {
+    let uses = 0;
+    for (let i = 0; i < 14; i++) {
+      const f = fight(BLADEMASTER, [{ x: 2 }]);
+      f.p.cooldowns.set('executioner', f.inst.now + 1 + i * 0.1);
+      const seen = play(f, 3, ['executioner'], ({ inst, p, foe }, t) => {
+        p.stamina = 0;
+        if (Math.abs(t - 1) < 0.01) inst.addTelegraph({ ownerId: foe.id, ability: ability({ pattern: { kind: 'puddles', radius: 8 } as never }), shape: { kind: 'circle', x: foe.x, y: foe.y, radius: 8 }, style: 'aoe', start: inst.now, end: inst.now + 2.5, followId: null, minor: false });
+      });
+      uses += seen.used.length;
+      expect(seen.blows.filter((b) => b.n === 'Executioner'), `ready after ${1 + i * 0.1}s`).toHaveLength(seen.used.length);
+    }
+    expect(uses).toBeGreaterThan(3);
+  });
+
+  it('a Blademaster never swings Executioner, on its way down, onto a foe it would take off the tank', () => {
+    let uses = 0;
+    for (const degrees of [75, 90, 105, 120, 135, 225, 255, 270, 285]) {
+      // One foe the Tank has a firm hold on, and one that a single such blow would turn.
+      const a = (degrees * Math.PI) / 180;
+      const f = fight(BLADEMASTER, [{ x: 2.2 }, { x: 3.5 * Math.cos(a), y: 3.5 * Math.sin(a) }]);
+      const [firm, loose] = f.foes as [Monster, Monster];
+      const seen = play(f, 2.5, ['executioner'], ({ inst, tank, p }) => {
+        for (const m of f.foes) m.targetId ??= tank.id;
+        firm.enmity.set(tank.id, 1e9);
+        if (loose.targetId !== tank.id) return;
+        loose.enmity.set(tank.id, 11000).set(p.id, 10000);
+        loose.heat.set(p.id, { v: 5000, at: inst.now });
+      }, false);
+      uses += seen.used.length;
+      expect(loose.targetId, `${degrees}°`).toBe(f.tank.id);
+    }
+    expect(uses).toBeGreaterThan(3);
   });
 
   it('use both lunges, one after the other, and end neither in what is about to land', () => {
