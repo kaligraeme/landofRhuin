@@ -849,7 +849,7 @@ export class Game {
     if (!snap) return;
     const statuses = snap.s ?? [];
     const rooted = this.rooted.holds(snap.c, this.world.serverNow(), performance.now() / 1000);
-    const casting = rooted || (!!snap.c && !roots(snap.c[4]) && snap.c[2] - this.world.serverNow() > 0.1);
+    const casting = rooted || (!!snap.c && !roots(snap.c[4]) && !SKILLS[snap.c[4]]?.walk && snap.c[2] - this.world.serverNow() > 0.1);
     const speedMod = statuses.reduce((s, [id, , stacks]) => s + (STATUSES[id]?.speed ?? 0) * stacks, 0);
     const speed = this.roleSpeed() * Math.max(0.3, 1 + speedMod);
     const now = performance.now() / 1000;

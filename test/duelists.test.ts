@@ -5,7 +5,7 @@
  * What the Gleam adds to each is in gleam.test.ts, the Firebeast in flameWarden.test.ts.
  */
 import { describe, expect, it } from 'vitest';
-import { applyDamage, applyStatus, basicAttack, chainStep, getStatus, isGleaming, isStunned, openTo, useSkill } from '../src/server/sim/combat.js';
+import { applyDamage, applyStatus, basicAttack, chainStep, dodge, getStatus, isGleaming, isStunned, openTo, useSkill } from '../src/server/sim/combat.js';
 import { Instance, type Seat } from '../src/server/sim/instance.js';
 import type { Monster, Player } from '../src/server/sim/types.js';
 import { PARTY_EFFECT_RADIUS, PLAYER_RADIUS } from '../src/shared/constants.js';
@@ -513,7 +513,7 @@ describe('the Dragoon', () => {
 });
 
 describe('the Blademaster', () => {
-  it('Executioner: falls 5 tiles ahead after its wind-up, on foes below half their health twice as hard; a step aside cancels it', () => {
+  it('Executioner: falls 5 tiles ahead after its wind-up, on foes below half their health twice as hard', () => {
     const f = fight(BLADEMASTER, [{ x: 2 }, { x: 5 }, { x: 7 }]);
     const start = f.inst.now;
     const struck = use(f, 'executioner');
@@ -524,13 +524,39 @@ describe('the Blademaster', () => {
     expect(use(f, 'executioner')[0]!.o, 'at half').toBeUndefined();
     f.foe.hp = f.foe.maxHp * 0.4999;
     expect(use(f, 'executioner')[0]!.o, 'below half').toBe(1);
-    f.p.lockUntil = 0;
-    f.p.cooldowns.clear();
-    expect(useSkill(f.inst, f.p, 'executioner', f.foe)).toBeNull();
-    f.p.x -= 1;
-    f.inst.tick();
-    expect(f.p.cast).toBeNull();
-    expect(f.p.cooldowns.has('executioner')).toBe(false);
+  });
+
+  it('Executioner: they walk while they wind it up, and it falls from where they are by then, toward where they aim by then', () => {
+    // One foe ahead, and one off to the side that only comes within reach on the way.
+    const f = fight(BLADEMASTER, [{ x: 3 }, { x: 0, y: 7 }]);
+    const wind = (walk: (k: number) => void): Blow[] => {
+      f.p.lockUntil = 0;
+      f.p.cooldowns.clear();
+      f.inst.drainEvents();
+      expect(useSkill(f.inst, f.p, 'executioner', f.foe)).toBeNull();
+      const evs: GameEvent[] = [];
+      for (let i = 0; f.p.cast; i++) {
+        walk(i);
+        f.inst.tick();
+        evs.push(...f.inst.drainEvents());
+      }
+      return evs.filter((ev): ev is Blow => ev.e === 'dmg' && ev.s === f.p.id);
+    };
+    const home = { x: f.p.x, y: f.p.y };
+    const struck = wind(() => {
+      f.inst.handleMove(f.p, f.p.x, f.p.y + 0.3, 0, f.p.epoch, f.foes[1]!);
+    });
+    expect(f.p.y - home.y).toBeGreaterThan(2);
+    expect(struck.map((b) => b.t)).toEqual([f.foes[1]!.id]);
+    expect(f.p.cooldowns.has('executioner')).toBe(true);
+
+    // A roll and a stun break it off all the same, and nothing is spent.
+    for (const [what, breaks] of [['roll', () => void dodge(f.inst, f.p, 0, -1)], ['stun', () => void applyStatus(f.inst, f.p, 'stun', 0.5, f.foe.id)]] as const) {
+      f.p.stamina = f.p.maxStamina;
+      expect(wind((i) => void (i === 2 && breaks())), what).toEqual([]);
+      expect(f.p.cooldowns.has('executioner'), what).toBe(false);
+      ticks(f, 1);
+    }
   });
 
   it('Galeturn: every foe within 4.5 tiles is dragged up to 3 tiles in, struck and stunned for a second', () => {
@@ -890,6 +916,21 @@ describe('AI Duelists', () => {
     applyStatus(f.inst, f.foes[2]!, 'stun', 60, f.p.id);
     const struck = play(f, 2, ['piercingThrust']).blows.filter((b) => b.n === 'Piercing Thrust');
     expect(new Set(struck.map((b) => b.t))).toEqual(new Set([f.foes[0]!.id, f.foes[2]!.id]));
+  });
+
+  it('a Blademaster walks on while winding up Executioner, and turns it on the foe as it falls', () => {
+    const f = fight(BLADEMASTER, [{ x: 2 }]);
+    const c = { x: f.p.x, y: f.p.y };
+    const way: { x: number; y: number }[] = [];
+    // The foe keeps running in a wide ring, so they have to keep after it.
+    const seen = play(f, 20, ['executioner'], (g, t) => {
+      Object.assign(g.foe, { x: c.x + 5 * Math.cos(t * 0.8), y: c.y + 5 * Math.sin(t * 0.8) });
+      if (g.p.cast) way.push({ x: g.p.x, y: g.p.y });
+    });
+    const uses = seen.used.filter((u) => u.id === 'executioner').length;
+    expect(uses).toBeGreaterThanOrEqual(2);
+    expect(seen.blows.filter((b) => b.n === 'Executioner')).toHaveLength(uses);
+    expect(way.some((at, i) => i > 0 && Math.hypot(at.x - way[i - 1]!.x, at.y - way[i - 1]!.y) > 0.1 && Math.hypot(at.x - way[i - 1]!.x, at.y - way[i - 1]!.y) < 1)).toBe(true);
   });
 
   it('use both lunges, one after the other, and end neither in what is about to land', () => {

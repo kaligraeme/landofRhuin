@@ -95,7 +95,7 @@ export interface SkillDef {
   cooldown: number;
   mp: number;
   stamina: number;
-  /** Seconds the user stands still winding up before it fires. Moving cancels it, unless it is a `commit`. */
+  /** Seconds the user stands still winding up before it fires. Moving cancels it, unless it is a `commit` or one they `walk` through. */
   windup: number;
   /**
    * The wind-up is part of the move. The user cannot walk or use anything else until it is over, and
@@ -103,6 +103,8 @@ export interface SkillDef {
    * stun and a fall: the skill is lost. It is paid for at the press, its cooldown and its Gleam too.
    */
   commit?: boolean;
+  /** The user can walk while they wind it up. It strikes from where they are when it falls; a dodge roll, a stun and a fall still break it off. */
+  walk?: boolean;
   /** Statuses the user has for exactly as long as the wind-up lasts, however it ends. */
   during?: { status: string }[];
   /** It goes off toward where the user aims as the wind-up ends, not where they aimed at the press. */
@@ -449,7 +451,7 @@ const mgBasic = combo('twin_blades', 0, [
 ]);
 const mgSkills: WeaponDef['skills'] = [
   def({
-    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'special', cooldown: 8, windup: 0.4, delivery: thrust(5, 3), opening: { times: 2, own: { kind: 'below', hp: 0.5 } }, description: 'Raise both blades and bring them down in a cross on every foe in a broad line 5 tiles long: potency 450, and double on an open foe: one that is stunned, in the air, staggered or below half its health. Builds a boss’s stagger. Moving while you wind up cancels it.', effects: [dmg(450), { kind: 'stagger', amount: 25 }],
+    id: 'executioner', name: 'Executioner', glyph: '✠', hue: 350, slot: 'special', cooldown: 8, windup: 0.4, walk: true, liveAim: true, delivery: thrust(5, 3), opening: { times: 2, own: { kind: 'below', hp: 0.5 } }, description: 'Raise both blades and bring them down in a cross on every foe in a broad line 5 tiles long: potency 450, and double on an open foe: one that is stunned, in the air, staggered or below half its health. Builds a boss’s stagger. You can walk while you wind up, and it falls toward your aim as it is by then.', effects: [dmg(450), { kind: 'stagger', amount: 25 }],
     gleam: { plate: 'SWIFT', text: 'It strikes at once, with no wind-up, and with potency 550 instead of 450. Still double on an open foe.', instant: true, effects: [dmg(550)] },
   }),
   def({

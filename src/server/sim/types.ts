@@ -34,7 +34,7 @@ export interface ActorBase {
   autoNext: number;
 }
 
-/** A skill being wound up. Moving cancels it, unless the user is committed to it (SkillDef.commit). */
+/** A skill being wound up. Moving cancels it, unless the user is committed to it (SkillDef.commit) or can walk through it (SkillDef.walk). */
 export interface PlayerCast {
   skillId: string;
   aim: Vec;

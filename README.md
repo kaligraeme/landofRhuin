@@ -75,7 +75,8 @@ Every skill is aimed at the cursor:
 - **Ground skills** land where you point, some after a short delay, shown as a blue marker.
 - **Dashes and leaps** carry you through or onto your enemies.
 
-A few heavy skills have a short wind-up; moving or rolling cancels it.
+A few heavy skills have a short wind-up; moving or rolling cancels it. The Blademaster can walk through
+Executioner's: it falls from where they are by then, toward where they point.
 
 After a skill you can use no other for a quarter of a second. **A press in that time waits its turn:**
 it goes off as soon as it can, toward where you point by then. If you press two, the last one counts,
@@ -162,7 +163,7 @@ damage from your right click.**
 | Key | Its job | Dragoon | Blademaster | Flame Warden |
 | --- | --- | --- | --- | --- |
 | **Q** | Attack and crowd control | **Sweeping Strike**: potency 160 to every foe within 5 tiles in front of you, swept off its feet and stunned for 1s | **Galeturn**: potency 160 to every foe within 4.5 tiles, all around, dragged up to 3 tiles in and stunned for 1s | **Blazing Crescent**: potency 100 to every foe in a line up to 11 tiles long; they burn for 6s and are slowed for 3s |
-| **Right mouse** | The heavy blow, double on an open foe | **Piercing Thrust**: potency 400 to every foe in sight in a line 8 tiles long | **Executioner**: potency 450 to every foe in a broad line 5 tiles long, after a 0.4s wind-up | **Inferno Burst**: potency 450 to every foe within 3 tiles of a blast just ahead of you |
+| **Right mouse** | The heavy blow, double on an open foe | **Piercing Thrust**: potency 400 to every foe in sight in a line 8 tiles long | **Executioner**: potency 450 to every foe in a broad line 5 tiles long, after a 0.4s wind-up they can walk through | **Inferno Burst**: potency 450 to every foe within 3 tiles of a blast just ahead of you |
 | | Their own opening | A foe winding up a heavy attack or a spell (its cast bar shows) | A foe below half its health | A foe they set on fire in the last 2s |
 | **E** | In, or out | **Vault Strike**: over the crowd, up to 7 tiles to your aim, potency 180 to every foe within 2.5 tiles of where you land | **Blademaster's Lunge**: 4 tiles through your foes, potency 80 to each, and once more within 2s | **Flashfire**: 7 tiles through your foes, potency 100 to each; they burn for 6s |
 | **R** | Six seconds all out | **Wyrm's Reach**: your combo and Piercing Thrust reach 5 tiles further, and you deal 15% more damage | **Twin Tempo**: you attack twice as fast, a swing every 0.45s, and the wind-ups of Executioner and Cataclysm Blades are halved | **Kindle**: every blow flares for potency 50 more and sets the foe on fire |
@@ -206,10 +207,10 @@ Dragoon's own opening never comes, and their health keeps falling from full to n
 | | Dragoon | Blademaster | Flame Warden |
 | --- | --- | --- | --- |
 | Damage per second over whole dungeons | 1,690 | 1,660 | 2,030 |
-| Right-click blows that find their foe open | 77% | 65% | 92% |
-| Time to clear a dungeon | 12:34 | 12:35 | 11:48 |
-| Falls, and party wipes, per run | 0.16, 0.05 | 0.22, 0.04 | 0.44, 0.10 |
-| Damage per second to one dummy, and to four | 1,450, 5,740 | 1,540, 6,280 | 1,720, 6,880 |
+| Right-click blows that find their foe open | 77% | 62% | 92% |
+| Time to clear a dungeon | 12:34 | 12:34 | 11:48 |
+| Falls, and party wipes, per run | 0.16, 0.05 | 0.29, 0.03 | 0.44, 0.10 |
+| Damage per second to one dummy, and to four | 1,450, 5,740 | 1,540, 6,250 | 1,720, 6,880 |
 
 The Flame Warden, who stands closest, falls the most. The wipes, and the falls of the other two, are too
 few to tell apart. A scripted player on a pack of four at full health deals 6% more damage as the Dragoon

@@ -141,6 +141,8 @@ export function updateBot(inst: Instance, p: Player, dt: number): void {
   }
 
   ctx.parry = readyParry(ctx);
+  // A wind-up they walk through goes on meanwhile.
+  const winding = p.cast && skillDef(p.cast.skillId).walk ? skillDef(p.cast.skillId) : null;
 
   // Where to stand.
   if (mem.thinkAt === undefined || inst.now >= mem.thinkAt || !mem.dest) {
@@ -155,11 +157,9 @@ export function updateBot(inst: Instance, p: Player, dt: number): void {
   const threshold = mem.repositioning ? 0.35 : ctx.inCombat ? (ctx.ranged ? 2.5 : extraReach(p) > 0 ? 0.5 : 1) : 3;
   if (gap > threshold || inDanger) {
     mem.repositioning = true;
-    ctx.moving = !(p.cast && !inDanger && (gap < 3 || p.role === 'melee'));
+    ctx.moving = !(p.cast && !winding && !inDanger && (gap < 3 || p.role === 'melee'));
   } else mem.repositioning = false;
   if (gap <= 0.35) mem.repositioning = false;
-  // A killing blow that has to be wound up needs a hero who stands still for it.
-  if (ctx.moving && !inDanger && steadies(ctx)) ctx.moving = false;
 
   // Get out from under anything about to land: a Duelist through a foe on the way if they can, anyone
   // else with a roll (a form can do neither).
@@ -178,6 +178,10 @@ export function updateBot(inst: Instance, p: Player, dt: number): void {
 
   if (ctx.moving) moveToward(ctx, dest, speedOf(p) * dt);
   if (ctx.target) p.facing = angleTo(p, ctx.target);
+  if (winding) {
+    p.aim = duelistAim(ctx, winding) ?? p.aim;
+    p.facing = angleTo(p, p.aim);
+  }
 
   // A damage dealer about to rip a monster off the tank holds its swing until the tank pulls ahead;
   // a form no monster can hurt does not. A tank rooted in a wind-up can build nothing meanwhile, so
@@ -847,20 +851,10 @@ function awaitsOpening(ctx: Ctx, blow: SkillDef, hits: Monster[], lands: number)
   return true;
 }
 
-/** Whether a Duelist had better stand still a moment: a killing blow with a wind-up is there to be used, on a foe that will still be open when it falls. */
-function steadies(ctx: Ctx): boolean {
-  const { inst, p } = ctx;
-  if (p.role !== 'melee' || !ctx.inCombat || p.cast) return false;
-  const blow = skillWith(p, (s) => !!s.opening && s.windup > 0);
-  if (!blow || !cooldownReady(inst, p, blow)) return false;
-  const lands = Math.max(inst.now, p.lockUntil) + blow.windup * hasteMult(p);
-  return strikes(ctx, blow, duelistAim(ctx, blow) ?? p.aim).some((m) => openUntil(ctx, blow, m) > lands);
-}
-
 /** Where a Duelist aims a skill: at the most foes, an open one counting for as many blows as it is worth, and through a spell to break off if there is one. */
 function duelistAim(ctx: Ctx, skill: SkillDef): Vec | null {
   const { inst, p } = ctx;
-  const lands = inst.now + skill.windup * hasteMult(p);
+  const lands = p.cast?.skillId === skill.id ? p.cast.end : inst.now + skill.windup * hasteMult(p);
   const stuns = skill.effects.some((e) => e.kind === 'stun' || e.kind === 'knockup');
   const worth = (m: Monster): number => (skill.opening && openUntil(ctx, skill, m) > lands ? skill.opening.times : 1) + (stuns && m.cast?.ability.interruptible && !m.stunImmune ? 10 : 0);
   if (!isGapCloser(skill)) return fullestAim(ctx, skill, worth);
@@ -1063,6 +1057,17 @@ function strikes(ctx: Ctx, skill: SkillDef, aim: Vec): Monster[] {
   return shape ? enemiesIn(inst, shape) : [];
 }
 
+/** Whether a foe will still be within a blow's reach once the bot has walked on toward where it is going for as long as the blow takes to wind up. */
+function keepsNear(ctx: Ctx, skill: SkillDef, m: Monster): boolean {
+  const { p, mem } = ctx;
+  const dest = mem.dest ?? p;
+  const d = skill.delivery;
+  const a = angleTo(p, dest);
+  const far = Math.min(dist(p, dest), speedOf(p) * skill.windup * hasteMult(p));
+  const there = { x: p.x + Math.cos(a) * far, y: p.y + Math.sin(a) * far };
+  return dist(there, m) - m.radius < (d.kind === 'thrust' ? d.length * 0.9 : Infinity);
+}
+
 /**
  * Whether being rooted for a skill's wind-up would do harm: someone needs the bot to move (a stack to
  * join, a spread to take away), something lands on it just as it can walk again, or the foe is about to
@@ -1127,7 +1132,7 @@ function sentWide(ctx: Ctx, hits: Monster[], seconds: number, chance: (m: Monste
 
 function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   const { inst, p, target } = ctx;
-  if (skill.commit ? pinnedDown(ctx, skill) : skill.windup > 0 && ctx.moving) return null;
+  if (skill.commit ? pinnedDown(ctx, skill) : skill.windup > 0 && ctx.moving && !skill.walk) return null;
   const d = skill.delivery;
   const kinds = new Set(skill.effects.map((e) => e.kind));
 
@@ -1200,7 +1205,10 @@ function evaluate(ctx: Ctx, skill: SkillDef): Choice | null {
   // Damage and crowd control on enemies.
   const dmgPotency = skill.effects.reduce((s, e) => s + (e.kind === 'damage' ? e.potency : 0), 0);
   let hits: Monster[] = [];
-  if (p.role === 'melee' && d.kind !== 'none') hits = target ? strikes(ctx, skill, aim) : [];
+  if (p.role === 'melee' && d.kind !== 'none') {
+    hits = target ? strikes(ctx, skill, aim) : [];
+    if (skill.walk && skill.windup > 0 && ctx.moving) hits = hits.filter((m) => keepsNear(ctx, skill, m));
+  }
   else if (target && d.kind !== 'none' && !(areaHeal && d.kind === 'ground')) {
     if (d.kind === 'projectile') {
       const gap = dist(p, target) - target.radius;

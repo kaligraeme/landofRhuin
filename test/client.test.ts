@@ -320,6 +320,30 @@ describe('where a foe is about to strike', () => {
 });
 
 describe('the blows of the Duelists', () => {
+  it('Executioner does not stop you: you run on while it winds up, over a slow line too, and it lands', async () => {
+    for (const lag of [0.03, 0.15]) {
+      // In line with where you will have run to, not with where you press.
+      const s = await session('twin_blades', [{ x: 4, y: 4.2 }]);
+      s.lag = lag;
+      const home = s.game.local.y;
+      s.aim(4, 0);
+      s.key('s');
+      s.run(0.3);
+      s.rightMouse();
+      const hp = s.foes[0]!.hp;
+      let slowest = Infinity;
+      let y = s.game.local.y;
+      s.run(0.4 + 2 * lag, () => {
+        slowest = Math.min(slowest, s.game.local.y - y);
+        y = s.game.local.y;
+      });
+      expect(slowest, `${lag}`).toBeGreaterThan(0.05);
+      expect(y - home, `${lag}`).toBeGreaterThan(3);
+      expect(s.me.cooldowns.has('executioner'), `${lag}`).toBe(true);
+      expect(s.foes[0]!.hp, `${lag}`).toBeLessThan(hp);
+    }
+  });
+
   it('do not pile up while the tab is in the background, to land all at once on your return', async () => {
     const s = await session('flame_sword', Array.from({ length: 8 }, (_, i) => ({ x: 2 * Math.cos(i), y: 2 * Math.sin(i) })));
     const waiting = (): number => (s.game as unknown as { due: unknown[] }).due.length;

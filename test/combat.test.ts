@@ -262,7 +262,7 @@ describe('action combat', () => {
     expect(useSkill(inst, melee, 'galeturn', aim)).toBeNull();
     run(inst, 0.3);
     expect(useSkill(inst, melee, 'galeturn', aim)).toBe('Not ready yet');
-    expect(useSkill(inst, melee, 'executioner', aim)).toBeNull();
+    expect(useSkill(inst, melee, 'cataclysmBlade', aim)).toBeNull();
     expect(melee.cast).not.toBeNull();
     melee.x -= 1;
     inst.tick();

@@ -12,7 +12,7 @@ export const SPRINT_BONUS = 0.35;
 
 /** After using a skill the user cannot start another (or a basic attack) for this long. */
 export const SKILL_LOCK = 0.25;
-/** Moving during the last moments of a wind-up does not cancel it. */
+/** Moving during the last moments of a wind-up does not cancel it. (Some can be walked through from the start: SkillDef.walk.) */
 export const SLIDECAST_WINDOW = 0.15;
 /** The basic attack chain restarts after this long without attacking. */
 export const CHAIN_RESET = 1.2;
